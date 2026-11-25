@@ -122,11 +122,11 @@ or equivalent). Failures surface in CI logs and marketplace publish errors.
 
 ## Docker Build
 
-The `Dockerfile` uses multi-stage builds based on `adguard/node-ssh:22.22--0`:
+The `Dockerfile` uses multi-stage builds based on `adguard/node-ssh:22.23--0`:
 
 | Stage | Purpose | Key Steps |
 | --- | --- | --- |
-| `base` | Shared foundation | Node.js 22, pnpm from base image |
+| `base` | Shared foundation | Node.js 22.23.5, pnpm from base image |
 | `deps` | Dependency cache | Workspace manifests + frozen install |
 | `source` | Full source | Copies project files over `deps` |
 | `test-output` | CI validation | Typecheck, lint, test, production build |

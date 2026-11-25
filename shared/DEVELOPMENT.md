@@ -36,7 +36,7 @@ through the `exports` map (`out/index.js` / `out/index.d.ts`).
 
 ## Prerequisites
 
-Node.js v22 (the package requires `node >=20`), pnpm v10, Git. See the root
+Node.js v22.23.5 (the package requires `node >=22.23.5`), pnpm v10, Git. See the root
 [Prerequisites](../DEVELOPMENT.md#prerequisites). Run `pnpm install` once from
 the repository root.
 

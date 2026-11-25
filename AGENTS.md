@@ -50,7 +50,7 @@ It is published to the VSCode Marketplace and Open VSX as `adguard.adblock`.
 
 - **Language/Version**: TypeScript `~5.9` targeting `ESNext`, `module: ESNext`,
   `moduleResolution: bundler`, `strict` mode.
-- **Runtime**: Node.js (`>=20`; development uses Node v22). The extension host
+- **Runtime**: Node.js (`>=22.23.5`; development uses Node v22.23.5). The extension host
   is VSCode `^1.74.0`.
 - **Primary Dependencies**: `vscode-languageclient` / `vscode-languageserver`
   (LSP), `@adguard/aglint` and `@adguard/agtree` (linting and AST),

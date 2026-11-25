@@ -34,7 +34,7 @@ CLI. This package has no build or test step of its own.
 
 ## Prerequisites
 
-Node.js v22, pnpm v10, Git. See the root
+Node.js v22.23.5, pnpm v10, Git. See the root
 [Prerequisites](../DEVELOPMENT.md#prerequisites). Run `pnpm install` once from
 the repository root.
 

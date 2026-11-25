@@ -44,9 +44,9 @@ user-facing manual, see [README.md](README.md).
 
 Install the following before you start:
 
-- [Node.js](https://nodejs.org/en/download): v22 (the engines field requires
-    `>=20`; development uses Node v22). Use [nvm](https://github.com/nvm-sh/nvm)
-    to manage multiple versions.
+- [Node.js](https://nodejs.org/en/download): v22.23.5 (the engines field
+    requires `>=22.23.5`). Use [nvm](https://github.com/nvm-sh/nvm) to manage
+    multiple versions.
 - [pnpm](https://pnpm.io/installation): v10 (the repo pins `packageManager` to
     pnpm 10).
 - [VSCode](https://code.visualstudio.com/): the extension host targets

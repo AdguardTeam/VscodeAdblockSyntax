@@ -40,7 +40,7 @@ is held in memory and the server degrades gracefully if AGLint cannot be loaded.
 ## Technical Context
 
 - **Language/Version**: TypeScript targeting `ESNext`, `strict` mode.
-- **Runtime**: Node.js `>=20` (the LSP server process).
+- **Runtime**: Node.js `>=22.23.5` (the LSP server process).
 - **Primary Dependencies**: `vscode-languageserver`,
   `vscode-languageserver-textdocument`, `vscode-uri`,
   `@vscode-adblock-syntax/shared`; `fast-glob`, `resolve`, `preferred-pm`,

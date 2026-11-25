@@ -6,7 +6,7 @@
     "author": "AdGuard Software Ltd.",
     "private": true,
     "engines": {
-        "node": ">=20.0.0"
+        "node": ">=22.23.5"
     },
     "scripts": {
         "prebuild": "rimraf out",

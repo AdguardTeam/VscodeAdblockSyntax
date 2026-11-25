@@ -6,6 +6,7 @@
     "icon": "icons/aglint_128x128.png",
     "main": "./client/out/extension",
     "engines": {
+        "node": ">=22.23.5",
         "vscode": "^1.74.0"
     },
     "categories": [
