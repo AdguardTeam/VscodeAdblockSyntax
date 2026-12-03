@@ -186,16 +186,39 @@ jobs:
 
   notify:
     name: Notify
-    needs: [tag, mirror-and-release]
-    if: needs.mirror-and-release.result == 'success'
+    # `build` and `publish-marketplaces` are in `needs` so a failure in either
+    # reaches Slack instead of being hidden behind the skipped
+    # mirror-and-release. `!cancelled()` reports failures without reacting to a
+    # cancelled run; a skipped `tag` stays silent and a failed `tag` is
+    # reported with an `unknown` version.
+    needs: [tag, build, publish-marketplaces, mirror-and-release]
+    if: ${{ !cancelled() && needs.tag.result != 'skipped' }}
     runs-on: team-extensions
     steps:
+      - name: Build message
+        id: msg
+        env:
+          VERSION: ${{ needs.tag.outputs.version }}
+          TAG_RESULT: ${{ needs.tag.result }}
+          BUILD_RESULT: ${{ needs.build.result }}
+          PUBLISH_RESULT: ${{ needs.publish-marketplaces.result }}
+          MIRROR_RESULT: ${{ needs.mirror-and-release.result }}
+        run: |
+          set -euo pipefail
+          run_url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+          if [ -n "${VERSION}" ]; then version_label="v${VERSION}"; else version_label="unknown version"; fi
+          if [ "${BUILD_RESULT}" = "success" ] && [ "${PUBLISH_RESULT}" = "success" ] && [ "${MIRROR_RESULT}" = "success" ]; then
+            printf 'text=:white_check_mark: *adguard.adblock* *%s* published to VS Marketplace / Open VSX — <%s|view run>\n' \
+              "$version_label" "$run_url" >> "$GITHUB_OUTPUT"
+            echo "color=good" >> "$GITHUB_OUTPUT"
+          else
+            printf 'text=:x: *adguard.adblock* *%s* release failed (tag: %s, build: %s, publish: %s, release: %s) — <%s|run>\n' \
+              "$version_label" "$TAG_RESULT" "$BUILD_RESULT" "$PUBLISH_RESULT" "$MIRROR_RESULT" "$run_url" >> "$GITHUB_OUTPUT"
+            echo "color=danger" >> "$GITHUB_OUTPUT"
+          fi
       - name: Send Slack notification
         uses: AdGuardSoftwareLimited/actions/actions/slack@master
         with:
           channel: '#adguard-extension-vcs'
-          message: >-
-            :white_check_mark: *adguard.adblock* *v${{ needs.tag.outputs.version }}*
-            published to VS Marketplace / Open VSX —
-            <${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}|view run>
-          color: good
+          message: ${{ steps.msg.outputs.text }}
+          color: ${{ steps.msg.outputs.color }}
