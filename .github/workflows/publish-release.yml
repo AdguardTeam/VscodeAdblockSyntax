@@ -186,16 +186,29 @@ jobs:
 
   notify:
     name: Notify
-    needs: [tag, mirror-and-release]
-    if: needs.mirror-and-release.result == 'success'
+    # `build` and `publish-marketplaces` are in `needs` so a failure in either
+    # reaches Slack instead of being hidden behind the skipped
+    # mirror-and-release. `always()` + the `tag` guard report the failure.
+    needs: [tag, build, publish-marketplaces, mirror-and-release]
+    if: ${{ always() && needs.tag.result == 'success' }}
     runs-on: team-extensions
     steps:
+      - name: Build message
+        id: msg
+        run: |
+          run_url="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          if [ "${{ needs.build.result }}" = "success" ] && \
+             [ "${{ needs.publish-marketplaces.result }}" = "success" ] && \
+             [ "${{ needs.mirror-and-release.result }}" = "success" ]; then
+            echo "text=:white_check_mark: *adguard.adblock* *v${{ needs.tag.outputs.version }}* published to VS Marketplace / Open VSX — <${run_url}|view run>" >> "$GITHUB_OUTPUT"
+            echo "color=good" >> "$GITHUB_OUTPUT"
+          else
+            echo "text=:cross-mark: *adguard.adblock* *v${{ needs.tag.outputs.version }}* release failed (build: ${{ needs.build.result }}, publish: ${{ needs.publish-marketplaces.result }}, release: ${{ needs.mirror-and-release.result }}) — <${run_url}|run>" >> "$GITHUB_OUTPUT"
+            echo "color=danger" >> "$GITHUB_OUTPUT"
+          fi
       - name: Send Slack notification
         uses: AdGuardSoftwareLimited/actions/actions/slack@master
         with:
           channel: '#adguard-extension-vcs'
-          message: >-
-            :white_check_mark: *adguard.adblock* *v${{ needs.tag.outputs.version }}*
-            published to VS Marketplace / Open VSX —
-            <${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}|view run>
-          color: good
+          message: ${{ steps.msg.outputs.text }}
+          color: ${{ steps.msg.outputs.color }}
