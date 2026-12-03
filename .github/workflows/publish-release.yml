@@ -198,20 +198,22 @@ jobs:
       - name: Build message
         id: msg
         env:
-          VERSION: ${{ needs.tag.outputs.version || 'unknown' }}
+          VERSION: ${{ needs.tag.outputs.version }}
+          TAG_RESULT: ${{ needs.tag.result }}
           BUILD_RESULT: ${{ needs.build.result }}
           PUBLISH_RESULT: ${{ needs.publish-marketplaces.result }}
           MIRROR_RESULT: ${{ needs.mirror-and-release.result }}
         run: |
           set -euo pipefail
           run_url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+          if [ -n "${VERSION}" ]; then version_label="v${VERSION}"; else version_label="unknown version"; fi
           if [ "${BUILD_RESULT}" = "success" ] && [ "${PUBLISH_RESULT}" = "success" ] && [ "${MIRROR_RESULT}" = "success" ]; then
-            printf 'text=:white_check_mark: *adguard.adblock* *v%s* published to VS Marketplace / Open VSX — <%s|view run>\n' \
-              "$VERSION" "$run_url" >> "$GITHUB_OUTPUT"
+            printf 'text=:white_check_mark: *adguard.adblock* *%s* published to VS Marketplace / Open VSX — <%s|view run>\n' \
+              "$version_label" "$run_url" >> "$GITHUB_OUTPUT"
             echo "color=good" >> "$GITHUB_OUTPUT"
           else
-            printf 'text=:x: *adguard.adblock* *v%s* release failed (build: %s, publish: %s, release: %s) — <%s|run>\n' \
-              "$VERSION" "$BUILD_RESULT" "$PUBLISH_RESULT" "$MIRROR_RESULT" "$run_url" >> "$GITHUB_OUTPUT"
+            printf 'text=:x: *adguard.adblock* *%s* release failed (tag: %s, build: %s, publish: %s, release: %s) — <%s|run>\n' \
+              "$version_label" "$TAG_RESULT" "$BUILD_RESULT" "$PUBLISH_RESULT" "$MIRROR_RESULT" "$run_url" >> "$GITHUB_OUTPUT"
             echo "color=danger" >> "$GITHUB_OUTPUT"
           fi
       - name: Send Slack notification
