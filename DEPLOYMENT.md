@@ -66,7 +66,7 @@ editor does not downgrade pre-release users.
 | --- | --- | --- |
 | `ci.yml` | PRs and pushes to `master` | Lint, test, build; upload `.vsix` |
 | `prepare-release.yml` | Manual (`workflow_dispatch`) | Open release-bump PR for changelog |
-| `publish-release.yml` | Release PR merged or re-run | Tag, build, publish, private release, mirror + public release, Slack |
+| `publish-release.yml` | Release PR merged or re-run | Tag, build, publish, both releases, Slack |
 | `mirror.yml` | Push to `master` | Mirror to `AdguardTeam/VscodeAdblockSyntax` |
 
 Self-hosted jobs run on the `team-extensions` runner label. Org reusable
