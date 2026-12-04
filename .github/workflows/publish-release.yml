@@ -7,7 +7,8 @@ description: >-
 
   Note: ext-shared-actions/publish-release.yml is npm-only and is not used
   here. This workflow reuses org building blocks (tag-from-changelog,
-  mirror-and-release, slack) with a local vsce/ovsx publish step.
+  create-gh-release, mirror-and-release, slack) with a local vsce/ovsx
+  publish step.
 
 on:
   pull_request:
@@ -203,11 +204,13 @@ jobs:
 
   notify:
     name: Notify
-    # `build` and `publish-marketplaces` are in `needs` so a failure in either
-    # reaches Slack instead of being hidden behind the skipped release jobs.
-    # `!cancelled()` reports failures without reacting to a cancelled run; a
-    # skipped `tag` stays silent and a failed `tag` is reported with an
-    # `unknown` version.
+    # `build`, `publish-marketplaces`, and `gh-release` are in `needs` so a
+    # failure in any of them reaches Slack instead of being hidden behind the
+    # skipped release jobs: the success condition requires GH_RELEASE_RESULT to
+    # be `success`, so a failed private release produces the `:x:` message. A
+    # skipped `gh-release` (publish failed) also produces it. `!cancelled()`
+    # reports failures without reacting to a cancelled run; a skipped `tag`
+    # stays silent and a failed `tag` is reported with an `unknown` version.
     needs: [tag, build, publish-marketplaces, gh-release, mirror-and-release]
     if: ${{ !cancelled() && needs.tag.result != 'skipped' }}
     runs-on: team-extensions
