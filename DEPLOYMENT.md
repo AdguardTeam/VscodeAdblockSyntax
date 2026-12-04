@@ -40,8 +40,10 @@ In short:
    - builds, tests, and packages the `.vsix` in Docker;
    - publishes to **VS Marketplace** (`vsce publish`) and **Open VSX**
      (`ovsx publish`);
-   - mirrors the tag to `AdguardTeam/VscodeAdblockSyntax` and creates a
-     GitHub Release with the `.vsix` attached (`mirror-and-release`);
+   - creates the private GitHub Release of record in this repository with
+     the `.vsix` attached (`gh-release`) and, after the marketplace publish,
+     mirrors the tag to `AdguardTeam/VscodeAdblockSyntax` and creates the
+     public GitHub Release (`mirror-and-release`);
    - notifies Slack (`#adguard-extension-vcs`) with the outcome — a published
      release or a failure summary naming the failed stage (including `tag`).
 
@@ -120,9 +122,11 @@ Distribution is via VS Marketplace, Open VSX, and the public GitHub mirror.
 
 This project does **not** use an error reporting service (Sentry, Bugsnag,
 or equivalent). Failures surface in CI logs and marketplace publish errors.
-Failed `build`, `publish-marketplaces` and `mirror-and-release` stages are also
-announced in `#adguard-extension-vcs` with a `:x:` Slack message. A failed
-`tag` is reported too; a skipped `tag` (non-release PR close) stays silent.
+Failed `build`, `publish-marketplaces`, `gh-release` and `mirror-and-release`
+stages are also announced in `#adguard-extension-vcs` with a `:x:` Slack
+message. A failed `tag` is reported too; a skipped `tag` (non-release PR
+close) stays silent. Releases are forward-only: the private release appeared
+with the first release after the change; older versions are not backfilled.
 
 ## Docker Build
 

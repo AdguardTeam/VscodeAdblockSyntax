@@ -170,8 +170,9 @@ jobs:
   gh-release:
     # Creates the GitHub Release in this private repository (the release of
     # record) with the same tag, changelog, and .vsix as the public mirror
-    # release. Forward-only: enabled from the next release on.
-    needs: [tag, build]
+    # release. It waits for the marketplace publish, so the release of record
+    # never appears for a version that did not ship. Forward-only.
+    needs: [tag, build, publish-marketplaces]
     uses: AdGuardSoftwareLimited/actions/.github/workflows/create-gh-release.yml@master
     with:
       team: extensions
