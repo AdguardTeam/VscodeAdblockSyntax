@@ -17,7 +17,7 @@
 | **Marketplace id** | `adguard.adblock` |
 | **Artifact** | `vscode-adblock.vsix` |
 | **Public mirror** | `AdguardTeam/VscodeAdblockSyntax` |
-| **Publish targets** | VS Marketplace, Open VSX |
+| **Publish targets** | VS Marketplace, Open VSX, GitHub Releases (private and public mirror) |
 | **Slack channel** | `#adguard-extension-vcs` |
 | **Runner label** | `team-extensions` |
 
@@ -40,8 +40,10 @@ In short:
    - builds, tests, and packages the `.vsix` in Docker;
    - publishes to **VS Marketplace** (`vsce publish`) and **Open VSX**
      (`ovsx publish`);
-   - mirrors the tag to `AdguardTeam/VscodeAdblockSyntax` and creates a
-     GitHub Release with the `.vsix` attached (`mirror-and-release`);
+   - after the marketplace publish, creates the private GitHub Release of
+     record in this repository with the `.vsix` attached (`gh-release`), then
+     mirrors the tag to `AdguardTeam/VscodeAdblockSyntax` and creates the
+     public GitHub Release (`mirror-and-release`);
    - notifies Slack (`#adguard-extension-vcs`) with the outcome — a published
      release or a failure summary naming the failed stage (including `tag`).
 
@@ -64,7 +66,7 @@ editor does not downgrade pre-release users.
 | --- | --- | --- |
 | `ci.yml` | PRs and pushes to `master` | Lint, test, build; upload `.vsix` |
 | `prepare-release.yml` | Manual (`workflow_dispatch`) | Open release-bump PR for changelog |
-| `publish-release.yml` | Release PR merged or re-run | Tag, build, publish, mirror, Slack |
+| `publish-release.yml` | Release PR merged or re-run | Tag, build, publish, both releases, Slack |
 | `mirror.yml` | Push to `master` | Mirror to `AdguardTeam/VscodeAdblockSyntax` |
 
 Self-hosted jobs run on the `team-extensions` runner label. Org reusable
@@ -120,9 +122,11 @@ Distribution is via VS Marketplace, Open VSX, and the public GitHub mirror.
 
 This project does **not** use an error reporting service (Sentry, Bugsnag,
 or equivalent). Failures surface in CI logs and marketplace publish errors.
-Failed `build`, `publish-marketplaces` and `mirror-and-release` stages are also
-announced in `#adguard-extension-vcs` with a `:x:` Slack message. A failed
-`tag` is reported too; a skipped `tag` (non-release PR close) stays silent.
+Failed `build`, `publish-marketplaces`, `gh-release` and `mirror-and-release`
+stages are also announced in `#adguard-extension-vcs` with a `:x:` Slack
+message. A failed `tag` is reported too; a skipped `tag` (non-release PR
+close) stays silent. Releases are forward-only: the private release appeared
+with the first release after the change; older versions are not backfilled.
 
 ## Docker Build
 
