@@ -182,8 +182,10 @@ jobs:
       artifact_name: vscode-adblock-vsix
       prerelease: ${{ needs.build.outputs.marketplace_prerelease == 'true' }}
     # `contents: write` — create the release (and download the run artifact)
+    # `id-token: write` — create-gh-release.yml declares it for the Octopass OIDC token
     permissions:
       contents: write
+      id-token: write
 
   mirror-and-release:
     needs: [tag, build, publish-marketplaces]
