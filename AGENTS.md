@@ -103,7 +103,7 @@ guidelines (see [Package Agents](#package-agents)).
 
 ## Build And Test Commands
 
-Run from the repository root unless noted. The package manager is pnpm v10.
+Run from the repository root unless noted. The package manager is pnpm v12.26.0.
 
 - **Build all**: `pnpm build` (recursive, production mode with minification).
 - **Test all**: `pnpm test` (recursive Vitest, single run).

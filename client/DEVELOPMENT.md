@@ -35,7 +35,7 @@ LSP. It holds **all** direct VSCode API access; linting logic lives in the
 
 ## Prerequisites
 
-Same as the repo: Node.js v22.23.5, pnpm v10, VSCode `^1.74.0`, Git. See the root
+Same as the repo: Node.js v22.23.5, pnpm v12.26.0, VSCode `^1.74.0`, Git. See the root
 [Prerequisites](../DEVELOPMENT.md#prerequisites). Run `pnpm install` once from
 the repository root to install dependencies for all packages.
 

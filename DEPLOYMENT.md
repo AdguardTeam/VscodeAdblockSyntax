@@ -137,7 +137,7 @@ with the first release after the change; older versions are not backfilled.
 
 ## Docker Build
 
-The `Dockerfile` uses multi-stage builds based on `adguard/node-ssh:22.23--0`:
+The `Dockerfile` uses multi-stage builds based on `adguard/node-ssh:22.23--1`:
 
 | Stage | Purpose | Key Steps |
 | --- | --- | --- |

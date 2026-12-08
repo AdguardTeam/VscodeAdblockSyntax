@@ -69,3 +69,16 @@ catalog:
 minimumReleaseAge: 10080
 minimumReleaseAgeExclude:
   - '@adguard/*'
+
+# Dependencies allowed to run install/build scripts. pnpm 11+ treats any
+# dependency with a build script that is not listed here as an install error
+# (strictDepBuilds defaults to true).
+allowBuilds:
+  # Postinstall fetches the platform signing helper used by `vsce package`.
+  '@vscode/vsce-sign': true
+  # Postinstall only prints a funding notice; no artifacts are needed.
+  core-js-pure: false
+  # Postinstall ensures the platform esbuild binary used by tsx/vitest/rspack.
+  esbuild: true
+  # Install builds a native module used only by `vsce login`; packaging does not need it.
+  keytar: false

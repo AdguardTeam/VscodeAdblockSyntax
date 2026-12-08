@@ -36,7 +36,7 @@ and asserts token scopes for sample rules. All dependencies are build/test-only.
 
 ## Prerequisites
 
-Node.js v22.23.5, pnpm v10, Git. See the root
+Node.js v22.23.5, pnpm v12.26.0, Git. See the root
 [Prerequisites](../DEVELOPMENT.md#prerequisites). Run `pnpm install` once from
 the repository root.
 
