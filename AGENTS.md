@@ -95,7 +95,7 @@ It is published to the VSCode Marketplace and Open VSX as `adguard.adblock`.
 ├── icons/                          # Extension icons
 ├── Dockerfile                      # Multi-stage CI image (test-output / build-output .vsix)
 ├── DEPLOYMENT.md                   # Release pipeline, secrets, Docker targets
-└── .github/workflows/              # CI, prepare-release, publish-release, mirror
+└── .github/workflows/              # CI, cleanup-merged-branch, prepare-release, publish-release, mirror
 ```
 
 Each package has its own `AGENTS.md` with package-specific structure and

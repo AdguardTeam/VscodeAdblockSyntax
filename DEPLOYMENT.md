@@ -68,9 +68,16 @@ editor does not downgrade pre-release users.
 | `prepare-release.yml` | Manual (`workflow_dispatch`) | Open release-bump PR for changelog |
 | `publish-release.yml` | Release PR merged or re-run | Tag, build, publish, both releases, Slack |
 | `mirror.yml` | Push to `master` | Mirror to `AdguardTeam/VscodeAdblockSyntax` |
+| `cleanup-merged-branch.yml` | `pull_request: closed` | Delete merged PR head branches except keep-list |
+
+The cleanup caller keeps `release*`, `hotfix*`, and exactly `master`;
+`delete_branch_on_merge` stays disabled so release branches survive.
 
 Self-hosted jobs run on the `team-extensions` runner label. Org reusable
-workflows come from [AdGuardSoftwareLimited/actions][actions].
+workflows come from [AdGuardSoftwareLimited/actions][actions]. The
+`delete-merged-branch.yml` reusable workflow called by this repo's
+`cleanup-merged-branch.yml`, and the `set-dev-version` action, come from
+[AdGuardSoftwareLimited/ext-shared-actions][ext-shared-actions].
 
 **Concurrency**: `ci.yml` uses
 `ci-ext-vscode-adblock-syntax-${{ github.ref }}` with
