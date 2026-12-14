@@ -19,6 +19,8 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 
 ### Fixed
 
+- Highlighting of double-quoted modifier values with commas.
+
 ### Security
 
 ## [2.1.6] - 2026-08-24

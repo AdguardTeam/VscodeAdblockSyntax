@@ -141,6 +141,62 @@ describe('network rules', () => {
                     { fragment: 'bar', scopes: ['text.adblock', 'keyword.other.adblock'] },
                 ],
             );
+
+            // double-quoted value allows unescaped comma
+            expect(String.raw`$foo=",",bar`).toBeTokenizedProperly(
+                tokenizer,
+                [
+                    { fragment: '$', scopes: ['text.adblock', 'keyword.control.adblock'] },
+                    { fragment: 'foo', scopes: ['text.adblock', 'keyword.other.adblock'] },
+                    { fragment: '=', scopes: ['text.adblock', 'keyword.operator.adblock'] },
+                    { fragment: '","', scopes: ['text.adblock', 'string.quoted.adblock'] },
+                    { fragment: ',', scopes: ['text.adblock', 'keyword.operator.adblock'] },
+                    { fragment: 'bar', scopes: ['text.adblock', 'keyword.other.adblock'] },
+                ],
+            );
+            expect(String.raw`$foo="a\"b,c",bar`).toBeTokenizedProperly(
+                tokenizer,
+                [
+                    { fragment: '$', scopes: ['text.adblock', 'keyword.control.adblock'] },
+                    { fragment: 'foo', scopes: ['text.adblock', 'keyword.other.adblock'] },
+                    { fragment: '=', scopes: ['text.adblock', 'keyword.operator.adblock'] },
+                    { fragment: '"a\\"b,c"', scopes: ['text.adblock', 'string.quoted.adblock'] },
+                    { fragment: ',', scopes: ['text.adblock', 'keyword.operator.adblock'] },
+                    { fragment: 'bar', scopes: ['text.adblock', 'keyword.other.adblock'] },
+                ],
+            );
+
+            // double-quoted reason value with comma
+            expect('||example.com^$document,reason="Tracker, ads"').toBeTokenizedProperly(
+                tokenizer,
+                [
+                    { fragment: '||', scopes: ['text.adblock', 'keyword.other.adblock'] },
+                    { fragment: 'example.com', scopes: ['text.adblock'] },
+                    { fragment: '^', scopes: ['text.adblock', 'keyword.other.adblock'] },
+                    { fragment: '$', scopes: ['text.adblock', 'keyword.control.adblock'] },
+                    { fragment: 'document', scopes: ['text.adblock', 'keyword.other.adblock'] },
+                    { fragment: ',', scopes: ['text.adblock', 'keyword.operator.adblock'] },
+                    { fragment: 'reason', scopes: ['text.adblock', 'keyword.other.adblock'] },
+                    { fragment: '=', scopes: ['text.adblock', 'keyword.operator.adblock'] },
+                    { fragment: '"Tracker, ads"', scopes: ['text.adblock', 'string.quoted.adblock'] },
+                ],
+            );
+            expect('||example.com^$document,reason="Tracker, ads",important').toBeTokenizedProperly(
+                tokenizer,
+                [
+                    { fragment: '||', scopes: ['text.adblock', 'keyword.other.adblock'] },
+                    { fragment: 'example.com', scopes: ['text.adblock'] },
+                    { fragment: '^', scopes: ['text.adblock', 'keyword.other.adblock'] },
+                    { fragment: '$', scopes: ['text.adblock', 'keyword.control.adblock'] },
+                    { fragment: 'document', scopes: ['text.adblock', 'keyword.other.adblock'] },
+                    { fragment: ',', scopes: ['text.adblock', 'keyword.operator.adblock'] },
+                    { fragment: 'reason', scopes: ['text.adblock', 'keyword.other.adblock'] },
+                    { fragment: '=', scopes: ['text.adblock', 'keyword.operator.adblock'] },
+                    { fragment: '"Tracker, ads"', scopes: ['text.adblock', 'string.quoted.adblock'] },
+                    { fragment: ',', scopes: ['text.adblock', 'keyword.operator.adblock'] },
+                    { fragment: 'important', scopes: ['text.adblock', 'keyword.other.adblock'] },
+                ],
+            );
             expect(String.raw`$foo='/b{3,}/',bar`).toBeTokenizedProperly(
                 tokenizer,
                 [

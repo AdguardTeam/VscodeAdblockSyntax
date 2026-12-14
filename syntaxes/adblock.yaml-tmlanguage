@@ -819,7 +819,7 @@ repository:
               (=)                                              #   Group 2. Assignment operator
               \s*                                              #   Optional whitespace after =
               (?:                                              #   Value (one of three types)
-                ('(?:[^'\\]|\\.)*')                            #     Group 3. Quoted string (single quotes)
+                ((?:'(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*"))   #     Group 3. Quoted string (single or double quotes)
                 |(                                             #     Group 4. Regex (e.g., /pattern/flags or /pattern/replacement/flags)
                   \/                                           #       Opening slash
                   (?:[^\/\\]|\\.)+                             #       Pattern body (anything except unescaped /)
