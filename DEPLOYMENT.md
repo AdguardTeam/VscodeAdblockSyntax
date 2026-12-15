@@ -38,6 +38,8 @@ In short:
 2. Merging the release-bump PR triggers `publish-release.yml`, which:
    - tags the release commit from `CHANGELOG.md` (`tag-from-changelog`);
    - builds, tests, and packages the `.vsix` in Docker;
+   - shows the release contents before the artifact upload and the publish
+     jobs (see [Release contents preview](#release-contents-preview));
    - publishes to **VS Marketplace** (`vsce publish`) and **Open VSX**
      (`ovsx publish`);
    - after the marketplace publish, creates the private GitHub Release of
@@ -46,6 +48,36 @@ In short:
      public GitHub Release (`mirror-and-release`);
    - notifies Slack (`#adguard-extension-vcs`) with the outcome — a published
      release or a failure summary naming the failed stage (including `tag`).
+
+### Release contents preview
+
+The `build` job calls the shared
+[`show-release-contents`][show-release-contents] action from
+`ext-shared-actions` (tracked at `@master`, by project convention) after
+`Lint, test, and package via Docker` and before `Upload vsix package`. It
+prints the `Release contents` / `Release notes` / `Changelog` annotations and
+a `### Release contents` job summary with the version, tag, files and the
+changelog excerpt.
+
+- `version`, `tag`, `notes` — outputs of the `tag` job. The tag job runs
+  before `build` (`needs: tag`) and already created the tag, so
+  `changelog-ref` is the tag and `changelog-path` is `CHANGELOG.md`.
+- `files` — `artifacts/vscode-adblock.vsix` and `artifacts/adblock.plist`,
+  the same paths `Upload vsix package` uploads, one selector per file so a
+  missing file warns before the upload. Both files come from this job; no
+  parallel job produces release artifacts.
+- `product` — `Adblock Syntax for VSCode`. `extra-summary-rows` adds the
+  channel (Marketplace pre-release or stable, from the same flag the publish
+  step uses), the approval state, the ungated jobs and the coverage text. The
+  action renders those rows raw, so they stay trusted configuration.
+
+This repository has no environment approval gate: a release-bump merge tags,
+builds and publishes automatically. The preview is therefore informational,
+not a pre-approval check; it appears in the `build` job log and run summary
+before the artifact upload and before `publish-marketplaces`, `gh-release` and
+`mirror-and-release` start. The step is fail-closed: if the action fails,
+`build` fails and nothing is uploaded or published. An empty changelog section
+only warns, drops the `Release notes` annotation and keeps the step passing.
 
 ### Pre-releases
 
@@ -76,7 +108,8 @@ The cleanup caller keeps `release*`, `hotfix*`, and exactly `master`;
 Self-hosted jobs run on the `team-extensions` runner label. Org reusable
 workflows come from [AdGuardSoftwareLimited/actions][actions]. The
 `delete-merged-branch.yml` reusable workflow called by this repo's
-`cleanup-merged-branch.yml`, and the `set-dev-version` action, come from
+`cleanup-merged-branch.yml`, the `set-dev-version` action, and the
+`show-release-contents` action come from
 [AdGuardSoftwareLimited/ext-shared-actions][ext-shared-actions].
 
 **Concurrency**: `ci.yml` uses
@@ -193,4 +226,5 @@ Out of scope for this repository PR / already handled outside it:
    in this repo until one exists.
 
 [ext-shared-actions]: https://github.com/AdGuardSoftwareLimited/ext-shared-actions
+[show-release-contents]: https://github.com/AdGuardSoftwareLimited/ext-shared-actions/tree/master/.github/actions/show-release-contents
 [actions]: https://github.com/AdGuardSoftwareLimited/actions
