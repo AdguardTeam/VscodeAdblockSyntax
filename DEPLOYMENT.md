@@ -71,8 +71,10 @@ changelog excerpt.
   step uses), the approval state, the ungated jobs and the coverage text. The
   action renders those rows raw, so they stay trusted configuration.
 
-This repository has no environment approval gate: a release-bump merge tags,
-builds and publishes automatically. The preview is therefore informational,
+This repository has no environment approval gate today (wiring an optional
+`marketplace` environment is tracked in [Gaps and Follow-ups](#gaps-and-follow-ups)):
+a release-bump merge tags, builds and publishes automatically. The preview is
+therefore informational,
 not a pre-approval check; it appears in the `build` job log and run summary
 before the artifact upload and before `publish-marketplaces`, `gh-release` and
 `mirror-and-release` start. The step is fail-closed: if the action fails,
