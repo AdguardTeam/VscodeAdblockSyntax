@@ -80,5 +80,7 @@ allowBuilds:
   core-js-pure: false
   # Postinstall ensures the platform esbuild binary used by tsx/vitest/rspack.
   esbuild: true
+  # Optional macOS dependency; the published tarball already ships the prebuilt binary.
+  fsevents: false
   # Install builds a native module used only by `vsce login`; packaging does not need it.
   keytar: false
