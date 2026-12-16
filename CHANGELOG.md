@@ -19,7 +19,7 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 
 ### Fixed
 
-- Highlighting of double-quoted modifier values with commas.
+- Highlighting for double-quoted modifier values with commas.
 
 ### Security
 
