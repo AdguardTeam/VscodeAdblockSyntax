@@ -642,7 +642,7 @@ repository:
             (.+?)                                 #   Group 7. Regex content
             (?<!\\)(/)                            #   Group 8. Closing slash (not escaped)
             ([a-z]*)                              #   Group 9. Flags
-            (?:\s*(?<!\\)(,)\s*(?=~?\s*[\w-])|$)  #   End: unescaped comma followed by modifier, or end
+            (?:\s*(?<!\\)(,)\s*(?=~?\s*[\w-])|\s*$)  #   End: unescaped comma followed by modifier, or end
         captures:
           "1":
             name: keyword.other.adblock
@@ -681,7 +681,7 @@ repository:
               (~?)                                #   Group 5. Optional negation
               ([^,/]+)                            #   Group 6. Literal value (not starting with /)
             )?
-            (?:\s*(?<!\\)(,)\s*(?=~?\s*[\w-])|$)  #   End: unescaped comma followed by modifier, or end
+            (?:\s*(?<!\\)(,)\s*(?=~?\s*[\w-])|\s*$)  #   End: unescaped comma followed by modifier, or end
         captures:
           "1":
             name: keyword.other.adblock
@@ -713,7 +713,7 @@ repository:
             name: keyword.other.adblock
           "2":
             name: keyword.operator.adblock
-        end: (?:\s*(?<!\\)(,)\s*(?=~?\s*[\w-])|$)
+        end: (?:\s*(?<!\\)(,)\s*(?=~?\s*[\w-])|\s*$)
         endCaptures:
           "1":
             name: keyword.operator.adblock
@@ -761,7 +761,7 @@ repository:
               (\/)                                #     Group 6. Closing slash
               ([a-z]*)                            #     Group 7. Optional modifiers (e.g., i)
             )
-            (?:\s*(?<!\\)(,)\s*(?=~?\s*[\w-])|$)  #   End: unescaped comma followed by modifier, or end
+            (?:\s*(?<!\\)(,)\s*(?=~?\s*[\w-])|\s*$)  #   End: unescaped comma followed by modifier, or end
         captures:
           "1":
             name: keyword.other.adblock
@@ -798,7 +798,7 @@ repository:
                 |\s+                              #     Whitespace between directives
               )+?
             )
-            (?:\s*(?<!\\)(,)\s*(?=~?\s*[\w-])|$)  #   End: unescaped comma followed by modifier, or end
+            (?:\s*(?<!\\)(,)\s*(?=~?\s*[\w-])|\s*$)  #   End: unescaped comma followed by modifier, or end
         captures:
           "1":
             name: keyword.other.adblock
@@ -833,7 +833,7 @@ repository:
                 |((?:\\.|[^,\\]|,(?!\s*~?\s*[\w-]))+?)         #     Group 5. Unquoted list (allows escaped commas with \,)
               )
             )?
-            (?:\s*(?<!\\)(,)\s*(?=~?\s*[\w-])|$)               # End of modifier: unescaped comma followed by another modifier, or end of string
+            (?:\s*(?<!\\)(,)\s*(?=~?\s*[\w-])|\s*$)            # End of modifier: unescaped comma followed by another modifier, or end of string
         captures:
           "1":
             name: keyword.other.adblock

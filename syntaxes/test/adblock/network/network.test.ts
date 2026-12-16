@@ -345,6 +345,44 @@ describe('network rules', () => {
             );
         });
 
+        test('modifiers with trailing whitespace', () => {
+            expect('||example.com^$document,reason="Tracker, ads" ').toBeTokenizedProperly(
+                tokenizer,
+                [
+                    { fragment: '||', scopes: ['text.adblock', 'keyword.other.adblock'] },
+                    { fragment: 'example.com', scopes: ['text.adblock'] },
+                    { fragment: '^', scopes: ['text.adblock', 'keyword.other.adblock'] },
+                    { fragment: '$', scopes: ['text.adblock', 'keyword.control.adblock'] },
+                    { fragment: 'document', scopes: ['text.adblock', 'keyword.other.adblock'] },
+                    { fragment: ',', scopes: ['text.adblock', 'keyword.operator.adblock'] },
+                    { fragment: 'reason', scopes: ['text.adblock', 'keyword.other.adblock'] },
+                    { fragment: '=', scopes: ['text.adblock', 'keyword.operator.adblock'] },
+                    { fragment: '"Tracker, ads"', scopes: ['text.adblock', 'string.quoted.adblock'] },
+                    { fragment: ' ', scopes: ['text.adblock'] },
+                ],
+            );
+            expect(String.raw`$document,reason='Tracker, ads' `).toBeTokenizedProperly(
+                tokenizer,
+                [
+                    { fragment: '$', scopes: ['text.adblock', 'keyword.control.adblock'] },
+                    { fragment: 'document', scopes: ['text.adblock', 'keyword.other.adblock'] },
+                    { fragment: ',', scopes: ['text.adblock', 'keyword.operator.adblock'] },
+                    { fragment: 'reason', scopes: ['text.adblock', 'keyword.other.adblock'] },
+                    { fragment: '=', scopes: ['text.adblock', 'keyword.operator.adblock'] },
+                    { fragment: "'Tracker, ads'", scopes: ['text.adblock', 'string.quoted.adblock'] },
+                    { fragment: ' ', scopes: ['text.adblock'] },
+                ],
+            );
+            expect('$script ').toBeTokenizedProperly(
+                tokenizer,
+                [
+                    { fragment: '$', scopes: ['text.adblock', 'keyword.control.adblock'] },
+                    { fragment: 'script', scopes: ['text.adblock', 'keyword.other.adblock'] },
+                    { fragment: ' ', scopes: ['text.adblock'] },
+                ],
+            );
+        });
+
         test('regular network rules with modifiers', () => {
             expect('||example.com^$script').toBeTokenizedProperly(
                 tokenizer,
