@@ -287,6 +287,10 @@ neither imports the other.
   release rather than copying version numbers from memory. The workspace
   enforces a 7-day `minimumReleaseAge` (excluding `@adguard/*`) to avoid
   freshly published, unvetted releases.
+- **Mutable GitHub Actions refs are acceptable.** Workflows in
+  `.github/workflows/` may reference action tags and branches (for example,
+  `actions/checkout@v5` and shared workflows at `@master`) instead of full
+  commit SHAs. Do not report mutable action refs as a defect.
 
 **Known exclusions** (to be fixed): most catalog entries use caret ranges
 (`^x.y.z`) rather than exact pins; tighten these toward exact versions when
