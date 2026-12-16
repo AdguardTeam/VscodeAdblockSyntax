@@ -901,35 +901,6 @@ describe('network rules', () => {
     });
 
     describe('invalid', () => {
-        test('patterns', () => {
-            // , should be followed by another modifier
-            expect('$script,').toBeTokenizedProperly(
-                tokenizer,
-                [
-                    { fragment: '$', scopes: ['text.adblock', 'keyword.control.adblock'] },
-                    { fragment: 'script,', scopes: ['text.adblock', 'invalid.illegal.adblock'] },
-                ],
-            );
-
-            // modifier name should contain only valid characters
-            expect('$important!').toBeTokenizedProperly(
-                tokenizer,
-                [
-                    { fragment: '$', scopes: ['text.adblock', 'keyword.control.adblock'] },
-                    { fragment: 'important!', scopes: ['text.adblock', 'invalid.illegal.adblock'] },
-                ],
-            );
-
-            // missing comma
-            expect('$script third-party').toBeTokenizedProperly(
-                tokenizer,
-                [
-                    { fragment: '$', scopes: ['text.adblock', 'keyword.control.adblock'] },
-                    { fragment: 'script third-party', scopes: ['text.adblock', 'invalid.illegal.adblock'] },
-                ],
-            );
-        });
-
         test('modifiers', () => {
             // , should be followed by another modifier
             expect('$script,').toBeTokenizedProperly(
