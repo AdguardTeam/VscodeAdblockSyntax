@@ -66,6 +66,26 @@ partial release rule still creates both GitHub Releases: `gh-release` and
 They wait for both publish jobs to finish. If both publish jobs fail, or if
 `tag` or `build` fails, both release jobs are skipped.
 
+An explicit **Cancel** stops the whole release run. The run skips
+`gh-release`, `mirror-and-release`, and `notify`. If one marketplace already
+has the version, the release stays half-done with no GitHub Release and no
+Slack message. This is acceptable when someone cancels the run on purpose.
+
+To record a partial release instead, reject the pending publish approval. The
+rejected job fails, the successful publish still counts, and the partial
+release rule runs `gh-release`, `mirror-and-release`, and `notify`.
+
+To finish a run that was cancelled after a publish succeeded:
+
+1. Open the cancelled run and select **Re-run all jobs**, or start a manual
+   `workflow_dispatch` run with the `ref` input set to the release commit or
+   tag.
+2. Approve both publish jobs. `--skip-duplicate` makes the marketplace that
+   already has the version pass, and the other marketplace publishes.
+3. To skip the other marketplace, reject its pending approval and approve the
+   marketplace that already has the version. The partial release rule creates
+   both GitHub Releases.
+
 ### Release contents preview
 
 The `build` job calls the shared

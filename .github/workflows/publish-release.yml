@@ -247,7 +247,9 @@ jobs:
     # record) with the same tag, changelog, and .vsix as the public mirror
     # release. It waits for both publish jobs to finish and runs when at least
     # one marketplace publish succeeds, so a failed marketplace does not block
-    # the release of record. Forward-only.
+    # the release of record. A cancelled run skips this job. Reject a pending
+    # publish approval to run the partial release rule (see DEPLOYMENT.md).
+    # Forward-only.
     needs: [tag, build, publish-vsce, publish-ovsx]
     if: >-
       !cancelled() &&
