@@ -114,6 +114,12 @@ $websocket,domain=example.org
 ||example.org^$shide
 ||example.org^$specifichide
 
+! Double-quoted modifier values with commas: AG-63639
+||example.org^$document,reason="idk, but we should block it for some reason"
+||example.com^$document,reason="Tracker, ads"
+||example.com^$document,reason="Tracker, ads",important
+$foo="a\"b,c",bar
+
 !
 ! Basic rules (invalid)
 !
