@@ -167,7 +167,8 @@ for `adguard.adblock`. Configure trusted publishing in both marketplaces for
 `AdGuardSoftwareLimited/ext-vscode-adblock-syntax`, workflow
 `publish-release.yml` and GitHub environment `marketplace`. The jobs run
 the pinned publishing CLIs on Node.js 24 against the downloaded VSIX.
-Packaging uses the workspace version of `vsce` in Docker.
+Packaging uses the workspace catalog version of `vsce` in Docker, which
+matches the `publish-vsce` job.
 
 ### First publication from a private repository
 

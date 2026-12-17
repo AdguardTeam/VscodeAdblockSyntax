@@ -158,6 +158,7 @@ jobs:
           if [ "${{ needs.build.outputs.marketplace_prerelease }}" = "true" ]; then
             PRE_ARGS+=(--pre-release)
           fi
+          # Keep this version aligned with the pnpm-workspace.yaml catalog.
           npx --yes @vscode/vsce@4.1.1 publish --oidc \
             "${PRE_ARGS[@]}" \
             --skip-duplicate \
@@ -199,6 +200,7 @@ jobs:
           set -euo pipefail
           # A PAT takes precedence over trusted publishing in ovsx.
           unset OVSX_PAT
+          # Keep this version aligned with the pnpm-workspace.yaml catalog.
           npx --yes ovsx@1.5.0 publish --trusted-publishing \
             artifacts/vscode-adblock.vsix \
             --skip-duplicate
