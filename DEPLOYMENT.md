@@ -27,7 +27,7 @@ This is a **VS Code extension**, not an npm package. The shared
 [ext-shared-actions][ext-shared-actions] `publish-release.yml` (npm OIDC +
 `.tgz`) is **not** used. The repo-local
 [`.github/workflows/publish-release.yml`](.github/workflows/publish-release.yml)
-reuses org building blocks and adds a local vsce/ovsx publish step.
+reuses org building blocks and adds two local vsce/ovsx publish jobs.
 
 In short:
 
@@ -55,7 +55,8 @@ In short:
 The `marketplace` environment requires approval from the `extensions`
 reviewer team. It sets `prevent_self_review = true`, so the run starter
 cannot approve either publish job. Each publish job asks for its own
-approval.
+approval. The environment is provisioned in
+[`terraform-github` (`team_extensions.tf`)][terraform-github-env].
 
 Both publish commands use `--skip-duplicate`. A retry of a failed publish job
 does not fail when the version already exists on that marketplace. The
@@ -239,9 +240,10 @@ Out of scope for this repository PR / already handled outside it:
    commits). See
    https://github.com/AdGuardSoftwareLimited/terraform-github/pull/226.
 4. **Shared actions gap** — there is no org-wide
-   `deploy-to-vscode-marketplace` reusable workflow yet. Publish steps live
+   `deploy-to-vscode-marketplace` reusable workflow yet. Publish jobs live
    in this repo until one exists.
 
+[terraform-github-env]: https://github.com/AdGuardSoftwareLimited/terraform-github/blob/master/team_extensions.tf
 [ext-shared-actions]: https://github.com/AdGuardSoftwareLimited/ext-shared-actions
 [show-release-contents]: https://github.com/AdGuardSoftwareLimited/ext-shared-actions/tree/master/.github/actions/show-release-contents
 [actions]: https://github.com/AdGuardSoftwareLimited/actions

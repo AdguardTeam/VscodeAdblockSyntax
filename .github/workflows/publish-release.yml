@@ -8,8 +8,8 @@ description: >-
 
   Note: ext-shared-actions/publish-release.yml is npm-only and is not used
   here. This workflow reuses org building blocks (tag-from-changelog,
-  create-gh-release, mirror-and-release, slack) with a local vsce/ovsx
-  publish step.
+  create-gh-release, mirror-and-release, slack) with two local vsce/ovsx
+  publish jobs.
 
 on:
   pull_request:
