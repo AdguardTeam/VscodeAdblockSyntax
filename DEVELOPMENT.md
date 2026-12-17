@@ -47,8 +47,8 @@ Install the following before you start:
 - [Node.js](https://nodejs.org/en/download): v22.23.5 (the engines field
     requires `>=22.23.5`). Use [nvm](https://github.com/nvm-sh/nvm) to manage
     multiple versions.
-- [pnpm](https://pnpm.io/installation): v10 (the repo pins `packageManager` to
-    pnpm 10).
+- [pnpm](https://pnpm.io/installation): v12.26.0 (the repo requires
+    `>=12.26.0 <13` in `engines.pnpm`).
 - [VSCode](https://code.visualstudio.com/): the extension host targets
     VSCode `^1.74.0`.
 - [Git](https://git-scm.com/).
@@ -181,7 +181,7 @@ with `tsx`.
 
 ### Available commands
 
-Run from the repository root with pnpm v10:
+Run from the repository root with pnpm v12.26.0:
 
 | Command | Description |
 | --- | --- |
