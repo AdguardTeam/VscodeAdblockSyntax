@@ -298,8 +298,10 @@ jobs:
     # `build`, both publish jobs, and both release jobs are in `needs` so a
     # failure in any of them reaches Slack instead of being hidden behind the
     # skipped release jobs. The success condition requires both publishes and
-    # both release jobs to be `success`, so any failed or skipped stage
-    # produces the `:x:` message. `!cancelled()` reports failures without
+    # both release jobs to be `success`. If `gh-release` succeeded but another
+    # stage failed (for example one marketplace publish), the message says
+    # `partially published` with the warning color. Any other failed or skipped
+    # stage produces the `:x:` message. `!cancelled()` reports failures without
     # reacting to a cancelled run; a skipped `tag` stays silent and a failed
     # `tag` is reported with an `unknown` version.
     needs: [tag, build, publish-vsce, publish-ovsx, gh-release, mirror-and-release]
@@ -326,6 +328,10 @@ jobs:
             printf 'text=:white_check_mark: *adguard.adblock* *%s* published to VS Marketplace / Open VSX — <%s|view run>\n' \
               "$version_label" "$run_url" >> "$GITHUB_OUTPUT"
             echo "color=good" >> "$GITHUB_OUTPUT"
+          elif [ "${GH_RELEASE_RESULT}" = "success" ]; then
+            printf 'text=:warning: *adguard.adblock* *%s* partially published (tag: %s, build: %s, vsce: %s, ovsx: %s, private release: %s, release: %s) — <%s|run>\n' \
+              "$version_label" "$TAG_RESULT" "$BUILD_RESULT" "$VSCE_RESULT" "$OVSX_RESULT" "$GH_RELEASE_RESULT" "$MIRROR_RESULT" "$run_url" >> "$GITHUB_OUTPUT"
+            echo "color=warning" >> "$GITHUB_OUTPUT"
           else
             printf 'text=:x: *adguard.adblock* *%s* release failed (tag: %s, build: %s, vsce: %s, ovsx: %s, private release: %s, release: %s) — <%s|run>\n' \
               "$version_label" "$TAG_RESULT" "$BUILD_RESULT" "$VSCE_RESULT" "$OVSX_RESULT" "$GH_RELEASE_RESULT" "$MIRROR_RESULT" "$run_url" >> "$GITHUB_OUTPUT"

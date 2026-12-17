@@ -185,12 +185,17 @@ Distribution is via VS Marketplace, Open VSX, and the public GitHub mirror.
 This project does **not** use an error reporting service (Sentry, Bugsnag,
 or equivalent). Failures surface in CI logs and marketplace publish errors.
 Failed `build`, `publish-vsce`, `publish-ovsx`, `gh-release`, and
-`mirror-and-release` stages are also announced in `#adguard-extension-vcs`
-with a `:x:` Slack message. The message shows each marketplace result, for
-example `vsce: success, ovsx: failure`, and each release job result. A failed
-`tag` is reported too. A skipped `tag` (non-release PR close) stays silent.
-Releases are forward-only: the private release appeared with the first
-release after the change; older versions are not backfilled.
+`mirror-and-release` stages are also announced in `#adguard-extension-vcs`.
+A run where `gh-release` succeeded but another stage failed (for example one
+marketplace publish failed) sends a `:warning:` `partially published` message
+with the warning color. Any other failure sends a `:x:` `release failed`
+message with the danger color. Both messages show each marketplace result,
+for example `vsce: success, ovsx: failure`, and each release job result. A
+failed `tag` is reported too. A skipped `tag` (non-release PR close) stays
+silent. A cancelled run sends no message (see
+[Release Pipeline](#release-pipeline)). Releases are forward-only: the private
+release appeared with the first release after the change; older versions are
+not backfilled.
 
 ## Docker Build
 
