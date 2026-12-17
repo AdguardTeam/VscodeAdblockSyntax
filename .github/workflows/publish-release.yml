@@ -2,9 +2,9 @@ name: Publish release
 
 description: >-
   Tags the release commit, builds and packages the .vsix, previews the
-  release contents, publishes to VS Marketplace and Open VSX, creates the
-  private GitHub Release, mirrors to the public repo, creates the public
-  GitHub Release, and notifies Slack.
+  release contents, publishes to VS Marketplace and Open VSX in separate
+  approval-gated jobs, creates the private GitHub Release, mirrors to the
+  public repo, creates the public GitHub Release, and notifies Slack.
 
   Note: ext-shared-actions/publish-release.yml is npm-only and is not used
   here. This workflow reuses org building blocks (tag-from-changelog,
@@ -88,15 +88,14 @@ jobs:
             .
 
       # Show what the release contains before the artifact upload and the
-      # publish jobs that ship it. This workflow has no environment approval
-      # gate, so the annotations and the job summary are informational: a
-      # release-bump merge tags, builds and publishes automatically. The `tag`
-      # job ran before this one and created the tag, so the changelog link
-      # uses it. The action maps every input to `env:`; only
-      # `extra-summary-rows` is rendered raw, so it stays trusted
-      # configuration (channel, approval, ungated jobs, coverage). A failure
-      # stops `build` on purpose: nothing is uploaded or published without
-      # the preview.
+      # publish jobs that ship it. The publish jobs (`publish-vsce` and
+      # `publish-ovsx`) wait for approval in the `marketplace` environment, so
+      # this preview appears before the approval gate. The `tag` job ran
+      # before this one and created the tag, so the changelog link uses it.
+      # The action maps every input to `env:`; only `extra-summary-rows` is
+      # rendered raw, so it stays trusted configuration (channel, approval,
+      # gated jobs, coverage). A failure stops `build` on purpose: nothing is
+      # uploaded or published without the preview.
       - name: Show release contents
         uses: AdGuardSoftwareLimited/ext-shared-actions/.github/actions/show-release-contents@master
         with:
@@ -113,8 +112,8 @@ jobs:
           product: Adblock Syntax for VSCode
           extra-summary-rows: |
             | Channel | ${{ steps.flags.outputs.marketplace_prerelease == 'true' && 'Marketplace pre-release' || 'stable' }} |
-            | Approval | none today — this workflow has no environment gate; publishing starts automatically after a release-bump merge (see DEPLOYMENT.md gaps) |
-            | Not gated | `tag` (git tag push) ran before this job; the artifact upload and `publish-marketplaces`, `gh-release` and `mirror-and-release` run after this preview |
+            | Approval | `marketplace` environment gate: `publish-vsce` and `publish-ovsx` each wait for approval from the `extensions` reviewer team; `prevent_self_review = true` prevents the run starter from approving |
+            | Gated jobs | `tag` (git tag push) runs before this job. `publish-vsce` and `publish-ovsx` run after this preview and wait for `marketplace` approval; `gh-release` and `mirror-and-release` run if at least one publish succeeds |
             | Coverage | `artifacts/vscode-adblock.vsix` and `artifacts/adblock.plist`, both produced by this `build` job; no parallel build jobs |
 
       - name: Upload vsix package
@@ -125,10 +124,14 @@ jobs:
             artifacts/vscode-adblock.vsix
             artifacts/adblock.plist
 
-  publish-marketplaces:
-    name: Publish to VS Marketplace and Open VSX
+  publish-vsce:
+    name: Publish to VS Marketplace
     needs: [tag, build]
     runs-on: team-extensions
+    # Each publish job waits for its own approval in the `marketplace`
+    # environment. That environment uses the `extensions` reviewer team with
+    # `prevent_self_review = true`, so the run starter cannot approve it.
+    environment: marketplace
     # Marketplaces still use PATs (vsce/ovsx). PATs live in Vault; this job
     # authenticates to Vault via GitHub OIDC (jwt). See DEPLOYMENT.md.
     permissions:
@@ -146,7 +149,7 @@ jobs:
           name: vscode-adblock-vsix
           path: artifacts
 
-      - name: Fetch marketplace PATs from Vault
+      - name: Fetch VS Marketplace PAT from Vault
         id: vault
         uses: hashicorp/vault-action@v4
         with:
@@ -155,8 +158,7 @@ jobs:
           path: jwt
           role: ext-vscode-adblock-syntax
           secrets: |
-            secret/data/ci-secrets/ext-vscode-adblock-syntax vsce_pat | VSCE_PAT ;
-            secret/data/ci-secrets/ext-vscode-adblock-syntax ovsx_pat | OVSX_PAT ;
+            secret/data/ci-secrets/ext-vscode-adblock-syntax vsce_pat | VSCE_PAT
 
       # Host has npm but not pnpm. Publish only needs vsce/ovsx against the
       # prebuilt .vsix — no monorepo install. Versions match pnpm-workspace catalog.
@@ -174,12 +176,49 @@ jobs:
             PRE_ARGS+=(--pre-release)
           fi
           # https://code.visualstudio.com/api/working-with-extensions/publishing-extension
+          # --skip-duplicate makes a retry pass when this version already exists.
           npx --yes @vscode/vsce@3.7.1 publish \
             --pat "${VSCE_PAT}" \
             --no-dependencies \
             "${PRE_ARGS[@]}" \
+            --skip-duplicate \
             -i artifacts/vscode-adblock.vsix
 
+  publish-ovsx:
+    name: Publish to Open VSX
+    needs: [tag, build]
+    runs-on: team-extensions
+    environment: marketplace
+    # Marketplaces still use PATs (vsce/ovsx). PATs live in Vault; this job
+    # authenticates to Vault via GitHub OIDC (jwt). See DEPLOYMENT.md.
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.ref || github.event.pull_request.merge_commit_sha || github.ref_name }}
+
+      - name: Download vsix artifact
+        uses: actions/download-artifact@v5
+        with:
+          name: vscode-adblock-vsix
+          path: artifacts
+
+      - name: Fetch Open VSX PAT from Vault
+        id: vault
+        uses: hashicorp/vault-action@v4
+        with:
+          url: ${{ vars.VAULT_URL }}
+          method: jwt
+          path: jwt
+          role: ext-vscode-adblock-syntax
+          secrets: |
+            secret/data/ci-secrets/ext-vscode-adblock-syntax ovsx_pat | OVSX_PAT
+
+      # Host has npm but not pnpm. Publish only needs vsce/ovsx against the
+      # prebuilt .vsix — no monorepo install. Versions match pnpm-workspace catalog.
       - name: Publish to Open VSX
         env:
           OVSX_PAT: ${{ steps.vault.outputs.OVSX_PAT }}
@@ -194,17 +233,26 @@ jobs:
             PRE_ARGS+=(--pre-release)
           fi
           # https://github.com/eclipse/openvsx/wiki/Publishing-Extensions
+          # --skip-duplicate makes a retry pass when this version already exists.
           npx --yes ovsx@0.10.7 publish \
             artifacts/vscode-adblock.vsix \
             -p "${OVSX_PAT}" \
-            "${PRE_ARGS[@]}"
+            "${PRE_ARGS[@]}" \
+            --skip-duplicate
 
   gh-release:
     # Creates the GitHub Release in this private repository (the release of
     # record) with the same tag, changelog, and .vsix as the public mirror
-    # release. It waits for the marketplace publish, so the release of record
-    # never appears for a version that did not ship. Forward-only.
-    needs: [tag, build, publish-marketplaces]
+    # release. It waits for both publish jobs to finish and runs when at least
+    # one marketplace publish succeeds, so a failed marketplace does not block
+    # the release of record. Forward-only.
+    needs: [tag, build, publish-vsce, publish-ovsx]
+    if: >-
+      !cancelled() &&
+      needs.tag.result == 'success' &&
+      needs.build.result == 'success' &&
+      (needs.publish-vsce.result == 'success' ||
+       needs.publish-ovsx.result == 'success')
     uses: AdGuardSoftwareLimited/actions/.github/workflows/create-gh-release.yml@master
     with:
       team: extensions
@@ -219,7 +267,15 @@ jobs:
       id-token: write
 
   mirror-and-release:
-    needs: [tag, build, publish-marketplaces]
+    # Runs under the same partial release rule as `gh-release`: at least one
+    # marketplace publish must succeed, and both publish jobs must finish.
+    needs: [tag, build, publish-vsce, publish-ovsx]
+    if: >-
+      !cancelled() &&
+      needs.tag.result == 'success' &&
+      needs.build.result == 'success' &&
+      (needs.publish-vsce.result == 'success' ||
+       needs.publish-ovsx.result == 'success')
     uses: AdGuardSoftwareLimited/actions/.github/workflows/mirror-and-release.yml@master
     with:
       team: extensions
@@ -237,14 +293,14 @@ jobs:
 
   notify:
     name: Notify
-    # `build`, `publish-marketplaces`, and `gh-release` are in `needs` so a
+    # `build`, both publish jobs, and both release jobs are in `needs` so a
     # failure in any of them reaches Slack instead of being hidden behind the
-    # skipped release jobs: the success condition requires GH_RELEASE_RESULT to
-    # be `success`, so a failed private release produces the `:x:` message. A
-    # skipped `gh-release` (publish failed) also produces it. `!cancelled()`
-    # reports failures without reacting to a cancelled run; a skipped `tag`
-    # stays silent and a failed `tag` is reported with an `unknown` version.
-    needs: [tag, build, publish-marketplaces, gh-release, mirror-and-release]
+    # skipped release jobs. The success condition requires both publishes and
+    # both release jobs to be `success`, so any failed or skipped stage
+    # produces the `:x:` message. `!cancelled()` reports failures without
+    # reacting to a cancelled run; a skipped `tag` stays silent and a failed
+    # `tag` is reported with an `unknown` version.
+    needs: [tag, build, publish-vsce, publish-ovsx, gh-release, mirror-and-release]
     if: ${{ !cancelled() && needs.tag.result != 'skipped' }}
     runs-on: team-extensions
     permissions:
@@ -256,20 +312,21 @@ jobs:
           VERSION: ${{ needs.tag.outputs.version }}
           TAG_RESULT: ${{ needs.tag.result }}
           BUILD_RESULT: ${{ needs.build.result }}
-          PUBLISH_RESULT: ${{ needs.publish-marketplaces.result }}
+          VSCE_RESULT: ${{ needs.publish-vsce.result }}
+          OVSX_RESULT: ${{ needs.publish-ovsx.result }}
           GH_RELEASE_RESULT: ${{ needs.gh-release.result }}
           MIRROR_RESULT: ${{ needs.mirror-and-release.result }}
         run: |
           set -euo pipefail
           run_url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
           if [ -n "${VERSION}" ]; then version_label="v${VERSION}"; else version_label="unknown version"; fi
-          if [ "${BUILD_RESULT}" = "success" ] && [ "${PUBLISH_RESULT}" = "success" ] && [ "${GH_RELEASE_RESULT}" = "success" ] && [ "${MIRROR_RESULT}" = "success" ]; then
+          if [ "${BUILD_RESULT}" = "success" ] && [ "${VSCE_RESULT}" = "success" ] && [ "${OVSX_RESULT}" = "success" ] && [ "${GH_RELEASE_RESULT}" = "success" ] && [ "${MIRROR_RESULT}" = "success" ]; then
             printf 'text=:white_check_mark: *adguard.adblock* *%s* published to VS Marketplace / Open VSX — <%s|view run>\n' \
               "$version_label" "$run_url" >> "$GITHUB_OUTPUT"
             echo "color=good" >> "$GITHUB_OUTPUT"
           else
-            printf 'text=:x: *adguard.adblock* *%s* release failed (tag: %s, build: %s, publish: %s, private release: %s, release: %s) — <%s|run>\n' \
-              "$version_label" "$TAG_RESULT" "$BUILD_RESULT" "$PUBLISH_RESULT" "$GH_RELEASE_RESULT" "$MIRROR_RESULT" "$run_url" >> "$GITHUB_OUTPUT"
+            printf 'text=:x: *adguard.adblock* *%s* release failed (tag: %s, build: %s, vsce: %s, ovsx: %s, private release: %s, release: %s) — <%s|run>\n' \
+              "$version_label" "$TAG_RESULT" "$BUILD_RESULT" "$VSCE_RESULT" "$OVSX_RESULT" "$GH_RELEASE_RESULT" "$MIRROR_RESULT" "$run_url" >> "$GITHUB_OUTPUT"
             echo "color=danger" >> "$GITHUB_OUTPUT"
           fi
       - name: Send Slack notification
