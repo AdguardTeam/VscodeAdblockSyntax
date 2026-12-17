@@ -37,7 +37,7 @@ is built with Rspack (with code splitting) to `out/server.js`.
 
 ## Prerequisites
 
-Node.js v22.23.5 (the package requires `node >=22.23.5`), pnpm v10, VSCode `^1.74.0`, Git.
+Node.js v22.23.5 (the package requires `node >=22.23.5`), pnpm v12.26.0, VSCode `^1.74.0`, Git.
 See the root [Prerequisites](../DEVELOPMENT.md#prerequisites). Run `pnpm install`
 once from the repository root.
 

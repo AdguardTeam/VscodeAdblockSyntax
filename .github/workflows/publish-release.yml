@@ -117,7 +117,7 @@ jobs:
           extra-summary-rows: |
             | Channel | ${{ steps.flags.outputs.marketplace_prerelease == 'true' && 'Marketplace pre-release' || 'stable' }} |
             | Approval | `marketplace` environment gate: `publish-vsce` and `publish-ovsx` each wait for approval from the `extensions` reviewer team; `prevent_self_review = true` prevents the run starter from approving |
-            | Gated jobs | `tag` (git tag push) runs before this job. `publish-vsce` and `publish-ovsx` run after this preview and wait for `marketplace` approval; `gh-release` and `mirror-and-release` run if at least one publish succeeds |
+            | Gated jobs | `tag` (git tag push) runs before this job. `publish-vsce` and `publish-ovsx` run after this preview and wait for `marketplace` approval; `gh-release` and `mirror-and-release` wait for both publish jobs to finish and run if at least one publish succeeds |
             | Coverage | `artifacts/vscode-adblock.vsix` and `artifacts/adblock.plist`, both produced by this `build` job; no parallel build jobs |
 
       - name: Upload vsix package

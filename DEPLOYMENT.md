@@ -41,8 +41,8 @@ In short:
    - shows the release contents before the artifact upload and the publish
      jobs (see [Release contents preview](#release-contents-preview));
    - publishes the VSIX to **VS Marketplace** (`publish-vsce`) and **Open VSX**
-     (`publish-ovsx`). Each job uses GitHub OIDC after approval in the
-     `marketplace` environment.
+     (`publish-ovsx`) in two separate jobs. Each job uses GitHub OIDC and
+     `--skip-duplicate` after approval in the `marketplace` GitHub Environment;
    - if at least one publish job succeeds, creates the private GitHub Release
      of record in this repository with the `.vsix` attached (`gh-release`),
      then mirrors the tag to `AdguardTeam/VscodeAdblockSyntax` and creates the
@@ -222,7 +222,7 @@ not backfilled.
 
 ## Docker Build
 
-The `Dockerfile` uses multi-stage builds based on `adguard/node-ssh:22.23--0`:
+The `Dockerfile` uses multi-stage builds based on `adguard/node-ssh:22.23--1`:
 
 | Stage | Purpose | Key Steps |
 | --- | --- | --- |
