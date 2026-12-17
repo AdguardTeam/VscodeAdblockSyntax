@@ -176,9 +176,10 @@ jobs:
             PRE_ARGS+=(--pre-release)
           fi
           # https://code.visualstudio.com/api/working-with-extensions/publishing-extension
-          # --skip-duplicate makes a retry pass when this version already exists.
+          # vsce reads VSCE_PAT from the environment, so the token stays out of
+          # the process arguments. --skip-duplicate makes a retry pass when this
+          # version already exists.
           npx --yes @vscode/vsce@3.7.1 publish \
-            --pat "${VSCE_PAT}" \
             --no-dependencies \
             "${PRE_ARGS[@]}" \
             --skip-duplicate \
@@ -233,10 +234,11 @@ jobs:
             PRE_ARGS+=(--pre-release)
           fi
           # https://github.com/eclipse/openvsx/wiki/Publishing-Extensions
-          # --skip-duplicate makes a retry pass when this version already exists.
+          # ovsx reads OVSX_PAT from the environment, so the token stays out of
+          # the process arguments. --skip-duplicate makes a retry pass when this
+          # version already exists.
           npx --yes ovsx@0.10.7 publish \
             artifacts/vscode-adblock.vsix \
-            -p "${OVSX_PAT}" \
             "${PRE_ARGS[@]}" \
             --skip-duplicate
 

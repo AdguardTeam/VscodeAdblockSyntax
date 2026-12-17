@@ -158,9 +158,11 @@ loads them from Vault via GitHub OIDC (JWT):
 
 Each publish job needs `permissions.id-token: write` so
 `hashicorp/vault-action@v4` can mint the JWT. `publish-vsce` fetches only
-`vsce_pat`, and `publish-ovsx` fetches only `ovsx_pat`. Octopass, Slack, and
-mirror credentials stay on the shared org workflows (see
-[Gaps and Follow-ups](#gaps-and-follow-ups)).
+`vsce_pat`, and `publish-ovsx` fetches only `ovsx_pat`. The publish steps pass
+the tokens to `vsce` and `ovsx` through the `VSCE_PAT` and `OVSX_PAT`
+environment variables, not through command-line arguments, so the tokens do
+not appear in process arguments. Octopass, Slack, and mirror credentials stay
+on the shared org workflows (see [Gaps and Follow-ups](#gaps-and-follow-ups)).
 
 ## Infrastructure Dependencies
 
@@ -172,8 +174,8 @@ Distribution is via VS Marketplace, Open VSX, and the public GitHub mirror.
 | Integration | Purpose | Configuration |
 | --- | --- | --- |
 | **Vault (ci-secrets)** | Marketplace PATs at publish time | OIDC JWT → role `ext-vscode-adblock-syntax` |
-| **VS Marketplace** | Extension distribution | `publish-vsce`; Vault `vsce_pat` + `vsce publish --skip-duplicate` |
-| **Open VSX** | Extension distribution | `publish-ovsx`; Vault `ovsx_pat` + `ovsx publish --skip-duplicate` |
+| **VS Marketplace** | Extension distribution | `publish-vsce`; `VSCE_PAT` from Vault, `--skip-duplicate` |
+| **Open VSX** | Extension distribution | `publish-ovsx`; `OVSX_PAT` from Vault, `--skip-duplicate` |
 | **Marketplace gate** | Publish approval | `marketplace`, team `extensions`, `prevent_self_review = true` |
 | **GitHub mirror** | Public mirror + Release | Octopass OIDC via shared workflows |
 | **Slack** | Release notifications | `#adguard-extension-vcs` |
