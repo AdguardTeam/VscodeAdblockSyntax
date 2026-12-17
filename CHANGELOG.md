@@ -19,9 +19,13 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 
 ### Fixed
 
-- Highlighting for double-quoted modifier values with commas.
-
 ### Security
+
+## [2.1.7] - 2026-12-17
+
+### Fixed
+
+- Highlighting for double-quoted modifier values with commas.
 
 ## [2.1.6] - 2026-08-24
 
@@ -555,7 +559,8 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 
 [AGLint]: https://github.com/AdguardTeam/AGLint/blob/master/CHANGELOG.md
 
-[Unreleased]: https://github.com/AdguardTeam/VscodeAdblockSyntax/compare/v2.1.6...HEAD
+[Unreleased]: https://github.com/AdguardTeam/VscodeAdblockSyntax/compare/v2.1.7...HEAD
+[2.1.7]: https://github.com/AdguardTeam/VscodeAdblockSyntax/compare/v2.1.6...v2.1.7
 [2.1.6]: https://github.com/AdguardTeam/VscodeAdblockSyntax/compare/v2.1.4...v2.1.6
 [2.1.4]: https://github.com/AdguardTeam/VscodeAdblockSyntax/compare/v2.1.3...v2.1.4
 [2.1.3]: https://github.com/AdguardTeam/VscodeAdblockSyntax/compare/v2.0.4...v2.1.3
