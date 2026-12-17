@@ -105,10 +105,11 @@ changelog excerpt.
   missing file warns before the upload. Both files come from this job; no
   parallel job produces release artifacts.
 - `product` — `Adblock Syntax for VSCode`. `extra-summary-rows` adds the
-  channel (Marketplace pre-release or stable, from the same flag the publish
-  steps use), the `marketplace` approval gate, the gated jobs, and the
-  coverage text. The action renders those rows raw, so they stay trusted
-  configuration.
+  channel (Marketplace pre-release or stable, from the `marketplace_prerelease`
+  output of the `build` job, which sets the Docker `PRE_RELEASE` argument and
+  the `vsce publish --pre-release` flag), the `marketplace` approval gate, the
+  gated jobs, and the coverage text. The action renders those rows raw, so they
+  stay trusted configuration.
 
 The preview is informational. It appears in the `build` job log and run
 summary before the artifact upload. `publish-vsce` and `publish-ovsx` start
