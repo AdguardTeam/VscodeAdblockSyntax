@@ -40,10 +40,9 @@ In short:
    - builds, tests, and packages the `.vsix` in Docker;
    - shows the release contents before the artifact upload and the publish
      jobs (see [Release contents preview](#release-contents-preview));
-   - publishes to **VS Marketplace** (`publish-vsce`, `vsce publish
-     --skip-duplicate`) and **Open VSX** (`publish-ovsx`, `ovsx publish
-     --skip-duplicate`) in two separate jobs. Each job waits for approval in
-     the `marketplace` GitHub Environment;
+   - publishes the VSIX to **VS Marketplace** (`publish-vsce`) and **Open VSX**
+     (`publish-ovsx`) in two separate jobs. Each job uses GitHub OIDC and
+     `--skip-duplicate` after approval in the `marketplace` GitHub Environment;
    - if at least one publish job succeeds, creates the private GitHub Release
      of record in this repository with the `.vsix` attached (`gh-release`),
      then mirrors the tag to `AdguardTeam/VscodeAdblockSyntax` and creates the
@@ -77,9 +76,11 @@ release rule runs `gh-release`, `mirror-and-release`, and `notify`.
 
 To finish a run that was cancelled after a publish succeeded:
 
-1. Open the cancelled run and select **Re-run all jobs**, or start a manual
-   `workflow_dispatch` run with the `ref` input set to the release commit or
-   tag.
+1. If the workflow has changed, start a new manual run from `master` and
+   set the `ref` input to the original release commit SHA. The shared tag
+   workflow deletes and recreates the tag at that commit. Verify the SHA
+   against the existing tag before dispatch. Re-running an old run uses
+   its original workflow and inputs.
 2. Approve both publish jobs. `--skip-duplicate` makes the marketplace that
    already has the version pass, and the other marketplace publishes.
 3. To skip the other marketplace, reject its pending approval and approve the
@@ -104,10 +105,11 @@ changelog excerpt.
   missing file warns before the upload. Both files come from this job; no
   parallel job produces release artifacts.
 - `product` — `Adblock Syntax for VSCode`. `extra-summary-rows` adds the
-  channel (Marketplace pre-release or stable, from the same flag the publish
-  steps use), the `marketplace` approval gate, the gated jobs, and the
-  coverage text. The action renders those rows raw, so they stay trusted
-  configuration.
+  channel (Marketplace pre-release or stable, from the `marketplace_prerelease`
+  output of the `build` job, which sets the Docker `PRE_RELEASE` argument and
+  the `vsce publish --pre-release` flag), the `marketplace` approval gate, the
+  gated jobs, and the coverage text. The action renders those rows raw, so they
+  stay trusted configuration.
 
 The preview is informational. It appears in the `build` job log and run
 summary before the artifact upload. `publish-vsce` and `publish-ovsx` start
@@ -124,7 +126,9 @@ VS Marketplace / Open VSX accept only `major.minor.patch` (no `-alpha` /
 
 - even minor (`2.0.x`, `2.2.x`) — stable release;
 - odd minor (`2.1.x`, `2.3.x`) — Marketplace / Open VSX **pre-release**
-  channel (`vsce`/`ovsx --pre-release`), GitHub Release marked prerelease.
+  channel (the Docker build runs `vsce package --pre-release`). Open VSX
+  reads the pre-release flag from the VSIX. GitHub marks the release as a
+  prerelease.
 
 This replaces the separate Bamboo build-prerelease / deploy-prerelease plans.
 Keep pre-release versions numerically higher than the latest stable so the
@@ -136,7 +140,7 @@ editor does not downgrade pre-release users.
 | --- | --- | --- |
 | `ci.yml` | PRs and pushes to `master` | Lint, test, build; upload `.vsix` |
 | `prepare-release.yml` | Manual (`workflow_dispatch`) | Open release-bump PR for changelog |
-| `publish-release.yml` | Release PR merged or re-run | Tag, build, approve and publish, both releases, Slack |
+| `publish-release.yml` | Release PR merged or manual dispatch | Tag, build, approve and publish, both releases, Slack |
 | `mirror.yml` | Push to `master` | Mirror to `AdguardTeam/VscodeAdblockSyntax` |
 | `cleanup-merged-branch.yml` | `pull_request: closed` | Delete merged PR head branches except keep-list |
 
@@ -159,30 +163,31 @@ with `cancel-in-progress: false` to serialize releases.
 
 Runtime extension code needs no CI-specific environment variables.
 
-Publish still uses long-lived marketplace PATs (`vsce` / `ovsx` do not use
-Marketplace OIDC here). The PATs are **not** GitHub Actions secrets — CI
-loads them from Vault via GitHub OIDC (JWT):
+Both publish jobs use `id-token: write` to request short-lived credentials
+for `adguard.adblock`. Configure trusted publishing in both marketplaces for
+`AdGuardSoftwareLimited/ext-vscode-adblock-syntax`, workflow
+`publish-release.yml` and GitHub environment `marketplace`. The jobs run
+the pinned publishing CLIs on Node.js 24 against the downloaded VSIX.
+Packaging uses the workspace catalog version of `vsce` in Docker, which
+matches the `publish-vsce` job.
 
-| Item | Value |
-| --- | --- |
-| Vault URL | `vars.VAULT_URL` (org variable) |
-| Auth | `method: jwt`, `path: jwt` |
-| Role | `ext-vscode-adblock-syntax` |
-| Secret path | `secret/data/ci-secrets/ext-vscode-adblock-syntax` |
-| Fields | `vsce_pat`, `ovsx_pat` (lowercase) |
+### First publication from a private repository
 
-- **`vsce_pat`** — Azure DevOps PAT with Marketplace publish scope for the
-  `adguard` publisher (was Bamboo `vsceTokenPassword`).
-- **`ovsx_pat`** — Open VSX personal access token (was Bamboo
-  `openVsxTokenPassword`).
-
-Each publish job needs `permissions.id-token: write` so
-`hashicorp/vault-action@v4` can mint the JWT. `publish-vsce` fetches only
-`vsce_pat`, and `publish-ovsx` fetches only `ovsx_pat`. The publish steps pass
-the tokens to `vsce` and `ovsx` through the `VSCE_PAT` and `OVSX_PAT`
-environment variables, not through command-line arguments, so the tokens do
-not appear in process arguments. Octopass, Slack, and mirror credentials stay
-on the shared org workflows (see [Gaps and Follow-ups](#gaps-and-follow-ups)).
+1. Configure [VS Marketplace trusted publishing][vsce-oidc] and
+   [Open VSX trusted publishing][ovsx-oidc]. Complete the first VS Marketplace
+   token exchange within 48 hours of creating the policy. The Open VSX
+   registration code is valid for seven days.
+2. Store the code in Vault under `ovsx_registration_code` at
+   `secret/ci-secrets/ext-vscode-adblock-syntax`. Only the Open VSX
+   registration step uses `vars.VAULT_URL`, the `jwt` auth path and the
+   `ext-vscode-adblock-syntax` role. The Vault action exports the code as
+   `OVSX_REGISTRATION_CODE`.
+3. Run **Publish release** from `master` with the release commit SHA in
+   `ref` and `register_open_vsx` enabled. This starts a real release.
+   Verify the build summary and approve each publish job.
+4. Once Open VSX confirms registration, remove the one-time code from Vault.
+   Leave `register_open_vsx` off for subsequent runs, including retries after
+   activation. Automatic releases skip Vault.
 
 ## Infrastructure Dependencies
 
@@ -193,9 +198,9 @@ Distribution is via VS Marketplace, Open VSX, and the public GitHub mirror.
 
 | Integration | Purpose | Configuration |
 | --- | --- | --- |
-| **Vault (ci-secrets)** | Marketplace PATs at publish time | OIDC JWT → role `ext-vscode-adblock-syntax` |
-| **VS Marketplace** | Extension distribution | `publish-vsce`; `VSCE_PAT` from Vault, `--skip-duplicate` |
-| **Open VSX** | Extension distribution | `publish-ovsx`; `OVSX_PAT` from Vault, `--skip-duplicate` |
+| **Vault (ci-secrets)** | First Open VSX registration | `ovsx_registration_code` |
+| **VS Marketplace** | Extension distribution | `vsce publish --oidc --skip-duplicate` |
+| **Open VSX** | Extension distribution | `ovsx publish --trusted-publishing --skip-duplicate` |
 | **Marketplace gate** | Publish approval | `marketplace`, team `extensions`, `prevent_self_review = true` |
 | **GitHub mirror** | Public mirror + Release | Octopass OIDC via shared workflows |
 | **Slack** | Release notifications | `#adguard-extension-vcs` |
@@ -252,24 +257,21 @@ version before packaging, and `vsce` requires one. Pass a placeholder via the
 
 Out of scope for this repository PR / already handled outside it:
 
-1. **Vault ci-secrets** — `ci-secrets/ext-vscode-adblock-syntax` with role
-   `ext-vscode-adblock-syntax` and fields `vsce_pat` / `ovsx_pat` (done by
-   infra). Confirm the JWT role is bound to this repo +
-   `publish-release.yml` (or the expected `job_workflow_ref`) before the
-   first release.
-2. **Octopass grants** — ensure `ext-vscode-adblock-syntax` is on
+1. **Octopass grants** — ensure `ext-vscode-adblock-syntax` is on
    `common-mirroring`, `keepchangelog-release-flow`, and
    `public-release-create` in microservices `grants.yaml` (private +
    `AdguardTeam/VscodeAdblockSyntax`). See
    https://github.com/AdGuardSoftwareLimited/microservices/pull/243.
-3. **disallow-issue-refs** — add `ext-vscode-adblock-syntax` to the org
+2. **disallow-issue-refs** — add `ext-vscode-adblock-syntax` to the org
    ruleset in `terraform-github` (mirrored repo must not use bare `#123` in
    commits). See
    https://github.com/AdGuardSoftwareLimited/terraform-github/pull/226.
-4. **Shared actions gap** — there is no org-wide
+3. **Shared actions gap** — there is no org-wide
    `deploy-to-vscode-marketplace` reusable workflow yet. Publish jobs live
    in this repo until one exists.
 
+[vsce-oidc]: https://github.com/microsoft/vscode-docs/blob/main/api/working-with-extensions/publishing-extension.md
+[ovsx-oidc]: https://github.com/eclipse-openvsx/openvsx/blob/main/cli/README.md#trusted-publishing
 [terraform-github-env]: https://github.com/AdGuardSoftwareLimited/terraform-github/blob/master/team_extensions.tf
 [ext-shared-actions]: https://github.com/AdGuardSoftwareLimited/ext-shared-actions
 [show-release-contents]: https://github.com/AdGuardSoftwareLimited/ext-shared-actions/tree/master/.github/actions/show-release-contents

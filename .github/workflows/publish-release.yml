@@ -18,9 +18,13 @@ on:
   workflow_dispatch:
     inputs:
       ref:
-        description: Ref to publish manually
+        description: Release commit SHA or branch to build and tag
         required: false
         type: string
+      register_open_vsx:
+        description: Complete a pending Open VSX registration using the one-time code in Vault
+        type: boolean
+        default: false
 
 # Serialize release runs: a manual dispatch must not race the automatic
 # post-merge run during tagging, publishing, and mirroring.
@@ -132,16 +136,14 @@ jobs:
     # environment. That environment uses the `extensions` reviewer team with
     # `prevent_self_review = true`, so the run starter cannot approve it.
     environment: marketplace
-    # Marketplaces still use PATs (vsce/ovsx). PATs live in Vault; this job
-    # authenticates to Vault via GitHub OIDC (jwt). See DEPLOYMENT.md.
     permissions:
       contents: read
       id-token: write
     steps:
-      - name: Checkout
-        uses: actions/checkout@v5
+      - uses: actions/setup-node@v6
         with:
-          ref: ${{ inputs.ref || github.event.pull_request.merge_commit_sha || github.ref_name }}
+          node-version: 24
+          package-manager-cache: false
 
       - name: Download vsix artifact
         uses: actions/download-artifact@v5
@@ -149,38 +151,15 @@ jobs:
           name: vscode-adblock-vsix
           path: artifacts
 
-      - name: Fetch VS Marketplace PAT from Vault
-        id: vault
-        uses: hashicorp/vault-action@v4
-        with:
-          url: ${{ vars.VAULT_URL }}
-          method: jwt
-          path: jwt
-          role: ext-vscode-adblock-syntax
-          secrets: |
-            secret/data/ci-secrets/ext-vscode-adblock-syntax vsce_pat | VSCE_PAT
-
-      # Host has npm but not pnpm. Publish only needs vsce/ovsx against the
-      # prebuilt .vsix — no monorepo install. Versions match pnpm-workspace catalog.
       - name: Publish to Visual Studio Marketplace
-        env:
-          VSCE_PAT: ${{ steps.vault.outputs.VSCE_PAT }}
         run: |
           set -euo pipefail
-          if [ -z "${VSCE_PAT}" ]; then
-            echo "VSCE_PAT was not returned from Vault" >&2
-            exit 1
-          fi
           PRE_ARGS=()
           if [ "${{ needs.build.outputs.marketplace_prerelease }}" = "true" ]; then
             PRE_ARGS+=(--pre-release)
           fi
-          # https://code.visualstudio.com/api/working-with-extensions/publishing-extension
-          # vsce reads VSCE_PAT from the environment, so the token stays out of
-          # the process arguments. --skip-duplicate makes a retry pass when this
-          # version already exists.
-          npx --yes @vscode/vsce@3.7.1 publish \
-            --no-dependencies \
+          # Keep this version aligned with the pnpm-workspace.yaml catalog.
+          npx --yes @vscode/vsce@4.1.1 publish --oidc \
             "${PRE_ARGS[@]}" \
             --skip-duplicate \
             -i artifacts/vscode-adblock.vsix
@@ -190,16 +169,14 @@ jobs:
     needs: [tag, build]
     runs-on: team-extensions
     environment: marketplace
-    # Marketplaces still use PATs (vsce/ovsx). PATs live in Vault; this job
-    # authenticates to Vault via GitHub OIDC (jwt). See DEPLOYMENT.md.
     permissions:
       contents: read
       id-token: write
     steps:
-      - name: Checkout
-        uses: actions/checkout@v5
+      - uses: actions/setup-node@v6
         with:
-          ref: ${{ inputs.ref || github.event.pull_request.merge_commit_sha || github.ref_name }}
+          node-version: 24
+          package-manager-cache: false
 
       - name: Download vsix artifact
         uses: actions/download-artifact@v5
@@ -207,8 +184,8 @@ jobs:
           name: vscode-adblock-vsix
           path: artifacts
 
-      - name: Fetch Open VSX PAT from Vault
-        id: vault
+      - name: Fetch one-time Open VSX registration code
+        if: inputs.register_open_vsx
         uses: hashicorp/vault-action@v4
         with:
           url: ${{ vars.VAULT_URL }}
@@ -216,30 +193,16 @@ jobs:
           path: jwt
           role: ext-vscode-adblock-syntax
           secrets: |
-            secret/data/ci-secrets/ext-vscode-adblock-syntax ovsx_pat | OVSX_PAT
+            secret/data/ci-secrets/ext-vscode-adblock-syntax ovsx_registration_code | OVSX_REGISTRATION_CODE
 
-      # Host has npm but not pnpm. Publish only needs vsce/ovsx against the
-      # prebuilt .vsix — no monorepo install. Versions match pnpm-workspace catalog.
       - name: Publish to Open VSX
-        env:
-          OVSX_PAT: ${{ steps.vault.outputs.OVSX_PAT }}
         run: |
           set -euo pipefail
-          if [ -z "${OVSX_PAT}" ]; then
-            echo "OVSX_PAT was not returned from Vault" >&2
-            exit 1
-          fi
-          PRE_ARGS=()
-          if [ "${{ needs.build.outputs.marketplace_prerelease }}" = "true" ]; then
-            PRE_ARGS+=(--pre-release)
-          fi
-          # https://github.com/eclipse/openvsx/wiki/Publishing-Extensions
-          # ovsx reads OVSX_PAT from the environment, so the token stays out of
-          # the process arguments. --skip-duplicate makes a retry pass when this
-          # version already exists.
-          npx --yes ovsx@0.10.7 publish \
+          # A PAT takes precedence over trusted publishing in ovsx.
+          unset OVSX_PAT
+          # Keep this version aligned with the pnpm-workspace.yaml catalog.
+          npx --yes ovsx@1.5.0 publish --trusted-publishing \
             artifacts/vscode-adblock.vsix \
-            "${PRE_ARGS[@]}" \
             --skip-duplicate
 
   gh-release:
