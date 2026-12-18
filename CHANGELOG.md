@@ -21,6 +21,8 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 
 ### Security
 
+## [2.1.9] - 2026-12-18
+
 ## [2.1.8] - 2026-12-18
 
 ## [2.1.7] - 2026-12-17
@@ -561,7 +563,8 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 
 [AGLint]: https://github.com/AdguardTeam/AGLint/blob/master/CHANGELOG.md
 
-[Unreleased]: https://github.com/AdguardTeam/VscodeAdblockSyntax/compare/v2.1.8...HEAD
+[Unreleased]: https://github.com/AdguardTeam/VscodeAdblockSyntax/compare/v2.1.9...HEAD
+[2.1.9]: https://github.com/AdguardTeam/VscodeAdblockSyntax/compare/v2.1.8...v2.1.9
 [2.1.8]: https://github.com/AdguardTeam/VscodeAdblockSyntax/compare/v2.1.7...v2.1.8
 [2.1.7]: https://github.com/AdguardTeam/VscodeAdblockSyntax/compare/v2.1.6...v2.1.7
 [2.1.6]: https://github.com/AdguardTeam/VscodeAdblockSyntax/compare/v2.1.4...v2.1.6
