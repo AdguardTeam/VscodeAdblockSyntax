@@ -1,6 +1,6 @@
 name: CI
 
-description: Lints, tests, builds, and packages the .vsix on pull requests and pushes to master.
+# Lints, tests, builds, and packages the .vsix on pull requests and pushes to master.
 
 on:
   pull_request:
@@ -39,7 +39,7 @@ jobs:
             .
 
       - name: Upload vsix package
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: vscode-adblock-vsix
           path: |

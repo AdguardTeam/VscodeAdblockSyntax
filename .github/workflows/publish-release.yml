@@ -1,15 +1,14 @@
 name: Publish release
 
-description: >-
-  Tags the release commit, builds and packages the .vsix, previews the
-  release contents, publishes to VS Marketplace and Open VSX in separate
-  approval-gated jobs, creates the private GitHub Release, mirrors to the
-  public repo, creates the public GitHub Release, and notifies Slack.
-
-  Note: ext-shared-actions/publish-release.yml is npm-only and is not used
-  here. This workflow reuses org building blocks (tag-from-changelog,
-  create-gh-release, mirror-and-release, slack) with two local vsce/ovsx
-  publish jobs.
+# Tags the release commit, builds and packages the .vsix, previews the
+# release contents, publishes to VS Marketplace and Open VSX in separate
+# approval-gated jobs, creates the private GitHub Release, mirrors to the
+# public repo, creates the public GitHub Release, and notifies Slack.
+#
+# Note: ext-shared-actions/publish-release.yml is npm-only and is not used
+# here. This workflow reuses org building blocks (tag-from-changelog,
+# create-gh-release, mirror-and-release, slack) with two local vsce/ovsx
+# publish jobs.
 
 on:
   pull_request:
@@ -121,7 +120,7 @@ jobs:
             | Coverage | `artifacts/vscode-adblock.vsix` and `artifacts/adblock.plist`, both produced by this `build` job; no parallel build jobs |
 
       - name: Upload vsix package
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: vscode-adblock-vsix
           path: |
@@ -146,7 +145,7 @@ jobs:
           package-manager-cache: false
 
       - name: Download vsix artifact
-        uses: actions/download-artifact@v5
+        uses: actions/download-artifact@v8
         with:
           name: vscode-adblock-vsix
           path: artifacts
@@ -179,7 +178,7 @@ jobs:
           package-manager-cache: false
 
       - name: Download vsix artifact
-        uses: actions/download-artifact@v5
+        uses: actions/download-artifact@v8
         with:
           name: vscode-adblock-vsix
           path: artifacts

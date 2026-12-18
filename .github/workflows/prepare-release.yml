@@ -5,10 +5,9 @@ name: Prepare release
 # workflow also updates the run name.
 run-name: '${{ github.workflow }} ${{ inputs.tag }}'
 
-description: >-
-  Opens a release PR that finalizes CHANGELOG.md for the given tag.
-  After merge, publish-release.yml takes over. Odd minor (e.g. v2.1.x) =
-  Marketplace pre-release; even minor (e.g. v2.2.x) = stable.
+# Opens a release PR that finalizes CHANGELOG.md for the given tag.
+# After merge, publish-release.yml takes over. Odd minor (e.g. v2.1.x) =
+# Marketplace pre-release; even minor (e.g. v2.2.x) = stable.
 
 on:
   workflow_dispatch:

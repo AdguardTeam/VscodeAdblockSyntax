@@ -1,10 +1,9 @@
 name: Cleanup merged branch
 
-description: >-
-  Deletes the head branch of a merged pull request unless it is on the keep-list
-  (the shared default: `release*`, `hotfix*`, and exactly `master`).
-  `delete_branch_on_merge` stays disabled because it cannot preserve release
-  branches, so this workflow performs the cleanup instead.
+# Deletes the head branch of a merged pull request unless it is on the keep-list
+# (the shared default: `release*`, `hotfix*`, and exactly `master`).
+# `delete_branch_on_merge` stays disabled because it cannot preserve release
+# branches, so this workflow performs the cleanup instead.
 
 on:
   pull_request:
