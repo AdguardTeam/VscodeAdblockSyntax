@@ -131,7 +131,7 @@ jobs:
   publish-vsce:
     name: Publish to VS Marketplace
     needs: [tag, build]
-    runs-on: team-extensions
+    runs-on: ubuntu-latest
     # Each publish job waits for its own approval in the `marketplace`
     # environment. That environment uses the `extensions` reviewer team with
     # `prevent_self_review = true`, so the run starter cannot approve it.
