@@ -92,6 +92,24 @@ See [AGLint Configuration](#-aglint-configuration) for setup details.
 | `adblock.enableAglint`                | Enable AGLint linting                   | `true`  |
 | `adblock.enableInMemoryAglintCache`   | Cache linting results for performance   | `false` |
 
+### Fix Problems Automatically
+
+AGLint can fix some of the problems automatically:
+
+- To fix every such problem in the active file, run **AGLint: Fix all auto-fixable problems** from the Command Palette,
+  or select **Fix all auto-fixable problems** from the quick fixes of a fixable problem.
+- To fix them whenever you save a file, add this to your VSCode settings:
+
+    ```json
+    "[adblock]": {
+        "editor.codeActionsOnSave": {
+            "source.fixAll.aglint": "explicit"
+        }
+    }
+    ```
+
+### Logging
+
 **💡 Tip**: Control AGLint logging via VSCode's built-in log level:
 Command Palette → **Developer: Set Log Level** → **AGLint**
 

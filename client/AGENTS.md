@@ -57,6 +57,7 @@ client/
 ├── rspack.config.ts              # Bundler config (output to out/)
 ├── src/
 │   ├── extension.ts              # Entry point: activate/deactivate, LSP client lifecycle
+│   ├── fix-all.ts                # Command that fixes every auto-fixable problem of the active file
 │   ├── constants.ts              # Client IDs, language ID, file extensions, status bar config
 │   ├── workspace-folders.ts      # Outermost-folder resolution, file-in-folder checks
 │   └── utils/
@@ -64,6 +65,7 @@ client/
 │       └── status-parser.ts      # Parses aglint/status notification params
 └── tests/
     ├── __mocks__/vscode.ts       # Mock VSCode API for tests
+    ├── fix-all.test.ts
     ├── workspace-folders.test.ts
     └── utils/                    # Unit tests mirroring src/utils
 ```

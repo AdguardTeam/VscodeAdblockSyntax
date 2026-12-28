@@ -11,6 +11,9 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 
 ### Added
 
+- `AGLint: Fix all auto-fixable problems` command and quick fix, and the `source.fixAll.aglint` code action,
+  which can fix the problems when a file is saved [#154].
+
 ### Changed
 
 ### Deprecated
@@ -20,6 +23,8 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 ### Fixed
 
 ### Security
+
+[#154]: https://github.com/AdguardTeam/VscodeAdblockSyntax/issues/154
 
 ## [2.1.9] - 2026-12-18
 

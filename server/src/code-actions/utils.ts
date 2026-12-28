@@ -13,6 +13,7 @@ import {
 } from 'vscode-languageserver/node';
 import type { TextDocument } from 'vscode-languageserver-textdocument';
 
+import { EMPTY, LF } from '../common/constants';
 import { getErrorMessage } from '../utils/error';
 
 /**
@@ -91,4 +92,57 @@ export function getPreviousLineText(textDocument: TextDocument, line: number): s
             Position.create(previousLine, uinteger.MAX_VALUE),
         ),
     );
+}
+
+/**
+ * Create the text edits that change the text of the document to the new text. Unchanged lines are not edited,
+ * so the editor keeps the cursor and the folded regions there.
+ *
+ * @param textDocument Text document.
+ * @param newText New text of the document.
+ *
+ * @returns Text edits, one for every changed line if the number of lines is the same, otherwise only one.
+ */
+export function createTextEdits(textDocument: TextDocument, newText: string): TextEdit[] {
+    const oldLines = textDocument.getText().split(LF);
+    const newLines = newText.split(LF);
+
+    if (oldLines.length === newLines.length) {
+        return newLines.flatMap((newLine, line) => {
+            if (newLine === oldLines[line]) {
+                return [];
+            }
+
+            // The position after a CR cannot be edited, so leave the CR of the CRLF line endings in the document
+            return TextEdit.replace(
+                Range.create(line, 0, line, oldLines[line].replace(/\r$/, EMPTY).length),
+                newLine.replace(/\r$/, EMPTY),
+            );
+        });
+    }
+
+    const minLength = Math.min(oldLines.length, newLines.length);
+
+    let start = 0;
+    while (start < minLength - 1 && oldLines[start] === newLines[start]) {
+        start += 1;
+    }
+
+    let end = 0;
+    while (end < minLength - start && oldLines.at(-1 - end) === newLines.at(-1 - end)) {
+        end += 1;
+    }
+
+    // The last line has no line ending
+    if (end === 0) {
+        return [TextEdit.replace(
+            Range.create(Position.create(start, 0), textDocument.positionAt(textDocument.getText().length)),
+            newLines.slice(start).join(LF),
+        )];
+    }
+
+    return [TextEdit.replace(
+        Range.create(start, 0, oldLines.length - end, 0),
+        newLines.slice(start, newLines.length - end).map((line) => `${line}${LF}`).join(EMPTY),
+    )];
 }

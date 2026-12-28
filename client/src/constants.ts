@@ -72,3 +72,8 @@ export const CLIENT_NAME = 'AGLint';
  * This value is based on convention and visual preference, and can be adjusted in the future if needed.
  */
 export const STATUS_BAR_PRIORITY = 100;
+
+/**
+ * Command that fixes every auto-fixable problem of the active document.
+ */
+export const FIX_ALL_COMMAND = 'aglint.fixAll';

@@ -2,8 +2,9 @@
  * @file Initialization operations - server initialization logic.
  */
 
+import { FIX_ALL_ACTION_KIND } from '@vscode-adblock-syntax/shared';
 import type { InitializeParams, InitializeResult } from 'vscode-languageserver/node';
-import { TextDocumentSyncKind } from 'vscode-languageserver/node';
+import { CodeActionKind, TextDocumentSyncKind } from 'vscode-languageserver/node';
 
 import type { ServerContext } from '../context/server-context';
 import { extractWorkspaceRootUri, getWorkspaceRootFromRootUri } from '../utils/workspace';
@@ -53,7 +54,10 @@ export function handleInitialize(
     // Define the capabilities of the language server here
     const result: InitializeResult = {
         capabilities: {
-            codeActionProvider: true,
+            codeActionProvider: {
+                codeActionKinds: [CodeActionKind.QuickFix, FIX_ALL_ACTION_KIND],
+                resolveProvider: true,
+            },
             textDocumentSync: {
                 openClose: true,
                 change: TextDocumentSyncKind.Incremental,

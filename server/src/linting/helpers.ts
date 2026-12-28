@@ -85,6 +85,35 @@ export function tryGetCachedDiagnostics(
 }
 
 /**
+ * Create the options to run the linter on the document.
+ *
+ * @param textDocument Document to lint.
+ * @param serverContext Server context.
+ * @param config Linter config.
+ *
+ * @returns Linter options without metadata.
+ */
+export function createLinterRunOptions(
+    textDocument: TextDocument,
+    serverContext: ServerContext,
+    config: LinterConfig,
+): LinterRunOptions {
+    const { aglint, debuggerInstance } = serverContext.aglintContext!;
+
+    return {
+        fileProps: {
+            filePath: fileURLToPath(textDocument.uri),
+            content: textDocument.getText(),
+            cwd: serverContext.workspaceRoot!,
+        },
+        config,
+        subParsers: aglint.linter.defaultSubParsers,
+        loadRule: aglint.loadRule,
+        debug: debuggerInstance.module('linter-core'),
+    };
+}
+
+/**
  * Perform actual linting of the document.
  *
  * @param textDocument Document to lint.
@@ -101,22 +130,13 @@ export async function performLinting(
     config: LinterConfig,
 ): Promise<ReturnType<typeof convertLinterResultToDiagnostics>> {
     const documentPath = fileURLToPath(textDocument.uri);
-    const text = textDocument.getText();
 
     connection.console.debug(`[lsp] Linting file: ${documentPath}`);
 
     const linterRunOptions: LinterRunOptions = {
-        fileProps: {
-            filePath: documentPath,
-            content: text,
-            cwd: serverContext.workspaceRoot!,
-        },
-        config,
-        subParsers: serverContext.aglintContext!.aglint.linter.defaultSubParsers,
-        loadRule: serverContext.aglintContext!.aglint.loadRule,
+        ...createLinterRunOptions(textDocument, serverContext, config),
         // Need to include metadata to get the rule documentation
         includeMetadata: true,
-        debug: serverContext.aglintContext!.debuggerInstance.module('linter-core'),
     };
 
     const linterResult = await serverContext.aglintContext!.aglint.linter.lint(linterRunOptions);

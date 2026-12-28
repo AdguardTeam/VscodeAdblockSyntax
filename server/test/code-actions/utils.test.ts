@@ -8,6 +8,7 @@ import { TextDocument } from 'vscode-languageserver-textdocument';
 import {
     convertAglintFixToVscodeTextEdit,
     convertAglintOffsetRangeToVscodeRange,
+    createTextEdits,
     getPreviousLineText,
     parseConfigCommentTolerant,
 } from '../../src/code-actions/utils';
@@ -241,5 +242,38 @@ describe('getPreviousLineText', () => {
         const previousLine = getPreviousLineText(document, 1);
 
         expect(previousLine).toBe('\t\tindented line');
+    });
+});
+
+describe('createTextEdits', () => {
+    it.each([
+        ['nothing', 'a\nb\nc', 'a\nb\nc', 0],
+        ['some lines', 'a\nb\nc\nd', 'x\nb\ny\nd', 2],
+        ['lines with CRLF', 'a\r\nb\r\nc', 'x\r\nb\r\ny', 2],
+        ['a removed line', 'a\nb\nc', 'a\nc', 1],
+        ['a removed line with CRLF', 'a\r\nb\r\nc', 'a\r\nc', 1],
+        ['a removed first line', 'a\nb', 'b', 1],
+        ['a removed last line', 'a\nb', 'a', 1],
+        ['a removed final newline', 'a\n', 'a', 1],
+        ['an added line', 'a\nb', 'a\nx\nb', 1],
+        ['an added last line', 'a\nb', 'a\nb\nc', 1],
+        ['a repeated line', 'a\na\na', 'a\na', 1],
+        ['everything', 'a\nb', '', 1],
+        ['an empty document', '', 'a\nb', 1],
+    ])('should create the edits for %s', (_, oldText, newText, expectedCount) => {
+        const document = TextDocument.create('file:///test.txt', 'adblock', 1, oldText);
+
+        const edits = createTextEdits(document, newText);
+
+        expect(edits).toHaveLength(expectedCount);
+        expect(TextDocument.applyEdits(document, edits)).toBe(newText);
+    });
+
+    it('should only edit the changed lines', () => {
+        const document = TextDocument.create('file:///test.txt', 'adblock', 1, 'aa\r\nbb\r\ncc');
+
+        expect(createTextEdits(document, 'aa\r\nx\r\ncc')).toEqual([
+            { range: { start: { line: 1, character: 0 }, end: { line: 1, character: 2 } }, newText: 'x' },
+        ]);
     });
 });

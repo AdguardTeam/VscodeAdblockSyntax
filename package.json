@@ -57,6 +57,14 @@
                 }
             }
         ],
+        "commands": [
+            {
+                "command": "aglint.fixAll",
+                "category": "AGLint",
+                "title": "Fix all auto-fixable problems",
+                "enablement": "editorLangId == adblock && isWorkspaceTrusted && !virtualWorkspace"
+            }
+        ],
         "configuration": {
             "type": "object",
             "title": "Adblock",

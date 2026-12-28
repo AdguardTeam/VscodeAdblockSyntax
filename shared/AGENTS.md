@@ -51,12 +51,13 @@ no I/O and has no side effects.
 
 ```text
 shared/
-├── package.json          # Manifest, exports map, build (rspack + tsc dts)
-├── rspack.config.ts      # Bundler config
+├── package.json             # Manifest, exports map, build (rspack + tsc dts)
+├── rspack.config.ts         # Bundler config
 ├── src/
-│   ├── index.ts          # Public entry point (re-exports the public API)
-│   └── file-scheme.ts    # FileScheme enum (file, untitled)
-└── test/                 # Vitest tests (placeholder)
+│   ├── index.ts             # Public entry point (re-exports the public API)
+│   ├── code-action-kind.ts  # Kind of the fix-all code action
+│   └── file-scheme.ts       # FileScheme enum (file, untitled)
+└── test/                    # Vitest tests (placeholder)
 ```
 
 ## Contribution Instructions

@@ -1,0 +1,199 @@
+/* eslint-disable @typescript-eslint/no-restricted-imports */
+/**
+ * @file Tests for the code actions that fix the whole document. They run the real AGLint.
+ */
+
+import * as linter from '@adguard/aglint/linter';
+import {
+    beforeEach,
+    describe,
+    expect,
+    it,
+    vi,
+} from 'vitest';
+import { type CodeAction, CodeActionKind, type TextDocumentEdit } from 'vscode-languageserver/node';
+import { TextDocument } from 'vscode-languageserver-textdocument';
+
+import { handleCodeAction, handleCodeActionResolve } from '../../src/code-actions';
+import type { ServerContext } from '../../src/context/server-context';
+import { importModule } from '../../src/utils/import';
+import { createMockServerContext } from '../helpers';
+
+const URI = 'file:///test/workspace/filter.txt';
+const RULE = 'no-duplicated-hint-platforms';
+
+const SOURCE = [
+    '! Title: test',
+    '!+ PLATFORM(windows, windows)',
+    '||example.com^',
+    '!+ PLATFORM(mac, ios, mac)',
+    '||example.org^',
+].join('\n');
+
+const FIXED = [
+    '! Title: test',
+    '!+ PLATFORM(windows)',
+    '||example.com^',
+    '!+ PLATFORM(mac, ios)',
+    '||example.org^',
+].join('\n');
+
+/**
+ * Diagnostic of a fixable problem.
+ */
+const FIXABLE_DIAGNOSTIC = {
+    range: { start: { line: 1, character: 0 }, end: { line: 1, character: 29 } },
+    message: 'Duplicated platform',
+    code: RULE,
+    data: { fix: { range: [34, 43], text: '' } },
+};
+
+describe('fix all code actions', () => {
+    let document: TextDocument;
+    let context: ServerContext;
+    let fix: ReturnType<typeof vi.fn>;
+
+    /**
+     * Request code actions for the document.
+     *
+     * @param only Requested kinds.
+     * @param diagnostics Diagnostics at the cursor.
+     *
+     * @returns Code actions.
+     */
+    const requestActions = async (only?: string[], diagnostics: unknown[] = []): Promise<CodeAction[]> => {
+        const actions = await handleCodeAction({
+            textDocument: { uri: URI },
+            range: FIXABLE_DIAGNOSTIC.range,
+            context: { diagnostics, only },
+        } as any, context);
+
+        return actions ?? [];
+    };
+
+    /**
+     * Apply the edit of a code action to the document.
+     *
+     * @param action Code action.
+     *
+     * @returns New text of the document.
+     */
+    const applyAction = (action: CodeAction): string => {
+        const [{ textDocument, edits }] = action.edit!.documentChanges as TextDocumentEdit[];
+        expect(textDocument).toEqual({ uri: URI, version: document.version });
+
+        return TextDocument.applyEdits(document, edits as any);
+    };
+
+    beforeEach(() => {
+        document = TextDocument.create(URI, 'adblock', 1, SOURCE);
+        fix = vi.fn(linter.lintWithFixes);
+        context = createMockServerContext({
+            documents: { get: (uri: string) => (uri === URI ? document : undefined) } as any,
+            aglintContext: {
+                aglint: {
+                    linter: { ...linter, lintWithFixes: fix },
+                    loadRule: (name: string) => importModule(`@adguard/aglint/rules/${name}`),
+                },
+                debuggerInstance: { module: () => undefined },
+                fsAdapter: { exists: async () => true },
+                linterTree: {
+                    isIgnored: vi.fn(async () => false),
+                    getResolvedConfig: async () => ({ platforms: [], rules: { [RULE]: 'error' } }),
+                },
+            } as any,
+        });
+    });
+
+    it.each([
+        ['source.fixAll.aglint'],
+        ['source.fixAll'],
+        ['source'],
+    ])('should fix every problem if the client asks for %s', async (kind) => {
+        const actions = await requestActions([kind], [FIXABLE_DIAGNOSTIC]);
+
+        expect(actions).toHaveLength(1);
+        expect(actions[0].kind).toBe('source.fixAll.aglint');
+        expect(applyAction(actions[0])).toBe(FIXED);
+    });
+
+    it.each([
+        ['source.organizeImports'],
+        ['source.fixAll.eslint'],
+        ['refactor'],
+    ])('should return nothing if the client asks for %s', async (kind) => {
+        expect(await requestActions([kind], [FIXABLE_DIAGNOSTIC])).toEqual([]);
+        expect(fix).not.toHaveBeenCalled();
+    });
+
+    it('should return no source action if there is nothing to fix', async () => {
+        document = TextDocument.create(URI, 'adblock', 1, FIXED);
+
+        expect(await requestActions(['source.fixAll.aglint'])).toEqual([]);
+        expect(fix).toHaveBeenCalledOnce();
+    });
+
+    it('should return no source action if the document is ignored', async () => {
+        vi.mocked(context.aglintContext!.linterTree.isIgnored).mockResolvedValue(true);
+
+        expect(await requestActions(['source.fixAll.aglint'])).toEqual([]);
+        expect(fix).not.toHaveBeenCalled();
+    });
+
+    it('should return no source action if AGLint is not loaded', async () => {
+        context.aglintContext = undefined;
+
+        expect(await requestActions(['source.fixAll.aglint'])).toEqual([]);
+    });
+
+    it('should return no source action and log the error if AGLint fails', async () => {
+        fix.mockRejectedValue(new Error('Invalid fix range'));
+
+        expect(await requestActions(['source.fixAll.aglint'])).toEqual([]);
+        expect(context.connection.console.error).toHaveBeenCalledWith(expect.stringContaining('Invalid fix range'));
+    });
+
+    it('should return no source action if the document changes in the meantime', async () => {
+        fix.mockImplementation(async (options) => {
+            // The text document manager updates the documents in place
+            TextDocument.update(document, [{ text: 'new text' }], 2);
+            return linter.lintWithFixes(options);
+        });
+
+        expect(await requestActions(['source.fixAll.aglint'])).toEqual([]);
+        expect(fix).toHaveBeenCalledOnce();
+    });
+
+    it.each([
+        ['without a filter', undefined],
+        ['for quick fixes', [CodeActionKind.QuickFix]],
+    ])('should offer a quick fix for a fixable problem %s, but only run AGLint if it is selected', async (_, only) => {
+        const actions = await requestActions(only, [FIXABLE_DIAGNOSTIC]);
+
+        expect(actions.map(({ title }) => title)).toEqual([
+            `Fix AGLint rule '${RULE}'`,
+            `Disable AGLint rule '${RULE}' for this line`,
+            'Fix all auto-fixable problems',
+        ]);
+        expect(actions[2].edit).toBeUndefined();
+        expect(fix).not.toHaveBeenCalled();
+
+        const resolvedAction = await handleCodeActionResolve(actions[2], context);
+
+        expect(resolvedAction.kind).toBe(CodeActionKind.QuickFix);
+        expect(applyAction(resolvedAction)).toBe(FIXED);
+    });
+
+    it('should not offer the quick fix if none of the problems is fixable', async () => {
+        const actions = await requestActions(undefined, [{ ...FIXABLE_DIAGNOSTIC, data: {} }]);
+
+        expect(actions.map(({ title }) => title)).toEqual([`Disable AGLint rule '${RULE}' for this line`]);
+    });
+
+    it('should not change other code actions when they are resolved', async () => {
+        const [action] = await requestActions(undefined, [FIXABLE_DIAGNOSTIC]);
+
+        expect(await handleCodeActionResolve(action, context)).toBe(action);
+        expect(fix).not.toHaveBeenCalled();
+    });
+});

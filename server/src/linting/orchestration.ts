@@ -15,6 +15,7 @@ import { getErrorMessage, getErrorStack } from '../utils/error';
 import { isFileUri } from '../utils/uri';
 
 import {
+    createLinterRunOptions,
     LINT_FILE_DEBOUNCE_DELAY,
     performLinting,
     shouldLintDocument,
@@ -44,6 +45,21 @@ export async function getLinterConfig(
 }
 
 /**
+ * Convert the resolved config of a file to the config of the linter.
+ *
+ * @param config Resolved config of the file.
+ *
+ * @returns Linter config.
+ */
+function normalizeLinterConfig(config: LinterConfigFile): LinterConfig {
+    return {
+        platforms: config.platforms,
+        rules: config.rules ?? {},
+        allowInlineConfig: true,
+    };
+}
+
+/**
  * Lint the document and send the diagnostics to VSCode.
  *
  * @param textDocument Document to lint.
@@ -70,11 +86,7 @@ export async function lintFile(
         }
 
         // Normalize config for linting
-        const normalizedConfig: LinterConfig = {
-            platforms: config.platforms,
-            rules: config.rules ?? {},
-            allowInlineConfig: true,
-        };
+        const normalizedConfig = normalizeLinterConfig(config);
 
         // Try to get from cache first
         const cachedDiagnostics = tryGetCachedDiagnostics(
@@ -159,4 +171,32 @@ export async function refreshLinter(serverContext: ServerContext, connection: Co
     // Note: No need to clear cache here - cache keys include AGLint version,
     // so version changes are handled automatically
     serverContext.documents.all().forEach((doc) => lintFile(doc, serverContext, connection));
+}
+
+/**
+ * Get the text of the document with every automatic fix of AGLint applied. The document itself is not changed.
+ *
+ * @param textDocument Document to fix.
+ * @param serverContext Server context.
+ *
+ * @returns Fixed text or undefined if the document is not lintable.
+ */
+export async function getFixedText(
+    textDocument: TextDocument,
+    serverContext: ServerContext,
+): Promise<string | undefined> {
+    if (!(await shouldLintDocument(textDocument, serverContext))) {
+        return undefined;
+    }
+
+    const config = await getLinterConfig(textDocument, serverContext);
+    if (!config) {
+        return undefined;
+    }
+
+    const { fixedSource } = await serverContext.aglintContext!.aglint.linter.lintWithFixes(
+        createLinterRunOptions(textDocument, serverContext, normalizeLinterConfig(config)),
+    );
+
+    return fixedSource;
 }

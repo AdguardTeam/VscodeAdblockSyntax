@@ -8,7 +8,7 @@ import type { Connection, TextDocuments } from 'vscode-languageserver/node';
 import { DidChangeConfigurationNotification } from 'vscode-languageserver/node';
 import type { TextDocument } from 'vscode-languageserver-textdocument';
 
-import { handleCodeAction } from '../code-actions';
+import { handleCodeAction, handleCodeActionResolve } from '../code-actions';
 import type { ServerContext } from '../context/server-context';
 import { createDebouncedLintFile, refreshLinter, removeAllDiagnostics } from '../linting/orchestration';
 
@@ -32,8 +32,9 @@ export function registerEventHandlers(
     // Create retry AGLint loading function
     const retryAglintLoading = createRetryAglintLoading(serverContext, connection);
 
-    // Code action handler
+    // Code action handlers
     connection.onCodeAction((params) => handleCodeAction(params, serverContext));
+    connection.onCodeActionResolve((action) => handleCodeActionResolve(action, serverContext));
 
     // Configuration change handler
     connection.onDidChangeConfiguration(async () => {

@@ -30,6 +30,7 @@ import {
     STATUS_BAR_PRIORITY,
     SUPPORTED_FILE_EXTENSIONS,
 } from './constants';
+import { registerFixAllCommand } from './fix-all';
 import { shouldEnableAglintDebug } from './utils/log-level';
 import { type AglintStatus, parseStatusParams } from './utils/status-parser';
 import { fileInFolder, getOuterMostWorkspaceFolder } from './workspace-folders';
@@ -422,6 +423,7 @@ export function activate(context: ExtensionContext) {
 
     context.subscriptions.push(
         statusBarItem,
+        registerFixAllCommand(),
         commands.registerCommand('aglint.showOutputChannel', () => {
             const activeUri = Window.activeTextEditor?.document?.uri;
             if (activeUri) {
