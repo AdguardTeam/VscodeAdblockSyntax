@@ -45,18 +45,39 @@ export async function getLinterConfig(
 }
 
 /**
- * Convert the resolved config of a file to the config of the linter.
+ * Convert the resolved config of a file to the config of the linter. It keeps every option,
+ * because the installed AGLint may have more of them than the version that we know.
  *
  * @param config Resolved config of the file.
  *
  * @returns Linter config.
  */
 function normalizeLinterConfig(config: LinterConfigFile): LinterConfig {
-    return {
-        platforms: config.platforms,
-        rules: config.rules ?? {},
-        allowInlineConfig: true,
-    };
+    return { ...config, rules: config.rules ?? {} };
+}
+
+/**
+ * Check if inline config comments, e.g. `! Aglint-disable-next-line`, have an effect in the document..
+ *
+ * @param textDocument Document to check.
+ * @param serverContext Server context.
+ *
+ * @returns False if the config of the document turns them off, true otherwise.
+ */
+export async function isInlineConfigAllowed(
+    textDocument: TextDocument,
+    serverContext: ServerContext,
+): Promise<boolean> {
+    try {
+        const config = await getLinterConfig(textDocument, serverContext);
+
+        return !config || normalizeLinterConfig(config).allowInlineConfig !== false;
+    } catch (error: unknown) {
+        serverContext.connection.console.error(
+            `[lsp] Failed to get the config of the document: ${textDocument.uri}, ${getErrorMessage(error)}`,
+        );
+        return true;
+    }
 }
 
 /**

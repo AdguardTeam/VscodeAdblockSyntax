@@ -12,10 +12,17 @@ import {
 import type { TextDocument } from 'vscode-languageserver-textdocument';
 
 import type { ServerContext } from '../context/server-context';
+import { isInlineConfigAllowed } from '../linting/orchestration';
 
 import { createDisableAglintAction, createDisableRuleAction, createRemoveRuleAction } from './disable-rule';
 import { createFixAction, createSuggestionActions } from './fix-actions';
 import { createFixAllQuickFix, createFixAllSourceAction, resolveFixAllQuickFix } from './fix-all';
+
+/**
+ * Code of the problems that AGLint reports for disable comments without an effect.
+ * It is not a rule, so it cannot be disabled with another comment.
+ */
+const UNUSED_DISABLE_DIRECTIVE_CODE = 'unused-disable-directive';
 
 /**
  * Check if the client asks for the given kind of code actions. Kinds are hierarchical,
@@ -43,7 +50,16 @@ function isKindRequested(requestedKinds: CodeActionKind[], kind: CodeActionKind)
  *
  * @returns Array of quick fixes.
  */
-function createQuickFixes(textDocument: TextDocument, diagnostics: Diagnostic[], context: ServerContext): CodeAction[] {
+async function createQuickFixes(
+    textDocument: TextDocument,
+    diagnostics: Diagnostic[],
+    context: ServerContext,
+): Promise<CodeAction[]> {
+    if (diagnostics.length === 0) {
+        return [];
+    }
+
+    const canDisable = await isInlineConfigAllowed(textDocument, context);
     const actions: CodeAction[] = [];
 
     for (const diagnostic of diagnostics) {
@@ -52,7 +68,9 @@ function createQuickFixes(textDocument: TextDocument, diagnostics: Diagnostic[],
 
         // If no code, it's likely a parsing error - offer to disable AGLint or remove the rule
         if (!code) {
-            actions.push(createDisableAglintAction(textDocument, line, context));
+            if (canDisable) {
+                actions.push(createDisableAglintAction(textDocument, line, context));
+            }
             actions.push(createRemoveRuleAction(textDocument, line));
             continue;
         }
@@ -76,8 +94,10 @@ function createQuickFixes(textDocument: TextDocument, diagnostics: Diagnostic[],
             actions.push(...suggestionActions);
         }
 
-        // Always offer to disable the specific rule
-        actions.push(createDisableRuleAction(textDocument, line, code, context));
+        // Offer to disable the specific rule, if a comment can do that
+        if (canDisable && code !== UNUSED_DISABLE_DIRECTIVE_CODE) {
+            actions.push(createDisableRuleAction(textDocument, line, code, context));
+        }
     }
 
     // If any of the problems is fixable, also offer to fix the whole document
@@ -109,7 +129,7 @@ export async function handleCodeAction(
     const actions: CodeAction[] = [];
 
     if (!only || isKindRequested(only, CodeActionKind.QuickFix)) {
-        actions.push(...createQuickFixes(textDocument, diagnostics, context));
+        actions.push(...await createQuickFixes(textDocument, diagnostics, context));
     }
 
     // Source actions need another run of AGLint, so only create them if the client explicitly asks for them,

@@ -22,6 +22,8 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 
 ### Fixed
 
+- Options of newer AGLint v4 versions being ignored in the editor, e.g. `respectHints` and `allowInlineConfig`.
+
 ### Security
 
 [#154]: https://github.com/AdguardTeam/VscodeAdblockSyntax/issues/154

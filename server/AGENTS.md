@@ -137,6 +137,8 @@ Design for a long-lived LSP server process:
   full refresh on configuration changes.
 - Decouple AGLint from the LSP runtime through `adapters/fs.ts` — AGLint always
   goes through the adapter, which prefers in-memory LSP documents over disk.
+- Pass the whole resolved config to AGLint instead of picking its known options:
+  the version of AGLint comes from the user and may have more options.
 
 ### Architecture
 
