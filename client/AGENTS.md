@@ -64,6 +64,7 @@ client/
 │       └── status-parser.ts      # Parses aglint/status notification params
 └── tests/
     ├── __mocks__/vscode.ts       # Mock VSCode API for tests
+    ├── extension.test.ts
     ├── workspace-folders.test.ts
     └── utils/                    # Unit tests mirroring src/utils
 ```
@@ -100,6 +101,9 @@ Design for the VSCode extension host:
 - Create one client/server pair per **outermost** workspace folder (use
   `getOuterMostWorkspaceFolder`); a dedicated default client handles untitled
   documents. Dispose clients and their stored status when a folder is removed.
+- Start clients only in a trusted workspace (`workspace.isTrusted`,
+  `onDidGrantWorkspaceTrust`): the server runs AGLint from the workspace. With
+  `untrustedWorkspaces.supported: "limited"` VSCode leaves this check to us.
 - React to events (document open/change/save, active editor change, workspace
   folder change, log-level change) asynchronously; never block the extension
   host.

@@ -7,7 +7,7 @@ import type {
 import type { Connection, TextDocuments } from 'vscode-languageserver/node';
 import type { TextDocument } from 'vscode-languageserver-textdocument';
 
-import { LSPFileSystemAdapter } from '../adapters/fs';
+import { createLspFileSystemAdapter } from '../adapters/fs';
 import type { LoadedAglint } from '../loaders/aglint';
 import { loadAglintModule } from '../loaders/aglint';
 
@@ -89,7 +89,7 @@ export class AglintContext {
         connection.console.info(`[lsp] AGLint module loaded from ${aglint.modulePath} (version: ${aglint.version})`);
 
         const pathAdapter = new aglint.cli.NodePathAdapter();
-        const fsAdapter = new LSPFileSystemAdapter(documents);
+        const fsAdapter = createLspFileSystemAdapter(aglint.cli, documents);
 
         const debuggerInstance = new aglint.cli.Debug({
             enabled: enableDebug,

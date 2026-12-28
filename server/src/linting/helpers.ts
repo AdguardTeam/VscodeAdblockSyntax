@@ -42,6 +42,13 @@ export async function shouldLintDocument(
     }
 
     const documentPath = fileURLToPath(textDocument.uri);
+
+    // The file of an open document may be missing, e.g. it was deleted or it is not saved yet.
+    // AGLint cannot find the config for such files.
+    if (!(await serverContext.aglintContext.fsAdapter.exists(documentPath))) {
+        return false;
+    }
+
     const isIgnored = await serverContext.aglintContext.linterTree.isIgnored(documentPath);
     return !isIgnored;
 }

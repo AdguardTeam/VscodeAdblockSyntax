@@ -1,0 +1,151 @@
+/* eslint-disable @typescript-eslint/no-restricted-imports */
+/**
+ * @file Tests for linting orchestration.
+ */
+
+import { LinterRuleSeverity } from '@adguard/aglint/linter';
+import {
+    afterEach,
+    beforeEach,
+    describe,
+    expect,
+    it,
+    vi,
+} from 'vitest';
+import { TextDocument } from 'vscode-languageserver-textdocument';
+
+import { LINT_FILE_DEBOUNCE_DELAY } from '../../src/linting/helpers';
+import { createDebouncedLintFile, lintFile } from '../../src/linting/orchestration';
+import { createMockConnection, createMockServerContext } from '../helpers';
+
+const DIAGNOSTIC_PROBLEM = {
+    ruleId: 'test-rule',
+    message: 'Test problem',
+    severity: LinterRuleSeverity.Error,
+    position: {
+        start: { line: 1, column: 0 },
+        end: { line: 1, column: 1 },
+    },
+};
+
+/**
+ * Creates a test document.
+ *
+ * @param name File name.
+ * @param version Document version.
+ *
+ * @returns Text document.
+ */
+const createDocument = (name: string, version = 1) => (
+    TextDocument.create(`file:///test/workspace/${name}`, 'adblock', version, '||example.com^')
+);
+
+/**
+ * Creates a mock AGLint context, where every file exists and has one problem.
+ *
+ * @returns Mock AGLint context.
+ */
+const createMockAglintContext = () => ({
+    aglint: {
+        linter: {
+            LinterRuleSeverity,
+            defaultSubParsers: {},
+            lint: vi.fn(async () => ({ problems: [DIAGNOSTIC_PROBLEM] })),
+        },
+        loadRule: vi.fn(),
+    },
+    debuggerInstance: { module: vi.fn() },
+    fsAdapter: { exists: vi.fn(async () => true) },
+    linterTree: {
+        isIgnored: vi.fn(async () => false),
+        getResolvedConfig: vi.fn(async () => ({ platforms: [], rules: {} })),
+    },
+}) as any;
+
+describe('lintFile', () => {
+    it('should send the diagnostics of the document', async () => {
+        const connection = createMockConnection();
+        const context = createMockServerContext({ aglintContext: createMockAglintContext() });
+        const document = createDocument('a.txt');
+
+        await lintFile(document, context, connection);
+
+        expect(connection.sendDiagnostics).toHaveBeenCalledExactlyOnceWith({
+            uri: document.uri,
+            diagnostics: [expect.objectContaining({ message: expect.stringContaining('Test problem') })],
+        });
+    });
+
+    it('should reset the diagnostics without an error if the file is not on the disk', async () => {
+        const connection = createMockConnection();
+        const aglintContext = createMockAglintContext();
+        aglintContext.fsAdapter.exists.mockResolvedValue(false);
+        aglintContext.linterTree.isIgnored.mockRejectedValue(new Error('ENOENT: no such file or directory'));
+        const context = createMockServerContext({ aglintContext });
+        const document = createDocument('deleted.txt');
+
+        await lintFile(document, context, connection);
+
+        expect(connection.sendDiagnostics).toHaveBeenCalledExactlyOnceWith({ uri: document.uri, diagnostics: [] });
+        expect(connection.sendNotification).not.toHaveBeenCalled();
+    });
+
+    it('should report the error if the ignore check fails', async () => {
+        const connection = createMockConnection();
+        const error = new TypeError('this.fs.isSameFile is not a function');
+        const aglintContext = createMockAglintContext();
+        aglintContext.linterTree.isIgnored.mockRejectedValue(error);
+        const context = createMockServerContext({ aglintContext });
+        const document = createDocument('a.txt');
+
+        await expect(lintFile(document, context, connection)).resolves.toBeUndefined();
+
+        expect(connection.sendDiagnostics).toHaveBeenCalledExactlyOnceWith({ uri: document.uri, diagnostics: [] });
+        expect(connection.console.error).toHaveBeenCalledWith(expect.stringContaining(error.message));
+        expect(connection.sendNotification).toHaveBeenCalledWith('aglint/status', { error });
+    });
+});
+
+describe('createDebouncedLintFile', () => {
+    beforeEach(() => {
+        vi.useFakeTimers();
+    });
+
+    afterEach(() => {
+        vi.useRealTimers();
+    });
+
+    it('should lint every document that changes within the debounce delay', async () => {
+        const connection = createMockConnection();
+        const context = createMockServerContext({ aglintContext: createMockAglintContext() });
+        const lintFileDebounced = createDebouncedLintFile(context, connection);
+        const documents = [createDocument('a.txt'), createDocument('b.txt')];
+
+        documents.forEach(lintFileDebounced);
+        await vi.advanceTimersByTimeAsync(LINT_FILE_DEBOUNCE_DELAY);
+
+        expect(connection.sendDiagnostics.mock.calls.map(([{ uri }]: any) => uri)).toEqual(
+            documents.map(({ uri }) => uri),
+        );
+    });
+
+    it('should lint only the last version of a document that changes repeatedly', async () => {
+        const connection = createMockConnection();
+        const aglintContext = createMockAglintContext();
+        const context = createMockServerContext({ aglintContext });
+        const lintFileDebounced = createDebouncedLintFile(context, connection);
+        const lastDocument = TextDocument.create('file:///test/workspace/a.txt', 'adblock', 2, '||example.org^');
+
+        lintFileDebounced(createDocument('a.txt'));
+        await vi.advanceTimersByTimeAsync(LINT_FILE_DEBOUNCE_DELAY - 1);
+        lintFileDebounced(lastDocument);
+        await vi.advanceTimersByTimeAsync(LINT_FILE_DEBOUNCE_DELAY - 1);
+        expect(aglintContext.aglint.linter.lint).not.toHaveBeenCalled();
+
+        await vi.advanceTimersByTimeAsync(1);
+
+        expect(aglintContext.aglint.linter.lint).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+            fileProps: expect.objectContaining({ content: '||example.org^' }),
+        }));
+    });
+});

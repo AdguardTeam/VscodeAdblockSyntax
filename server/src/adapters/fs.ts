@@ -1,64 +1,45 @@
-/* eslint-disable class-methods-use-this */
-import fs from 'node:fs/promises';
+/**
+ * @file File system adapter that connects AGLint to the documents opened in the editor.
+ */
 
-import { type FileStats, type FileSystemAdapter, type GlobOptions } from '@adguard/aglint/cli';
-import fastGlob from 'fast-glob';
+import type * as AGLintCliModule from '@adguard/aglint/cli';
 import type { TextDocuments } from 'vscode-languageserver';
 import type { TextDocument } from 'vscode-languageserver-textdocument';
+import { URI } from 'vscode-uri';
 
-import { fileExists } from '../utils/file-exists';
+import { isFileUri } from '../utils/uri';
 
 /**
- * LSP server file system adapter.
- * Reads open documents from LSP TextDocuments cache,
- * falls back to file system for everything else.
+ * Create a file system adapter that reads open documents from the LSP text document manager,
+ * and leaves everything else to the Node.js adapter of the loaded AGLint.
+ *
+ * AGLint comes from the workspace of the user, and newer versions may require more methods from the adapter
+ * than the version we compile with. Extending its own adapter guarantees that all of them exist.
+ *
+ * @param cli CLI module of the loaded AGLint.
+ * @param documents Text document manager.
+ *
+ * @returns File system adapter for the loaded AGLint.
  */
-export class LSPFileSystemAdapter implements FileSystemAdapter {
-    /** @inheritdoc */
-    constructor(
-        private documents?: TextDocuments<TextDocument>,
-    ) {}
+export function createLspFileSystemAdapter(
+    cli: Pick<typeof AGLintCliModule, 'NodeFileSystemAdapter'>,
+    documents: TextDocuments<TextDocument>,
+): AGLintCliModule.FileSystemAdapter {
+    /**
+     * Node.js file system adapter that prefers open documents over the disk.
+     */
+    class LspFileSystemAdapter extends cli.NodeFileSystemAdapter {
+        /** @inheritdoc */
+        public async readFile(path: string): Promise<string> {
+            // LSP clients encode the same path differently, so compare the normalized URIs
+            const uri = URI.file(path).toString();
+            const openDocument = documents.all().find(
+                (document) => isFileUri(document.uri) && URI.parse(document.uri).toString() === uri,
+            );
 
-    /** @inheritdoc */
-    public async readFile(path: string): Promise<string> {
-        // Try to get from open documents first
-        if (this.documents) {
-            const doc = this.documents.get(`file://${path}`);
-            if (doc) {
-                return doc.getText();
-            }
+            return openDocument ? openDocument.getText() : super.readFile(path);
         }
-
-        // Fall back to file system
-        return fs.readFile(path, 'utf8');
     }
 
-    /** @inheritdoc */
-    public async stat(path: string): Promise<FileStats> {
-        const stats = await fs.stat(path);
-        return {
-            isFile: stats.isFile(),
-            isDirectory: stats.isDirectory(),
-            size: stats.size,
-            mtime: stats.mtimeMs,
-        };
-    }
-
-    /** @inheritdoc */
-    public async exists(path: string): Promise<boolean> {
-        return fileExists(path);
-    }
-
-    /** @inheritdoc */
-    public async glob(patterns: string[], options: GlobOptions): Promise<string[]> {
-        return fastGlob(patterns, {
-            cwd: options.cwd,
-            dot: options.dot ?? false,
-            onlyFiles: options.onlyFiles ?? true,
-            followSymbolicLinks: options.followSymlinks ?? false,
-            absolute: options.absolute ?? true,
-            ignore: options.ignore,
-            unique: true,
-        });
-    }
+    return new LspFileSystemAdapter();
 }

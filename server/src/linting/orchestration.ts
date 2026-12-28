@@ -6,7 +6,6 @@ import { fileURLToPath } from 'node:url';
 
 import type { LinterConfigFile } from '@adguard/aglint/cli';
 import type { LinterConfig } from '@adguard/aglint/linter';
-import debounce from 'debounce';
 import type { Connection, TextDocuments } from 'vscode-languageserver/node';
 import type { TextDocument } from 'vscode-languageserver-textdocument';
 
@@ -55,13 +54,13 @@ export async function lintFile(
     serverContext: ServerContext,
     connection: Connection,
 ): Promise<void> {
-    // Check if document should be linted
-    if (!(await shouldLintDocument(textDocument, serverContext))) {
-        connection.sendDiagnostics({ uri: textDocument.uri, diagnostics: [] });
-        return;
-    }
-
     try {
+        // Check if document should be linted
+        if (!(await shouldLintDocument(textDocument, serverContext))) {
+            connection.sendDiagnostics({ uri: textDocument.uri, diagnostics: [] });
+            return;
+        }
+
         // Get linter config
         const config = await getLinterConfig(textDocument, serverContext);
         if (!config) {
@@ -115,7 +114,8 @@ export async function lintFile(
 }
 
 /**
- * Create a debounced version of lintFile.
+ * Create a debounced version of lintFile. Every document has its own timer,
+ * so a change in one document does not cancel the linting of another one.
  *
  * @param serverContext Server context.
  * @param connection Language server connection.
@@ -126,9 +126,17 @@ export function createDebouncedLintFile(
     serverContext: ServerContext,
     connection: Connection,
 ): (textDocument: TextDocument) => void {
-    return debounce((textDocument: TextDocument) => {
-        lintFile(textDocument, serverContext, connection);
-    }, LINT_FILE_DEBOUNCE_DELAY);
+    const timers = new Map<string, NodeJS.Timeout>();
+
+    return (textDocument: TextDocument) => {
+        const { uri } = textDocument;
+
+        clearTimeout(timers.get(uri));
+        timers.set(uri, setTimeout(() => {
+            timers.delete(uri);
+            lintFile(textDocument, serverContext, connection);
+        }, LINT_FILE_DEBOUNCE_DELAY));
+    };
 }
 
 /**

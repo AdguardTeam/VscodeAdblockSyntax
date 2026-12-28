@@ -25,6 +25,7 @@ export function createMockConnection() {
             log: vi.fn(),
         },
         sendNotification: vi.fn(),
+        sendDiagnostics: vi.fn(),
         onNotification: vi.fn(),
         onRequest: vi.fn(),
         onCodeAction: vi.fn(),

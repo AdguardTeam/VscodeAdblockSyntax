@@ -73,6 +73,26 @@ describe('pullSettings', () => {
             expect(context.settings).toEqual(defaultSettings);
         });
 
+        it.each([
+            { received: {}, expected: defaultSettings },
+            {
+                received: { enableInMemoryAglintCache: true },
+                expected: { ...defaultSettings, enableInMemoryAglintCache: true },
+            },
+            {
+                received: { enableAglint: false },
+                expected: { ...defaultSettings, enableAglint: false },
+            },
+        ])('should use default values for the settings missing from $received', async ({ received, expected }) => {
+            const context = createMockServerContext();
+            const connection = createMockConnection();
+            connection.workspace.getConfiguration.mockResolvedValue(received);
+
+            await pullSettings(context, connection);
+
+            expect(context.settings).toEqual(expected);
+        });
+
         it('should handle workspace root without file URI', async () => {
             const context = createMockServerContext();
             context.workspaceRoot = undefined;

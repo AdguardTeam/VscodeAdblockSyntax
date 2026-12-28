@@ -392,22 +392,11 @@ function attachWorkspaceFolderListeners(context: ExtensionContext) {
 }
 
 /**
- * Activates the extension.
+ * Activates the AGLint integration: the status bar, the commands and the language clients.
  *
  * @param context The extension context.
  */
-export function activate(context: ExtensionContext) {
-    const isVirtualWorkspace = Workspace.workspaceFolders
-        && Workspace.workspaceFolders.every((f) => f.uri.scheme !== FileScheme.File);
-
-    if (isVirtualWorkspace) {
-        Window.showWarningMessage(
-            // eslint-disable-next-line max-len
-            'AGLint does not support virtual workspaces, since it requires access to the filesystem via Node.js FS API. Only syntax highlighting will be available here.',
-        );
-        return;
-    }
-
+function activateAglint(context: ExtensionContext) {
     const serverModule = context.asAbsolutePath(join(SERVER_PATH));
 
     // Status bar
@@ -455,6 +444,35 @@ export function activate(context: ExtensionContext) {
     // Info (with the first available client)
     const anyClient = defaultClient ?? [...clients.values()][0];
     anyClient?.info?.(`AGLint client activated. Extension version: ${context.extension.packageJSON.version}`);
+}
+
+/**
+ * Activates the extension.
+ *
+ * @param context The extension context.
+ */
+export function activate(context: ExtensionContext) {
+    const isVirtualWorkspace = Workspace.workspaceFolders
+        && Workspace.workspaceFolders.every((f) => f.uri.scheme !== FileScheme.File);
+
+    if (isVirtualWorkspace) {
+        Window.showWarningMessage(
+            // eslint-disable-next-line max-len
+            'AGLint does not support virtual workspaces, since it requires access to the filesystem via Node.js FS API. Only syntax highlighting will be available here.',
+        );
+        return;
+    }
+
+    // The server loads AGLint and its config from the workspace, i.e. it runs code from there.
+    // VSCode activates the extension in Restricted Mode too, so we have to wait for the trust of the user.
+    if (!Workspace.isTrusted) {
+        context.subscriptions.push(
+            Workspace.onDidGrantWorkspaceTrust(() => activateAglint(context)),
+        );
+        return;
+    }
+
+    activateAglint(context);
 }
 
 /**

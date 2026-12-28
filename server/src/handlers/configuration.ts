@@ -27,8 +27,8 @@ async function fetchSettings(serverContext: ServerContext, connection: Connectio
 
         // Update the settings. No need to validate them, VSCode does this for us based on the schema
         // specified in the package.json
-        // If we didn't receive any settings, use the default ones
-        serverContext.updateSettings(receivedSettings || defaultSettings);
+        // Other LSP clients may send only some of the settings or nothing, so use the default ones for the rest
+        serverContext.updateSettings({ ...defaultSettings, ...receivedSettings });
     } else {
         serverContext.updateSettings(defaultSettings);
     }

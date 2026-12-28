@@ -19,7 +19,15 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 
 ### Fixed
 
+- Crash of the language server when an open file is deleted from the disk.
+- Crash of the language server with newer AGLint v4 versions
+  when the letter case of a file path differs from the workspace path.
+- Missing diagnostics when several files change at the same time.
+- AGLint being disabled when an LSP client sends only some of the settings.
+
 ### Security
+
+- AGLint is no longer loaded from the workspace in Restricted Mode.
 
 ## [2.1.9] - 2026-12-18
 
