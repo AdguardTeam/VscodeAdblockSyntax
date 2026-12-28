@@ -62,11 +62,26 @@ const createMockAglintContext = () => ({
     },
 }) as any;
 
+/**
+ * Creates a mock server context with a mock AGLint context.
+ *
+ * @param documents Open documents.
+ * @param aglintContext Mock AGLint context.
+ *
+ * @returns Mock server context.
+ */
+const createContext = (documents: TextDocument[], aglintContext = createMockAglintContext()) => (
+    createMockServerContext({
+        aglintContext,
+        documents: { get: vi.fn((uri) => documents.find((document) => document.uri === uri)) } as any,
+    })
+);
+
 describe('lintFile', () => {
     it('should send the diagnostics of the document', async () => {
         const connection = createMockConnection();
-        const context = createMockServerContext({ aglintContext: createMockAglintContext() });
         const document = createDocument('a.txt');
+        const context = createContext([document]);
 
         await lintFile(document, context, connection);
 
@@ -81,8 +96,8 @@ describe('lintFile', () => {
         const aglintContext = createMockAglintContext();
         aglintContext.fsAdapter.exists.mockResolvedValue(false);
         aglintContext.linterTree.isIgnored.mockRejectedValue(new Error('ENOENT: no such file or directory'));
-        const context = createMockServerContext({ aglintContext });
         const document = createDocument('deleted.txt');
+        const context = createContext([document], aglintContext);
 
         await lintFile(document, context, connection);
 
@@ -95,14 +110,43 @@ describe('lintFile', () => {
         const error = new TypeError('this.fs.isSameFile is not a function');
         const aglintContext = createMockAglintContext();
         aglintContext.linterTree.isIgnored.mockRejectedValue(error);
-        const context = createMockServerContext({ aglintContext });
         const document = createDocument('a.txt');
+        const context = createContext([document], aglintContext);
 
         await expect(lintFile(document, context, connection)).resolves.toBeUndefined();
 
         expect(connection.sendDiagnostics).toHaveBeenCalledExactlyOnceWith({ uri: document.uri, diagnostics: [] });
         expect(connection.console.error).toHaveBeenCalledWith(expect.stringContaining(error.message));
         expect(connection.sendNotification).toHaveBeenCalledWith('aglint/status', { error });
+    });
+
+    it('should not lint a closed document', async () => {
+        const connection = createMockConnection();
+        const aglintContext = createMockAglintContext();
+
+        await lintFile(createDocument('a.txt'), createContext([], aglintContext), connection);
+
+        expect(aglintContext.aglint.linter.lint).not.toHaveBeenCalled();
+        expect(connection.sendDiagnostics).not.toHaveBeenCalled();
+    });
+
+    it.each([
+        ['closed', []],
+        ['closed and opened again', [createDocument('a.txt')]],
+    ])('should not send the diagnostics if the document is %s while it is linted', async (_, documentsAfterLint) => {
+        const connection = createMockConnection();
+        const document = createDocument('a.txt');
+        const documents = [document];
+        const aglintContext = createMockAglintContext();
+        aglintContext.aglint.linter.lint.mockImplementation(async () => {
+            documents.splice(0, 1, ...documentsAfterLint);
+            return { problems: [DIAGNOSTIC_PROBLEM] };
+        });
+
+        await lintFile(document, createContext(documents, aglintContext), connection);
+
+        expect(aglintContext.aglint.linter.lint).toHaveBeenCalledOnce();
+        expect(connection.sendDiagnostics).not.toHaveBeenCalled();
     });
 });
 
@@ -117,9 +161,8 @@ describe('createDebouncedLintFile', () => {
 
     it('should lint every document that changes within the debounce delay', async () => {
         const connection = createMockConnection();
-        const context = createMockServerContext({ aglintContext: createMockAglintContext() });
-        const lintFileDebounced = createDebouncedLintFile(context, connection);
         const documents = [createDocument('a.txt'), createDocument('b.txt')];
+        const lintFileDebounced = createDebouncedLintFile(createContext(documents), connection);
 
         documents.forEach(lintFileDebounced);
         await vi.advanceTimersByTimeAsync(LINT_FILE_DEBOUNCE_DELAY);
@@ -132,9 +175,8 @@ describe('createDebouncedLintFile', () => {
     it('should lint only the last version of a document that changes repeatedly', async () => {
         const connection = createMockConnection();
         const aglintContext = createMockAglintContext();
-        const context = createMockServerContext({ aglintContext });
-        const lintFileDebounced = createDebouncedLintFile(context, connection);
         const lastDocument = TextDocument.create('file:///test/workspace/a.txt', 'adblock', 2, '||example.org^');
+        const lintFileDebounced = createDebouncedLintFile(createContext([lastDocument], aglintContext), connection);
 
         lintFileDebounced(createDocument('a.txt'));
         await vi.advanceTimersByTimeAsync(LINT_FILE_DEBOUNCE_DELAY - 1);

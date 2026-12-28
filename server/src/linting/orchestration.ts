@@ -43,7 +43,20 @@ export async function getLinterConfig(
 }
 
 /**
- * Lint the document and send the diagnostics to VSCode.
+ * Check if the document is still open. If it was closed and opened again, it is another document.
+ *
+ * @param textDocument Document to check.
+ * @param serverContext Server context.
+ *
+ * @returns True if the document is still open.
+ */
+function isDocumentOpen(textDocument: TextDocument, serverContext: ServerContext): boolean {
+    return serverContext.documents.get(textDocument.uri) === textDocument;
+}
+
+/**
+ * Lint the document and send the diagnostics to VSCode. The document may be closed at any time,
+ * its diagnostics are not sent after that.
  *
  * @param textDocument Document to lint.
  * @param serverContext Server context.
@@ -54,6 +67,11 @@ export async function lintFile(
     serverContext: ServerContext,
     connection: Connection,
 ): Promise<void> {
+    // Linting is delayed, so the document may already be closed
+    if (!isDocumentOpen(textDocument, serverContext)) {
+        return;
+    }
+
     try {
         // Check if document should be linted
         if (!(await shouldLintDocument(textDocument, serverContext))) {
@@ -83,20 +101,17 @@ export async function lintFile(
             normalizedConfig,
         );
 
-        if (cachedDiagnostics) {
-            connection.sendDiagnostics({ uri: textDocument.uri, diagnostics: cachedDiagnostics });
-            return;
-        }
-
         // Perform actual linting
-        const diagnostics = await performLinting(
+        const diagnostics = cachedDiagnostics ?? await performLinting(
             textDocument,
             serverContext,
             connection,
             normalizedConfig,
         );
 
-        connection.sendDiagnostics({ uri: textDocument.uri, diagnostics });
+        if (isDocumentOpen(textDocument, serverContext)) {
+            connection.sendDiagnostics({ uri: textDocument.uri, diagnostics });
+        }
     } catch (error: unknown) {
         let message = `AGLint failed to lint the document: ${textDocument.uri}, got error: ${getErrorMessage(error)}`;
         const stack = getErrorStack(error);

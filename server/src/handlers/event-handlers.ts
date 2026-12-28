@@ -131,6 +131,11 @@ export function registerEventHandlers(
         lintFileDebounced(change.document);
     });
 
+    // Document close handler. Closed documents are not linted, so their diagnostics would never be updated.
+    documents.onDidClose(({ document }) => {
+        connection.sendDiagnostics({ uri: document.uri, diagnostics: [] });
+    });
+
     // Initialized handler
     connection.onInitialized(async () => {
         if (serverContext.hasConfigurationCapability) {
