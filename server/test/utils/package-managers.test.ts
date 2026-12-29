@@ -5,6 +5,8 @@
 import { spawnSync } from 'node:child_process';
 
 import {
+    afterEach,
+    beforeEach,
     describe,
     expect,
     it,
@@ -184,6 +186,49 @@ describe('findGlobalPathForPackageManager', () => {
             ['root', '-g'],
             expect.objectContaining({ timeout: 5000, killSignal: 'SIGKILL' }),
         );
+    });
+
+    describe.each([NPM, YARN])('time limit of a lookup with several commands of %s', (packageManager) => {
+        beforeEach(() => {
+            vi.useFakeTimers();
+            vi.mocked(spawnSync).mockClear();
+        });
+
+        afterEach(() => {
+            vi.useRealTimers();
+        });
+
+        /**
+         * Makes the next command run for the given time without an output.
+         *
+         * @param duration Time in milliseconds.
+         * @param error Error of the command.
+         */
+        const mockCommand = (duration: number, error?: Error) => {
+            vi.mocked(spawnSync).mockImplementationOnce(() => {
+                vi.setSystemTime(Date.now() + duration);
+                return { stdout: '', error } as unknown as ReturnType<typeof spawnSync>;
+            });
+        };
+
+        it('should be shared by the commands', async () => {
+            mockCommand(3000);
+            mockCommand(0);
+
+            await findGlobalPathForPackageManager(packageManager);
+
+            const timeouts = vi.mocked(spawnSync).mock.calls.map(([, , options]) => options?.timeout);
+            expect(timeouts).toEqual([5000, 2000]);
+        });
+
+        it('should skip the second command if the first one reaches it', async () => {
+            mockCommand(5000, new Error('spawnSync ETIMEDOUT'));
+            const tracer = vi.fn();
+
+            expect(await findGlobalPathForPackageManager(packageManager, tracer)).toBeUndefined();
+            expect(spawnSync).toHaveBeenCalledOnce();
+            expect(tracer).toHaveBeenLastCalledWith(expect.stringContaining('time limit'));
+        });
     });
 
     it('should ignore the output of a command that failed, and log the reason', async () => {
