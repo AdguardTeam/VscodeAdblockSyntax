@@ -5,7 +5,12 @@
 import type { LinterFixCommand, LinterOffsetRange } from '@adguard/aglint/linter';
 import type { ConfigCommentRule } from '@adguard/agtree';
 import { ConfigCommentRuleParser } from '@adguard/agtree';
-import { Range, TextEdit, uinteger } from 'vscode-languageserver/node';
+import {
+    Position,
+    Range,
+    TextEdit,
+    uinteger,
+} from 'vscode-languageserver/node';
 import type { TextDocument } from 'vscode-languageserver-textdocument';
 
 import { getErrorMessage } from '../utils/error';
@@ -74,8 +79,13 @@ export function convertAglintFixToVscodeTextEdit(textDocument: TextDocument, fix
  * @returns Text of the line.
  */
 export function getLineText(textDocument: TextDocument, line: number): string {
-    // Note: we do not know the length of the line, so we use the max value
-    return textDocument.getText(Range.create(line, 0, line, uinteger.MAX_VALUE));
+    return textDocument.getText(
+        Range.create(
+            Position.create(line, 0),
+            // Note: we do not know the length of the line, so we use the max value
+            Position.create(line, uinteger.MAX_VALUE),
+        ),
+    );
 }
 
 /**
