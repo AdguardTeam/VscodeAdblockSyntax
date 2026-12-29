@@ -29,6 +29,7 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 - Warning in the status bar remaining after the linting works again,
   and missing when AGLint cannot be loaded.
 - Result of an earlier linting replacing the diagnostics or the warning of a later one, if it finishes later.
+- Outdated diagnostics from the in-memory cache when a file is edited while it is linted.
 - Output channel of a workspace folder remaining after the folder is removed,
   and its language server too, if it was still starting.
 - Language server not starting until the window is reloaded after it stopped five times within three minutes.

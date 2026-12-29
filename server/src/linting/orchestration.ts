@@ -161,6 +161,7 @@ export async function lintFile(
             serverContext,
             connection,
             normalizedConfig,
+            isOutdated,
         );
 
         sendDiagnostics(diagnostics);
