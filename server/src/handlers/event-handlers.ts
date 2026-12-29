@@ -2,8 +2,10 @@
  * @file Event handlers - registration and handling of language server events.
  */
 
+import { basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { AGLINT_PACKAGE_NAME } from '@vscode-adblock-syntax/shared';
 import type { Connection, TextDocuments } from 'vscode-languageserver/node';
 import { DidChangeConfigurationNotification } from 'vscode-languageserver/node';
 import type { TextDocument } from 'vscode-languageserver-textdocument';
@@ -13,6 +15,16 @@ import type { ServerContext } from '../context/server-context';
 import { createDebouncedLintFile, refreshLinter, removeAllDiagnostics } from '../linting/orchestration';
 
 import { createRetryAglintLoading, pullSettings } from './configuration';
+
+/**
+ * Names of the watched files and folders that change when AGLint is installed.
+ * If node_modules already exists, only the folders of AGLint (@adguard/aglint) are created in it.
+ */
+const INSTALLATION_FILE_NAMES: ReadonlySet<string> = new Set([
+    'package.json',
+    'node_modules',
+    ...AGLINT_PACKAGE_NAME.split('/'),
+]);
 
 /**
  * Register all event handlers for the language server.
@@ -35,10 +47,17 @@ export function registerEventHandlers(
     // Code action handler
     connection.onCodeAction((params) => handleCodeAction(params, serverContext));
 
+    /**
+     * Pull the settings. If AGLint is incomplete, load it later, because no event tells the end of its installation.
+     */
+    const updateSettings = async (): Promise<void> => {
+        if (await pullSettings(serverContext, connection)) {
+            retryAglintLoading();
+        }
+    };
+
     // Configuration change handler
-    connection.onDidChangeConfiguration(async () => {
-        await pullSettings(serverContext, connection);
-    });
+    connection.onDidChangeConfiguration(updateSettings);
 
     // Log level change handler
     connection.onNotification('client/logLevelChanged', (params: { enableAglintDebug: boolean }) => {
@@ -79,8 +98,8 @@ export function registerEventHandlers(
             const filePath = fileURLToPath(change.uri);
             connection.console.info(`[lsp] File changed: ${filePath} (type: ${change.type})`);
 
-            // Check if package.json or node_modules changed (for AGLint installation detection)
-            if (filePath.endsWith('package.json') || filePath.endsWith('node_modules')) {
+            // Check if AGLint may have been installed
+            if (INSTALLATION_FILE_NAMES.has(basename(filePath))) {
                 shouldRetryAglint = true;
             }
 
@@ -105,9 +124,9 @@ export function registerEventHandlers(
             }
         }
 
-        // If package.json or node_modules changed and loading previously failed, schedule a retry
+        // If package.json or node_modules changed and loading failed or may still fail, schedule a retry
         // Use debounce to wait for file system operations to settle (e.g., during npm install)
-        if (shouldRetryAglint && serverContext.aglintLoadingFailed && !serverContext.aglintLoading) {
+        if (shouldRetryAglint && (serverContext.aglintLoadingFailed || serverContext.aglintLoading)) {
             connection.console.info(
                 '[lsp] package.json or node_modules changed, will retry AGLint loading after settle',
             );
@@ -148,7 +167,7 @@ export function registerEventHandlers(
             connection.console.error('[lsp] Could not determine the workspace root of the VSCode instance');
         } else {
             // Pull the settings from VSCode
-            await pullSettings(serverContext, connection);
+            await updateSettings();
 
             connection.console.info(
                 `[lsp] AGLint Language Server initialized in workspace: ${serverContext.workspaceRoot}`,

@@ -55,6 +55,7 @@ shared/
 ├── rspack.config.ts      # Bundler config
 ├── src/
 │   ├── index.ts          # Public entry point (re-exports the public API)
+│   ├── aglint-package.ts # Name of the AGLint package
 │   └── file-scheme.ts    # FileScheme enum (file, untitled)
 └── test/                 # Vitest tests (placeholder)
 ```
