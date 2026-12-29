@@ -77,10 +77,13 @@ vi.mock('vscode-languageclient/node', () => ({
         Object.assign(this, {
             start: async () => {},
             info: () => {},
+            createDefaultErrorHandler: () => ({}),
             onNotification: (_: string, handler: NotificationHandler) => h.notificationHandlers.set(id, handler),
         });
     }),
     TransportKind: {},
+    State: {},
+    CloseAction: {},
 }));
 
 describe('status of AGLint in the fix-all command', () => {
