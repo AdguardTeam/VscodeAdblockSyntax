@@ -4,6 +4,7 @@
 
 import { fileURLToPath } from 'node:url';
 
+import { LOG_LEVEL_CHANGED_NOTIFICATION } from '@vscode-adblock-syntax/shared';
 import type { Connection, TextDocuments } from 'vscode-languageserver/node';
 import { DidChangeConfigurationNotification, FileChangeType } from 'vscode-languageserver/node';
 import type { TextDocument } from 'vscode-languageserver-textdocument';
@@ -47,7 +48,7 @@ export function registerEventHandlers(
     });
 
     // Log level change handler
-    connection.onNotification('client/logLevelChanged', (params: { enableAglintDebug: boolean }) => {
+    connection.onNotification(LOG_LEVEL_CHANGED_NOTIFICATION, (params: { enableAglintDebug: boolean }) => {
         const requestedDebugMode = params.enableAglintDebug;
 
         // If AGLint context exists, check current state and update if needed

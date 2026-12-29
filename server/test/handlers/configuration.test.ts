@@ -300,28 +300,30 @@ describe('pullSettings', () => {
             expect(context.aglintLoading).toBe(false); // Cleared after
         });
 
-        it('should clear loading flag even if initialization fails', async () => {
-            const context = createMockServerContext();
+        it('should log the error if the initialization throws', async () => {
             const connection = createMockConnection();
-
             connection.workspace.getConfiguration.mockResolvedValue(ENABLED_SETTINGS);
-
             vi.mocked(AglintContext.create).mockRejectedValue(new Error('Init failed'));
 
-            await expect(pullSettings(context, connection)).rejects.toThrow('Init failed');
-            expect(context.aglintLoading).toBe(false);
+            await pullSettings(createMockServerContext(), connection);
+
+            expect(connection.console.error).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('Init failed'));
         });
 
-        it('should handle initialization returning null', async () => {
+        it.each([
+            ['returns nothing', async () => undefined],
+            ['throws', async () => { throw new Error('Init failed'); }],
+        ])('should report the failure if the initialization %s', async (_, create) => {
             const context = createMockServerContext();
             const connection = createMockConnection();
 
             connection.workspace.getConfiguration.mockResolvedValue(ENABLED_SETTINGS);
 
-            vi.mocked(AglintContext.create).mockResolvedValue(null as any);
+            vi.mocked(AglintContext.create).mockImplementation(create);
 
             await pullSettings(context, connection);
 
+            expect(context.aglintLoading).toBe(false);
             expect(context.aglintLoadingFailed).toBe(true);
             expect(connection.console.info).toHaveBeenCalledWith(
                 '[lsp] AGLint loading failed. Will retry when package.json or node_modules changes.',
@@ -345,6 +347,25 @@ describe('pullSettings', () => {
             expect(connection.sendNotification.mock.calls).toEqual([
                 [AGLINT_STATUS_NOTIFICATION, { aglintEnabled: true }],
                 [AGLINT_STATUS_NOTIFICATION, { error: 'AGLint could not be loaded' }],
+            ]);
+        });
+
+        it('should not send the loading error if the user disables AGLint during the loading', async () => {
+            const context = createMockServerContext();
+            const connection = createMockConnection();
+            connection.workspace.getConfiguration.mockResolvedValue(ENABLED_SETTINGS);
+            vi.mocked(AglintContext.create).mockImplementation(async () => {
+                connection.workspace.getConfiguration.mockResolvedValue({ ...ENABLED_SETTINGS, enableAglint: false });
+                await pullSettings(context, connection);
+                return undefined;
+            });
+
+            await pullSettings(context, connection);
+
+            expect(context.aglintLoadingFailed).toBe(true);
+            expect(connection.sendNotification.mock.calls).toEqual([
+                [AGLINT_STATUS_NOTIFICATION, { aglintEnabled: true }],
+                [AGLINT_STATUS_NOTIFICATION, { aglintEnabled: false }],
             ]);
         });
 

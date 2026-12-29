@@ -24,10 +24,13 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   when the letter case of a file path differs from the workspace path.
 - Missing diagnostics when several files change at the same time.
 - AGLint being disabled when an LSP client sends only some of the settings.
-- Diagnostics of an open file remaining after the file is deleted from the disk.
+- Diagnostics of an open file remaining after the file is deleted from the disk,
+  unless its whole folder is deleted.
 - Warning in the status bar remaining after the linting works again,
   and missing when AGLint cannot be loaded.
-- Language server not starting until the window is reloaded if it could not start once.
+- Language server not starting until the window is reloaded after it stopped five times within three minutes.
+- Unsaved configuration files being ignored if their path has special characters, e.g. a space,
+  and an LSP client opens them on the server (VSCode does not).
 
 ### Security
 
