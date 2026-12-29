@@ -13,7 +13,8 @@ import {
 import { TextDocument } from 'vscode-languageserver-textdocument';
 
 import { handleCodeAction } from '../../src/code-actions';
-import { createMockServerContext } from '../helpers';
+import { lintFile } from '../../src/linting/orchestration';
+import { createMockServerContext, setupRealAglint } from '../helpers';
 
 const URI = 'file:///test/workspace/filter.txt';
 
@@ -79,9 +80,46 @@ describe('quick fixes', () => {
     });
 
     it('should not offer another comment for an unused disable comment', async () => {
-        const { titles } = await getQuickFixes([createDiagnostic('unused-disable-directive')]);
+        const { document, context, connection } = setupRealAglint('! aglint-disable-next-line\n||example.com^', {
+            platforms: [],
+            rules: {},
+            reportUnusedDisableDirectives: true,
+        });
+        await lintFile(document, context, connection);
+        const [{ diagnostics }] = connection.sendDiagnostics.mock.calls[0];
+        expect(diagnostics).toHaveLength(1);
 
-        expect(titles).toEqual([]);
+        const actions = await handleCodeAction(
+            { textDocument: { uri: document.uri }, context: { diagnostics } } as any,
+            context,
+        );
+
+        expect(actions?.map(({ title }) => title)).toEqual([]);
+    });
+
+    it.each([
+        ['changes', (documents: Map<string, TextDocument>) => {
+            TextDocument.update(documents.get(URI)!, [{ text: '||example.net^\n||example.com^' }], 2);
+        }],
+        ['is closed', (documents: Map<string, TextDocument>) => documents.clear()],
+    ])('should not be offered if the document %s while its config is loading', async (_, change) => {
+        const documents = new Map([[URI, TextDocument.create(URI, 'adblock', 1, '||example.com^')]]);
+        const getResolvedConfig = vi.fn(async () => {
+            change(documents);
+            return {};
+        });
+        const context = createMockServerContext({
+            documents: documents as any,
+            aglintContext: { aglint: { linter }, linterTree: { getResolvedConfig } } as any,
+        });
+
+        const actions = await handleCodeAction(
+            { textDocument: { uri: URI }, context: { diagnostics: [fixable, parsingError] } } as any,
+            context,
+        );
+
+        expect(getResolvedConfig).toHaveBeenCalledOnce();
+        expect(actions).toEqual([]);
     });
 
     it('should not read the config if there are no problems', async () => {

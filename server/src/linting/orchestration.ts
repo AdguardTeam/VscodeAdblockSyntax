@@ -57,7 +57,7 @@ function normalizeLinterConfig(config: LinterConfigFile): LinterConfig {
 }
 
 /**
- * Check if inline config comments, e.g. `! Aglint-disable-next-line`, have an effect in the document..
+ * Check if inline config comments, such as `aglint-disable-next-line`, have an effect in the document.
  *
  * @param textDocument Document to check.
  * @param serverContext Server context.

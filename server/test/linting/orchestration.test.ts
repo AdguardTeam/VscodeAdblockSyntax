@@ -1,20 +1,11 @@
-/* eslint-disable @typescript-eslint/no-restricted-imports */
 /**
- * @file Tests for passing the config of the document to AGLint. They run the real AGLint.
+ * @file Tests for linting and fixing the documents. They run the real AGLint.
  */
 
-import * as linter from '@adguard/aglint/linter';
-import {
-    describe,
-    expect,
-    it,
-    vi,
-} from 'vitest';
-import { TextDocument } from 'vscode-languageserver-textdocument';
+import { describe, expect, it } from 'vitest';
 
 import { getFixedText, isInlineConfigAllowed, lintFile } from '../../src/linting/orchestration';
-import { importModule } from '../../src/utils/import';
-import { createMockConnection, createMockServerContext } from '../helpers';
+import { setupRealAglint } from '../helpers';
 
 const RULE = 'no-duplicated-hint-platforms';
 
@@ -31,35 +22,7 @@ const SOURCE = [
  *
  * @returns Document, server context and mock functions.
  */
-const setup = (config: Record<string, unknown>) => {
-    const document = TextDocument.create('file:///test/workspace/filter.txt', 'adblock', 1, SOURCE);
-    const lint = vi.fn(linter.lint);
-    const lintWithFixes = vi.fn(linter.lintWithFixes);
-    const getResolvedConfig = vi.fn(async () => config);
-    const connection = { ...createMockConnection(), sendDiagnostics: vi.fn() };
-    const context = createMockServerContext({
-        connection,
-        documents: { get: () => document } as any,
-        aglintContext: {
-            aglint: {
-                linter: { ...linter, lint, lintWithFixes },
-                loadRule: (name: string) => importModule(`@adguard/aglint/rules/${name}`),
-            },
-            debuggerInstance: { module: () => undefined },
-            fsAdapter: { exists: async () => true },
-            linterTree: { isIgnored: async () => false, getResolvedConfig },
-        } as any,
-    });
-
-    return {
-        document,
-        context,
-        connection,
-        lint,
-        lintWithFixes,
-        getResolvedConfig,
-    };
-};
+const setup = (config: Record<string, unknown>) => setupRealAglint(SOURCE, config);
 
 describe('config of the document', () => {
     it.each([
@@ -93,6 +56,7 @@ describe('config of the document', () => {
 
         expect(connection.sendDiagnostics).toHaveBeenCalledExactlyOnceWith({ uri: document.uri, diagnostics: [] });
         expect(connection.console.error).not.toHaveBeenCalled();
+        expect(await getFixedText(document, context)).toBe(SOURCE);
     });
 
     it.each([

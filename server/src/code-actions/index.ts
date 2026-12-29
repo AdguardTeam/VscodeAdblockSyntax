@@ -59,14 +59,22 @@ async function createQuickFixes(
         return [];
     }
 
+    // The text document manager updates the document in place, but the diagnostics belong to the current text
+    const { uri, version } = textDocument;
     const canDisable = await isInlineConfigAllowed(textDocument, context);
+
+    if (context.documents.get(uri)?.version !== version) {
+        return [];
+    }
+
     const actions: CodeAction[] = [];
 
     for (const diagnostic of diagnostics) {
         const { code, range } = diagnostic;
         const { line } = range.start;
 
-        // If no code, it's likely a parsing error - offer to disable AGLint or remove the rule
+        // If no code, it's likely a parsing error - offer to remove the rule,
+        // and to disable AGLint if the config allows comments
         if (!code) {
             if (canDisable) {
                 actions.push(createDisableAglintAction(textDocument, line, context));
