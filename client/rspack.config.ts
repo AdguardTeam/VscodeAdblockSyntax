@@ -1,9 +1,26 @@
 /* eslint-disable import/no-extraneous-dependencies */
-import { resolve } from 'node:path';
+import { copyFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
 
 import { defineConfig } from '@rspack/cli';
+import { type Compiler } from '@rspack/core';
 
 const isProduction = process.env.NODE_ENV === 'production';
+
+/**
+ * Copies the script that the language client runs on macOS and Linux to terminate a server that does not stop.
+ * The client looks for it next to its own code. `CopyRspackPlugin` would lose the permission to execute it.
+ *
+ * @param compiler Rspack compiler.
+ */
+const copyTerminateScript = (compiler: Compiler): void => {
+    const script = 'terminateProcess.sh';
+    const source = resolve(dirname(require.resolve('vscode-languageclient/node')), script);
+
+    compiler.hooks.afterEmit.tap('CopyTerminateScript', ({ outputOptions }) => {
+        copyFileSync(source, resolve(outputOptions.path!, 'vendors', script));
+    });
+};
 
 export default defineConfig({
     target: 'node',
@@ -50,6 +67,8 @@ export default defineConfig({
     externals: {
         vscode: 'commonjs vscode',
     },
+
+    plugins: [copyTerminateScript],
 
     optimization: {
         minimize: isProduction,

@@ -54,7 +54,7 @@ LSP. It holds **all** direct VSCode API access; linting logic lives in the
 ```text
 client/
 ├── package.json                  # Package manifest and scripts
-├── rspack.config.ts              # Bundler config (output to out/)
+├── rspack.config.ts              # Bundler config (output to out/), also copies the script that terminates the server
 ├── src/
 │   ├── extension.ts              # Entry point: activate/deactivate, LSP client lifecycle
 │   ├── constants.ts              # Client IDs, language ID, file extensions, status bar config
@@ -64,6 +64,7 @@ client/
 │       └── status-parser.ts      # Parses aglint/status notification params
 └── tests/
     ├── __mocks__/vscode.ts       # Mock VSCode API for tests
+    ├── build.test.ts             # Checks that the bundle has the script that terminates the server
     ├── workspace-folders.test.ts
     └── utils/                    # Unit tests mirroring src/utils
 ```

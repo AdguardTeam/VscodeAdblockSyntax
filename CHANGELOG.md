@@ -19,6 +19,8 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 
 ### Fixed
 
+- Unresponsive language server not being terminated on macOS and Linux after its workspace folder is removed.
+
 ### Security
 
 ## [2.1.9] - 2026-12-18
