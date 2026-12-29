@@ -11,6 +11,8 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 
 ### Added
 
+- Message that tells how to install AGLint if it is listed in `package.json`, but it is not installed [#157].
+
 ### Changed
 
 ### Deprecated
@@ -19,9 +21,15 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 
 ### Fixed
 
+- Linting not starting after AGLint is installed if `node_modules` already exists, if the installation is slow,
+  or if the window is opened during the installation.
+- AGLint not being loaded again when `adblock.enableAglint` is turned off and on,
+  e.g. after AGLint was installed globally.
 - Unresponsive language server not being terminated on macOS and Linux after its workspace folder is removed.
 
 ### Security
+
+[#157]: https://github.com/AdguardTeam/VscodeAdblockSyntax/issues/157
 
 ## [2.1.9] - 2026-12-18
 
