@@ -39,7 +39,7 @@ LSP. It holds **all** direct VSCode API access; linting logic lives in the
 
 - **Language/Version**: TypeScript targeting `ESNext` (see
   [tsconfig.base.json](../tsconfig.base.json)), `strict` mode.
-- **Runtime**: VSCode extension host (Node.js), VSCode `^1.74.0`.
+- **Runtime**: VSCode extension host (Node.js), VSCode `^1.91.0`.
 - **Primary Dependencies**: `vscode-languageclient` (LSP client),
   `@vscode-adblock-syntax/shared` (shared types), `valibot` (validation),
   `vscode` API (provided by the host).
@@ -70,6 +70,7 @@ client/
     ├── build.test.ts             # Checks that the bundle and the package have the script that terminates the server
     ├── extension.test.ts
     ├── workspace-folders.test.ts
+    ├── vscode-version.test.ts    # Lowest supported version of VSCode
     └── utils/                    # Unit tests mirroring src/utils
 ```
 
@@ -173,7 +174,9 @@ flowchart LR
 
 - Vitest tests live in [tests/](tests) and mirror `src/`, except
   [tests/build.test.ts](tests/build.test.ts), which checks the bundle and the
-  files of the packaged extension.
+  files of the packaged extension, and
+  [tests/vscode-version.test.ts](tests/vscode-version.test.ts), which checks the
+  lowest supported version of VSCode.
 - The VSCode API is mocked in [tests/\_\_mocks\_\_/vscode.ts](tests/__mocks__/vscode.ts);
   pure helpers are tested directly.
 - Add tests for new folder-resolution logic, status parsing, and log-level

@@ -37,8 +37,8 @@ catalogs:
       specifier: ^7.7.1
       version: 7.7.1
     '@types/vscode':
-      specifier: ^1.74.0
-      version: 1.99.0
+      specifier: 1.91.0
+      version: 1.91.0
     '@typescript-eslint/eslint-plugin':
       specifier: ^7.5.0
       version: 7.18.0
@@ -276,15 +276,21 @@ importers:
       '@rspack/core':
         specifier: 'catalog:'
         version: 1.6.7
+      '@types/semver':
+        specifier: 'catalog:'
+        version: 7.7.1
       '@types/vscode':
         specifier: 'catalog:'
-        version: 1.99.0
+        version: 1.91.0
       '@vscode/vsce':
         specifier: 'catalog:'
         version: 4.1.1(supports-color@7.2.0)
       rimraf:
         specifier: 'catalog:'
         version: 6.1.2
+      semver:
+        specifier: 'catalog:'
+        version: 7.7.3
       tsc-files:
         specifier: 'catalog:'
         version: 1.1.4(typescript@5.9.3)
@@ -1873,8 +1879,8 @@ packages:
   '@types/unist@3.0.3':
     resolution: {integrity: sha512-ko/gIFJRv177XgZsZcBwnqJN5x/Gien8qNOn0D5bQU/zAzVf9Zt3BlcUiLqhV9y4ARk0GbT3tnUiPNgnTXzc/Q==}
 
-  '@types/vscode@1.99.0':
-    resolution: {integrity: sha512-30sjmas1hQ0gVbX68LAWlm/YYlEqUErunPJJKLpEl+xhK0mKn+jyzlCOpsdTwfkZfPy4U6CDkmygBLC3AB8W9Q==}
+  '@types/vscode@1.91.0':
+    resolution: {integrity: sha512-PgPr+bUODjG3y+ozWUCyzttqR9EHny9sPAfJagddQjDwdtf66y2sDKJMnFZRuzBA2YtBGASqJGPil8VDUPvO6A==}
 
   '@types/ws@8.18.1':
     resolution: {integrity: sha512-ThVF6DCVhA8kUGy+aazFQ4kXQ7E1Ty7A3ypFOe0IcJV8O/M511G99AW24irKrW56Wt44yG9+ij8FaqoBGkuBXg==}
@@ -6192,7 +6198,7 @@ snapshots:
 
   '@types/unist@3.0.3': {}
 
-  '@types/vscode@1.99.0': {}
+  '@types/vscode@1.91.0': {}
 
   '@types/ws@8.18.1':
     dependencies:

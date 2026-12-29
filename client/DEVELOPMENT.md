@@ -35,7 +35,7 @@ LSP. It holds **all** direct VSCode API access; linting logic lives in the
 
 ## Prerequisites
 
-Same as the repo: Node.js v22.23.5, pnpm v12.26.0, VSCode `^1.74.0`, Git. See the root
+Same as the repo: Node.js v22.23.5, pnpm v12.26.0, VSCode `^1.91.0`, Git. See the root
 [Prerequisites](../DEVELOPMENT.md#prerequisites). Run `pnpm install` once from
 the repository root to install dependencies for all packages.
 
@@ -73,7 +73,9 @@ pnpm --filter @vscode-adblock-syntax/client test    # Vitest
 
 Tests live in [tests/](tests) and mirror `src/`, except
 [tests/build.test.ts](tests/build.test.ts), which checks the bundle and the files
-of the packaged extension. The VSCode API is mocked in
+of the packaged extension, and
+[tests/vscode-version.test.ts](tests/vscode-version.test.ts), which checks the
+lowest supported version of VSCode. The VSCode API is mocked in
 [tests/\_\_mocks\_\_/vscode.ts](tests/__mocks__/vscode.ts); pure helpers
 (`workspace-folders`, `log-level`, `status-parser`) are tested directly.
 
