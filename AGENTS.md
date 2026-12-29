@@ -259,7 +259,9 @@ neither imports the other.
 ### Testing
 
 - **Framework**: Vitest. Tests live under each package's `test/` (or `tests/`
-  for client) directory and mirror the `src/` structure.
+  for client) directory and mirror the `src/` structure, except
+  [client/tests/build.test.ts](client/tests/build.test.ts), which checks the
+  bundle and the files of the packaged extension.
 - **Naming**: test files are named `*.test.ts`.
 - **Mocking**: mock external boundaries — the VSCode API (client mocks under
   `client/tests/__mocks__/vscode.ts`), the LSP connection and server context

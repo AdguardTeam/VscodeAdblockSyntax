@@ -22,6 +22,7 @@
         "@rspack/cli": "catalog:",
         "@rspack/core": "catalog:",
         "@types/vscode": "catalog:",
+        "@vscode/vsce": "catalog:",
         "rimraf": "catalog:",
         "tsc-files": "catalog:",
         "tsx": "catalog:",

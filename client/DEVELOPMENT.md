@@ -71,7 +71,9 @@ watch task) for incremental rebuilds during debugging.
 pnpm --filter @vscode-adblock-syntax/client test    # Vitest
 ```
 
-Tests live in [tests/](tests) and mirror `src/`. The VSCode API is mocked in
+Tests live in [tests/](tests) and mirror `src/`, except
+[tests/build.test.ts](tests/build.test.ts), which checks the bundle and the files
+of the packaged extension. The VSCode API is mocked in
 [tests/\_\_mocks\_\_/vscode.ts](tests/__mocks__/vscode.ts); pure helpers
 (`workspace-folders`, `log-level`, `status-parser`) are tested directly.
 

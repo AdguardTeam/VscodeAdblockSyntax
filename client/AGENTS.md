@@ -66,7 +66,8 @@ client/
 │       └── status-parser.ts      # Parses aglint/status notification params
 └── tests/
     ├── __mocks__/vscode.ts       # Mock VSCode API for tests
-    ├── build.test.ts             # Checks that the bundle has the script that terminates the server
+    ├── aglint-installation.test.ts  # Checks that extension.ts watches what changes if AGLint is installed
+    ├── build.test.ts             # Checks that the bundle and the package have the script that terminates the server
     ├── extension.test.ts
     ├── workspace-folders.test.ts
     └── utils/                    # Unit tests mirroring src/utils
@@ -170,7 +171,9 @@ flowchart LR
 
 ### Testing
 
-- Vitest tests live in [tests/](tests) and mirror `src/`.
+- Vitest tests live in [tests/](tests) and mirror `src/`, except
+  [tests/build.test.ts](tests/build.test.ts), which checks the bundle and the
+  files of the packaged extension.
 - The VSCode API is mocked in [tests/\_\_mocks\_\_/vscode.ts](tests/__mocks__/vscode.ts);
   pure helpers are tested directly.
 - Add tests for new folder-resolution logic, status parsing, and log-level
