@@ -27,6 +27,7 @@ const h = vi.hoisted(() => {
             workspace: {
                 createFileSystemWatcher: vi.fn((pattern: unknown) => ({ pattern })),
                 getWorkspaceFolder: () => folder,
+                isTrusted: true,
                 onDidChangeWorkspaceFolders: addListener,
                 onDidOpenTextDocument: addListener,
                 textDocuments: [{ languageId: 'adblock', uri: { ...uri, fsPath: '/project/filter.txt' } }],
@@ -34,7 +35,11 @@ const h = vi.hoisted(() => {
             },
         },
         LanguageClient: vi.fn(function LanguageClient(this: object) {
-            Object.assign(this, { onNotification: addListener, start: () => {} });
+            Object.assign(this, {
+                createDefaultErrorHandler: () => ({}),
+                onNotification: addListener,
+                start: async () => {},
+            });
         }),
     };
 });

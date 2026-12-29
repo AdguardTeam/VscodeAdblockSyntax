@@ -69,7 +69,8 @@ It is published to the VSCode Marketplace and Open VSX as `adguard.adblock`.
 - **Performance Goals**: N/A (no formal targets). Linting is debounced (100 ms)
   and results are optionally cached in memory.
 - **Constraints**: AGLint linting requires the Node.js filesystem API, so it is
-  unavailable in virtual workspaces.
+  unavailable in virtual workspaces. It also runs code from the workspace, so it
+  only starts when the workspace is trusted.
 - **Scale/Scope**: Single-developer-machine tool; published to public extension
   registries.
 
@@ -160,8 +161,9 @@ This repository ships a VSCode extension. Design for the extension runtime:
 
 - The extension runs in a sandboxed host with limited APIs. Request only the
   capabilities you need; the extension declares limited support for virtual and
-  untrusted workspaces and must degrade to syntax highlighting only when the
-  Node.js filesystem is unavailable.
+  untrusted workspaces. It must degrade to syntax highlighting only when the
+  Node.js filesystem is unavailable (virtual workspaces), and until the user
+  trusts the workspace, because AGLint and its config are loaded from there.
 - Keep the bundle lightweight — every added dependency slows extension
   activation. Heavy dependencies (AGLint) are loaded lazily by the server.
 - Separate concerns across extension contexts: the **client** holds all VSCode

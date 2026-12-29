@@ -19,7 +19,6 @@
     "dependencies": {
         "@vscode-adblock-syntax/shared": "workspace:^",
         "debounce": "catalog:",
-        "fast-glob": "catalog:",
         "preferred-pm": "catalog:",
         "resolve": "catalog:",
         "semver": "catalog:",

@@ -8,6 +8,7 @@ import { join } from 'node:path';
 
 import { Files } from 'vscode-languageserver/node';
 
+import { getErrorMessage } from './error';
 import { getFolderAndParents, readPackageJson } from './package-json';
 import { findGlobalPathForPackageManager, type PackageManager, type TraceFunction } from './package-managers';
 
@@ -77,7 +78,7 @@ export async function resolveModulePath(
                 return modulePath;
             }
         } catch (error: unknown) {
-            tracer(`Module "${packageName}" not found in local directory: ${String(error)}`);
+            tracer(`Module "${packageName}" not found in local directory: ${getErrorMessage(error)}`);
             // Continue searching in the global path
         }
     }
@@ -113,7 +114,7 @@ export async function resolveModulePath(
         }
         tracer(`Module "${packageName}" not found in global path`);
     } catch (error: unknown) {
-        tracer(`Error resolving "${packageName}" from global path: ${String(error)}`);
+        tracer(`Error resolving "${packageName}" from global path: ${getErrorMessage(error)}`);
         // Error tolerance: if the function throws an error, we ignore it,
         // and continue with the next package manager. In the worst case,
         // we will return undefined, which means that the module is not installed

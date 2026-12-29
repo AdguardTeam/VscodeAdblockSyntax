@@ -121,7 +121,11 @@ describe('fix all code actions', () => {
         document = TextDocument.create(URI, 'adblock', 1, SOURCE);
         fix = vi.fn(linter.lintWithFixes);
         context = createMockServerContext({
-            documents: { get: (uri: string) => (uri === URI && isOpen ? document : undefined) } as any,
+            documents: {
+                get: (uri: string) => (uri === URI && isOpen ? document : undefined),
+                onDidOpen: () => undefined,
+                onDidClose: () => undefined,
+            } as any,
             aglintContext: {
                 aglint: {
                     linter: { ...linter, lintWithFixes: fix },

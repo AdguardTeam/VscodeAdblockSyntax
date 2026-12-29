@@ -5,6 +5,7 @@
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
+import { AGLINT_STATUS_NOTIFICATION } from '@vscode-adblock-syntax/shared';
 import { type Connection, MessageType, ShowMessageNotification } from 'vscode-languageserver/node';
 
 import { AglintContext } from '../context/aglint-context';
@@ -12,6 +13,7 @@ import type { ServerContext } from '../context/server-context';
 import { refreshLinter, removeAllDiagnostics } from '../linting/orchestration';
 import { findInstallationProblem, findMissingAglint, hasSupportedAglint } from '../loaders/aglint';
 import { defaultSettings } from '../settings';
+import { getErrorMessage } from '../utils/error';
 
 /**
  * Time between the last change of the packages and the first try to load AGLint again, in milliseconds.
@@ -44,8 +46,8 @@ async function fetchSettings(serverContext: ServerContext, connection: Connectio
 
         // Update the settings. No need to validate them, VSCode does this for us based on the schema
         // specified in the package.json
-        // If we didn't receive any settings, use the default ones
-        serverContext.updateSettings(receivedSettings || defaultSettings);
+        // Other LSP clients may send only some of the settings or nothing, so use the default ones for the rest
+        serverContext.updateSettings({ ...defaultSettings, ...receivedSettings });
     } else {
         serverContext.updateSettings(defaultSettings);
     }
@@ -63,13 +65,6 @@ function handleCacheChanges(
     connection: Connection,
     previousEnableCache: boolean,
 ): void {
-    // Clear cache if caching was disabled
-    if (previousEnableCache && !serverContext.settings.enableInMemoryAglintCache) {
-        serverContext.lintingCache.clear();
-        connection.console.info('[lsp] AGLint cache cleared (caching disabled)');
-    }
-
-    // Log cache setting changes at the end
     if (previousEnableCache !== serverContext.settings.enableInMemoryAglintCache) {
         if (serverContext.settings.enableInMemoryAglintCache) {
             connection.console.info('[lsp] In-memory linting cache enabled');
@@ -201,16 +196,23 @@ async function ensureAglintContext(
             return 'incomplete';
         }
 
-        const context = await AglintContext.create(
-            connection,
-            serverContext.documents,
-            serverContext.workspaceRoot,
-            serverContext.initialDebugMode,
-        );
+        let context: AglintContext | undefined;
+
+        try {
+            context = await AglintContext.create(
+                connection,
+                serverContext.openDocuments,
+                serverContext.workspaceRoot,
+                serverContext.initialDebugMode,
+            );
+        } catch (error: unknown) {
+            // E.g. something is missing from the installed AGLint
+            connection.console.error(`[lsp] AGLint could not be initialized: ${getErrorMessage(error)}`);
+        }
 
         serverContext.updateAglintContext(context);
 
-        if (!serverContext.aglintContext) {
+        if (!context) {
             serverContext.setAglintLoadingFailed(true);
             connection.console.info(
                 '[lsp] AGLint loading failed. Will retry when package.json or node_modules changes.',
@@ -273,7 +275,9 @@ export async function pullSettings(
     handleCacheChanges(serverContext, connection, previousEnableCache);
 
     // Send status notification about AGLint being enabled/disabled
-    connection.sendNotification('aglint/status', { aglintEnabled: serverContext.settings.enableAglint });
+    // It replaces every earlier error, and the documents are linted again below
+    serverContext.failedDocuments.clear();
+    connection.sendNotification(AGLINT_STATUS_NOTIFICATION, { aglintEnabled: serverContext.settings.enableAglint });
 
     // If AGLint is disabled, clean up and return early
     if (!serverContext.settings.enableAglint) {
@@ -286,6 +290,13 @@ export async function pullSettings(
 
     // Initialize AGLint context if needed
     const contextState = await ensureAglintContext(serverContext, connection, isLastTry);
+
+    // Loading may have failed earlier too, but the notification above has replaced that error.
+    // The user may have disabled AGLint during the loading
+    if (serverContext.aglintLoadingFailed && serverContext.settings.enableAglint) {
+        connection.sendNotification(AGLINT_STATUS_NOTIFICATION, { error: 'AGLint could not be loaded' });
+    }
+
     if (contextState !== 'ready') {
         return contextState === 'incomplete';
     }

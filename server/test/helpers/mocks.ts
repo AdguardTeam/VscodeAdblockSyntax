@@ -48,6 +48,7 @@ export function createMockServerContext(overrides?: Partial<ServerContext>): Ser
             get: vi.fn(),
             keys: vi.fn(() => []),
         } as any,
+        openDocuments: { get: vi.fn() } as any,
         settings: { ...defaultSettings },
         workspaceRoot: '/test/workspace',
         initialDebugMode: false,
@@ -57,6 +58,7 @@ export function createMockServerContext(overrides?: Partial<ServerContext>): Ser
         aglintLoading: false,
         aglintLoadingFailed: false,
         failedDocuments: new Set(),
+        latestLintings: new WeakMap(),
         missingAglintReported: false,
         lintingCache: new Map(),
         // Add mutation methods
