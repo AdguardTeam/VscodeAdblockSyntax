@@ -81,15 +81,16 @@ server/
 │   │   └── utils.ts                    # Range/offset/fix conversion helpers
 │   ├── loaders/aglint.ts               # Dynamic AGLint resolution, version check, import
 │   ├── adapters/fs.ts                  # LSPFileSystemAdapter (AGLint fs over LSP docs + disk)
-│   ├── common/constants.ts             # AGLint package name, repo URL, char constants
+│   ├── common/constants.ts             # AGLint repo URL, char constants
 │   └── utils/                          # Low-level helpers
 │       ├── error.ts                    # getErrorMessage, getErrorStack
 │       ├── uri.ts                      # isFileUri
 │       ├── workspace.ts                # extractWorkspaceRootUri, root-from-rootUri
 │       ├── file-exists.ts              # Async existence check
-│       ├── module-resolver.ts          # resolveModulePath (local/global packages)
-│       ├── package-managers.ts         # npm/yarn/pnpm/bun global root discovery
-│       └── import.ts                   # Dynamic import wrapper
+│       ├── module-resolver.ts          # resolveModulePath (local/global packages), findInPackage
+│       ├── package-json.ts             # Reading package.json, folders above a folder
+│       ├── package-managers.ts         # npm/yarn/pnpm/bun detection, commands, global root discovery
+│       └── import.ts                   # Dynamic import wrapper, import check in a new process
 └── test/                               # Vitest tests mirroring src/ (+ helpers/mocks.ts)
 ```
 
@@ -130,7 +131,14 @@ Design for a long-lived LSP server process:
   globals.
 - Initialize AGLint lazily and tolerate failure: if AGLint cannot be resolved,
   log, notify the client via `aglint/status`, send no diagnostics, and retry
-  when `package.json` / `node_modules` change. Never crash the server.
+  when `package.json` / `node_modules` change. If `package.json` lists AGLint but
+  it is not installed, also show a message, but only once. Never crash the server.
+- Never resolve or import AGLint in the server process while it is being installed:
+  Node.js remembers the missing packages, so loading would fail until a restart.
+  Check it first with `findInPackage` or `findInstallationProblem`, also before the
+  first loading, because the window may be opened during an installation.
+- Texts from the workspace (e.g. the name of the package manager) are not trusted:
+  check them before showing them as a command.
 - Debounce document linting (100 ms) to avoid thrashing; trigger an immediate
   full refresh on configuration changes.
 - Decouple AGLint from the LSP runtime through `adapters/fs.ts` — AGLint always

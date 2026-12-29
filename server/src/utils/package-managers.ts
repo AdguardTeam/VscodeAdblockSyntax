@@ -3,6 +3,10 @@ import { existsSync } from 'node:fs';
 import os from 'node:os';
 import { isAbsolute, join } from 'node:path';
 
+import preferredPM from 'preferred-pm';
+
+import { getFolderAndParents, readPackageJson } from './package-json';
+
 /**
  * Checks if the current platform is Windows.
  */
@@ -16,6 +20,28 @@ export const PNPM = 'pnpm' as const;
 export const BUN = 'bun' as const;
 
 export type PackageManager = typeof NPM | typeof YARN | typeof PNPM | typeof BUN;
+
+/**
+ * Supported package managers and their lock files.
+ */
+const LOCK_FILES: ReadonlyMap<PackageManager, readonly string[]> = new Map([
+    [NPM, ['package-lock.json', 'npm-shrinkwrap.json']],
+    [YARN, ['yarn.lock']],
+    [PNPM, ['pnpm-lock.yaml']],
+    [BUN, ['bun.lock', 'bun.lockb']],
+]);
+
+/**
+ * Checks if a name is the name of a supported package manager.
+ * The names in the files of the workspace can be any text, so they must be checked before they are used.
+ *
+ * @param name Name to check.
+ *
+ * @returns True if the package manager is supported.
+ */
+function isPackageManager(name: string | undefined): name is PackageManager {
+    return (LOCK_FILES as ReadonlyMap<unknown, unknown>).has(name);
+}
 
 /**
  * Runs a command and returns the output.
@@ -208,6 +234,57 @@ export async function findGlobalPathForPackageManager(
         case BUN: return findBunRoot(tracer);
         default: return undefined;
     }
+}
+
+/**
+ * Detects the package manager whose global packages the workspace can use.
+ *
+ * It does not read the `packageManager` field, because the global AGLint may come from another package manager.
+ *
+ * @param dir Workspace root path.
+ *
+ * @returns Package manager name. If it cannot be detected or it is not supported, it is npm.
+ */
+export async function detectPackageManager(dir: string): Promise<PackageManager> {
+    try {
+        const name = (await preferredPM(dir))?.name;
+
+        return isPackageManager(name) ? name : NPM;
+    } catch {
+        // E.g. node_modules/.modules.yaml is not valid
+        return NPM;
+    }
+}
+
+/**
+ * Gets the command that installs the dependencies listed in the package.json of a folder.
+ *
+ * The nearest folder decides that has a `packageManager` field or a lock file. `preferred-pm` alone is not enough:
+ * it does not read the field, and it takes the packages of a Bun workspace for Yarn packages.
+ *
+ * @param dir Path of the folder.
+ *
+ * @returns The command, e.g. `pnpm install`.
+ */
+export async function getDependencyInstallCommand(dir: string): Promise<string> {
+    for (const folder of getFolderAndParents(dir)) {
+        // E.g. pnpm@10.0.0
+        const name = String(readPackageJson(folder)?.packageManager).split('@')[0];
+        if (isPackageManager(name)) {
+            return `${name} install`;
+        }
+
+        for (const [packageManager, lockFiles] of LOCK_FILES) {
+            if (lockFiles.some((lockFile) => existsSync(join(folder, lockFile)))) {
+                return `${packageManager} install`;
+            }
+        }
+    }
+
+    const packageManager = await detectPackageManager(dir);
+
+    // `preferred-pm` takes every workspace without a lock file for a Yarn workspace, but npm has workspaces too
+    return `${packageManager === YARN ? NPM : packageManager} install`;
 }
 
 /**

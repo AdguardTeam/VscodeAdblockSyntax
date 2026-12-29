@@ -54,6 +54,7 @@ export function createMockServerContext(overrides?: Partial<ServerContext>): Ser
         aglintContext: null,
         aglintLoading: false,
         aglintLoadingFailed: false,
+        missingAglintReported: false,
         lintingCache: new Map(),
         // Add mutation methods
         updateSettings: vi.fn((settings) => {
@@ -70,6 +71,9 @@ export function createMockServerContext(overrides?: Partial<ServerContext>): Ser
         }),
         setAglintLoadingFailed: vi.fn((failed) => {
             mockContext.aglintLoadingFailed = failed;
+        }),
+        setMissingAglintReported: vi.fn((reported) => {
+            mockContext.missingAglintReported = reported;
         }),
         setWorkspaceRoot: vi.fn((root) => {
             mockContext.workspaceRoot = root;
