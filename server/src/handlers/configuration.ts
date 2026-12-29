@@ -12,6 +12,7 @@ import { AglintContext } from '../context/aglint-context';
 import type { ServerContext } from '../context/server-context';
 import { refreshLinter, removeAllDiagnostics } from '../linting/orchestration';
 import { defaultSettings } from '../settings';
+import { getErrorMessage } from '../utils/error';
 
 /**
  * Fetch settings from the workspace configuration.
@@ -113,30 +114,35 @@ async function ensureAglintContext(
     // Set loading flag to prevent concurrent initialization
     serverContext.setAglintLoading(true);
 
+    let context: AglintContext | undefined;
+
     try {
-        const context = await AglintContext.create(
+        context = await AglintContext.create(
             connection,
             serverContext.documents,
             serverContext.workspaceRoot,
             serverContext.initialDebugMode,
         );
-
-        serverContext.updateAglintContext(context);
-
-        if (!serverContext.aglintContext) {
-            serverContext.setAglintLoadingFailed(true);
-            connection.console.info(
-                '[lsp] AGLint loading failed. Will retry when package.json or node_modules changes.',
-            );
-            removeAllDiagnostics(serverContext.documents, connection);
-            return false;
-        }
-
-        return true;
+    } catch (error: unknown) {
+        // E.g. something is missing from the installed AGLint
+        connection.console.error(`[lsp] AGLint could not be initialized: ${getErrorMessage(error)}`);
     } finally {
         // Always clear loading flag
         serverContext.setAglintLoading(false);
     }
+
+    serverContext.updateAglintContext(context);
+
+    if (!context) {
+        serverContext.setAglintLoadingFailed(true);
+        connection.console.info(
+            '[lsp] AGLint loading failed. Will retry when package.json or node_modules changes.',
+        );
+        removeAllDiagnostics(serverContext.documents, connection);
+        return false;
+    }
+
+    return true;
 }
 
 /**
@@ -183,8 +189,9 @@ export async function pullSettings(serverContext: ServerContext, connection: Con
     // Initialize AGLint context if needed
     const contextReady = await ensureAglintContext(serverContext, connection);
 
-    // Loading may have failed earlier too, but the notification above has replaced that error
-    if (serverContext.aglintLoadingFailed) {
+    // Loading may have failed earlier too, but the notification above has replaced that error.
+    // The user may have disabled AGLint during the loading
+    if (serverContext.aglintLoadingFailed && serverContext.settings.enableAglint) {
         connection.sendNotification(AGLINT_STATUS_NOTIFICATION, { error: 'AGLint could not be loaded' });
     }
 

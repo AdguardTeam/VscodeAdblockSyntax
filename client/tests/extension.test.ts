@@ -10,14 +10,34 @@ import {
  * Hoisted stateful mocks of the VSCode API and the language client.
  */
 const h = vi.hoisted(() => {
-    const state = {
+    const createState = () => ({
         isTrusted: true,
-        trustListeners: [] as Array<() => void>,
-        openListeners: [] as Array<(document: unknown) => void>,
+        activeTextEditor: undefined as unknown,
         textDocuments: [] as unknown[],
-        startedClients: [] as string[],
+        clients: [] as any[],
         startError: undefined as Error | undefined,
+        statusBarItem: undefined as any,
         outputChannels: [] as string[],
+        disposedWatchers: 0,
+        trustListeners: new Set<() => void>(),
+        openListeners: new Set<(document: unknown) => void>(),
+        folderListeners: new Set<(event: unknown) => void>(),
+        logLevelListeners: new Set<(level: number) => void>(),
+    });
+
+    const state = createState();
+
+    /**
+     * Creates the mock of a VSCode event.
+     *
+     * @param getListeners Function that returns the current listeners of the event.
+     *
+     * @returns Function that adds a listener.
+     */
+    const createEvent = <T>(getListeners: () => Set<T>) => (listener: T) => {
+        const listeners = getListeners();
+        listeners.add(listener);
+        return { dispose: () => listeners.delete(listener) };
     };
 
     const disposable = { dispose: () => {} };
@@ -38,11 +58,16 @@ const h = vi.hoisted(() => {
         ThemeColor: vi.fn(),
         LogLevel: { Trace: 1, Debug: 2, Info: 3 },
         window: {
-            activeTextEditor: undefined,
-            createStatusBarItem: () => ({ show: () => {}, ...disposable }),
+            get activeTextEditor() {
+                return state.activeTextEditor;
+            },
+            createStatusBarItem: () => {
+                state.statusBarItem = { show: () => {}, ...disposable };
+                return state.statusBarItem;
+            },
             createOutputChannel: (name: string) => {
                 state.outputChannels.push(name);
-                return { logLevel: 3, onDidChangeLogLevel: () => disposable };
+                return { logLevel: 3, onDidChangeLogLevel: createEvent(() => state.logLevelListeners) };
             },
             onDidChangeActiveTextEditor: () => disposable,
             showWarningMessage: () => {},
@@ -56,128 +81,277 @@ const h = vi.hoisted(() => {
                 return state.textDocuments;
             },
             getWorkspaceFolder: () => folder,
-            createFileSystemWatcher: () => disposable,
-            onDidChangeWorkspaceFolders: () => disposable,
-            onDidOpenTextDocument: (listener: (document: unknown) => void) => {
-                state.openListeners.push(listener);
-                return disposable;
-            },
-            onDidGrantWorkspaceTrust: (listener: () => void) => {
-                state.trustListeners.push(listener);
-                return disposable;
-            },
+            createFileSystemWatcher: () => ({
+                dispose: () => {
+                    state.disposedWatchers += 1;
+                },
+            }),
+            onDidChangeWorkspaceFolders: createEvent(() => state.folderListeners),
+            onDidOpenTextDocument: createEvent(() => state.openListeners),
+            onDidGrantWorkspaceTrust: createEvent(() => state.trustListeners),
         },
     };
 
-    const State = { Running: 2, StartFailed: 4 };
+    const State = {
+        Stopped: 1,
+        Running: 2,
+        Starting: 3,
+        StartFailed: 4,
+    };
+    const CloseAction = { DoNotRestart: 1, Restart: 2 };
 
     /**
-     * Mock constructor of the language client that only records if the client was started.
+     * Mock constructor of the language client. It does not start a server, but has the same states as the real one.
      *
      * @param id Client ID.
      * @param name Client name.
      * @param serverOptions Server options.
      * @param clientOptions Client options.
-     * @param clientOptions.outputChannel Output channel of the client.
-     *
-     * @returns Mock language client.
      */
-    function LanguageClient(
-        id: string,
-        name: string,
-        serverOptions: unknown,
-        clientOptions: { outputChannel: unknown },
-    ) {
-        return {
-            state: state.startError ? State.StartFailed : State.Running,
+    function LanguageClient(this: any, id: string, name: string, serverOptions: unknown, clientOptions: any) {
+        let defaultCloseAction = CloseAction.Restart;
+
+        Object.assign(this, {
+            state: State.Stopped,
             outputChannel: clientOptions.outputChannel,
+            notificationHandlers: new Map(),
+            onNotification: (method: string, handler: unknown) => this.notificationHandlers.set(method, handler),
+            sendNotification: vi.fn(async () => {}),
+            info: () => {},
+            createDefaultErrorHandler: () => ({ closed: () => ({ action: defaultCloseAction }) }),
             start: async () => {
-                state.startedClients.push(id);
+                this.state = state.startError ? State.StartFailed : State.Running;
                 if (state.startError) {
                     throw state.startError;
                 }
             },
-            onNotification: () => disposable,
-            sendNotification: async () => {},
-            info: () => {},
-        };
+            stop: vi.fn(async () => {
+                if (this.state !== State.Running) {
+                    throw new Error('Client is not running and can\'t be stopped');
+                }
+                this.state = State.Stopped;
+            }),
+            // Only in the mock: the connection is closed, and the default error handler decides about the restart
+            closeConnection: (action: number) => {
+                defaultCloseAction = action;
+                return clientOptions.errorHandler.closed();
+            },
+        });
+        state.clients.push(this);
     }
 
     return {
         state,
+        reset: () => Object.assign(state, createState()),
+        folder,
         createDocument,
         vscode,
-        languageClient: { LanguageClient, State, TransportKind: { ipc: 1 } },
+        CloseAction,
+        languageClient: {
+            LanguageClient,
+            State,
+            CloseAction,
+            TransportKind: { ipc: 1 },
+        },
     };
 });
 
 vi.mock('vscode', () => h.vscode);
 vi.mock('vscode-languageclient/node', () => h.languageClient);
 
+const FILE_DOCUMENT = h.createDocument('/project/a.txt');
+const UNTITLED_DOCUMENT = { languageId: 'adblock', uri: { scheme: 'untitled' } };
+
+const context = {
+    asAbsolutePath: (path: string) => path,
+    extension: { packageJSON: { version: '0.0.0' } },
+    subscriptions: [],
+} as any;
+
+/**
+ * Activates the extension with some open documents.
+ *
+ * @param documents Open documents.
+ *
+ * @returns Module of the extension.
+ */
+const activateExtension = async (...documents: unknown[]) => {
+    h.state.textDocuments = documents;
+    const extension = await import('../src/extension');
+    extension.activate(context);
+    // The start of the clients is asynchronous
+    await Promise.resolve();
+
+    return extension;
+};
+
+/**
+ * Tells the extension that a document is opened.
+ *
+ * @param document Opened document.
+ */
+const openDocument = (document: unknown): void => {
+    h.state.openListeners.forEach((listener) => listener(document));
+};
+
+beforeEach(() => {
+    // The extension stores its clients in the module, so every test needs a new instance
+    vi.resetModules();
+    h.reset();
+});
+
 describe('activate', () => {
-    const context = {
-        asAbsolutePath: (path: string) => path,
-        extension: { packageJSON: { version: '0.0.0' } },
-        subscriptions: [],
-    } as any;
-
-    beforeEach(() => {
-        // The extension stores its clients in the module, so every test needs a new instance
-        vi.resetModules();
-        h.state.isTrusted = true;
-        h.state.trustListeners = [];
-        h.state.openListeners = [];
-        h.state.textDocuments = [h.createDocument('/project/a.txt')];
-        h.state.startedClients = [];
-        h.state.startError = undefined;
-        h.state.outputChannels = [];
-    });
-
     it('should start the server in a trusted workspace', async () => {
-        const { activate } = await import('../src/extension');
+        await activateExtension(FILE_DOCUMENT);
 
-        activate(context);
-
-        expect(h.state.startedClients).toHaveLength(1);
-        expect(h.state.trustListeners).toHaveLength(0);
+        expect(h.state.clients).toHaveLength(1);
+        expect(h.state.trustListeners.size).toBe(0);
     });
 
     it('should start the server only after the user trusts the workspace', async () => {
         h.state.isTrusted = false;
-        const { activate } = await import('../src/extension');
 
-        activate(context);
+        await activateExtension(FILE_DOCUMENT);
 
         // Documents opened in Restricted Mode must not start the server either
-        expect(h.state.openListeners).toHaveLength(0);
-        expect(h.state.startedClients).toHaveLength(0);
+        expect(h.state.openListeners.size).toBe(0);
+        expect(h.state.clients).toHaveLength(0);
 
         h.state.isTrusted = true;
         h.state.trustListeners.forEach((listener) => listener());
 
-        expect(h.state.startedClients).toHaveLength(1);
-        expect(h.state.openListeners).toHaveLength(1);
+        expect(h.state.clients).toHaveLength(1);
+        expect(h.state.openListeners.size).toBe(1);
+    });
+});
+
+describe.each([
+    ['file', FILE_DOCUMENT],
+    ['untitled', UNTITLED_DOCUMENT],
+])('client of a document: %s', (_, document) => {
+    it('should be used for every document while the server is running', async () => {
+        await activateExtension(document);
+
+        openDocument(document);
+
+        expect(h.state.clients).toHaveLength(1);
     });
 
-    it.each([
-        ['file', h.createDocument('/project/a.txt')],
-        ['untitled', { languageId: 'adblock', uri: { scheme: 'untitled' } }],
-    ])('should start the server again only if it could not start: %s', async (_, document) => {
-        h.state.textDocuments = [document];
+    it('should not be replaced while the library starts the server again', async () => {
         h.state.startError = new Error('Server does not start');
-        const { activate } = await import('../src/extension');
-        const openDocument = () => h.state.openListeners.forEach((listener) => listener(document));
+        await activateExtension(document);
+        const [client] = h.state.clients;
 
-        activate(context);
-        expect(h.state.startedClients).toHaveLength(1);
+        expect(await client.closeConnection(h.CloseAction.Restart)).toEqual({ action: h.CloseAction.Restart });
+        openDocument(document);
 
+        expect(h.state.clients).toHaveLength(1);
+    });
+
+    it('should be replaced after the library has given up', async () => {
+        h.state.startError = new Error('Server does not start');
+        await activateExtension(document);
+        const [client] = h.state.clients;
+        await client.closeConnection(h.CloseAction.Restart);
+        await client.closeConnection(h.CloseAction.DoNotRestart);
         h.state.startError = undefined;
-        openDocument();
-        expect(h.state.startedClients).toHaveLength(2);
 
-        openDocument();
-        expect(h.state.startedClients).toHaveLength(2);
+        openDocument(document);
+        openDocument(document);
+
+        expect(h.state.clients).toHaveLength(2);
         // The new client continues the log of the failed one
         expect(h.state.outputChannels).toHaveLength(1);
+    });
+
+    it('should not start the server again after it was replaced', async () => {
+        // There was no connection to the server, so the library does not decide about a restart
+        h.state.startError = new Error('Server does not start');
+        await activateExtension(document);
+        openDocument(document);
+        const [client] = h.state.clients;
+
+        expect(h.state.clients).toHaveLength(2);
+        expect(await client.closeConnection(h.CloseAction.Restart)).toEqual({
+            action: h.CloseAction.DoNotRestart,
+            handled: true,
+        });
+    });
+
+    it('should not listen to anything after it was replaced', async () => {
+        h.state.startError = new Error('Server does not start');
+        await activateExtension(document);
+        openDocument(document);
+        const [client, newClient] = h.state.clients;
+
+        h.state.logLevelListeners.forEach((listener) => listener(h.vscode.LogLevel.Debug));
+
+        expect(client.sendNotification).not.toHaveBeenCalled();
+        expect(newClient.sendNotification).toHaveBeenCalledExactlyOnceWith('client/logLevelChanged', {
+            enableAglintDebug: true,
+        });
+        expect(h.state.disposedWatchers > 0).toBe(document === FILE_DOCUMENT);
+    });
+});
+
+describe('status bar', () => {
+    it.each([
+        [{ error: 'AGLint failed' }, '$(warning) AGLint'],
+        [{ error: '' }, '$(warning) AGLint'],
+        [{ aglintEnabled: false }, '$(debug-pause) AGLint'],
+        [{ aglintEnabled: true }, 'AGLint'],
+    ])('should show the status %o of the server', async (status, expectedText) => {
+        await activateExtension(FILE_DOCUMENT);
+        h.state.activeTextEditor = { document: FILE_DOCUMENT };
+        h.state.statusBarItem.text = undefined;
+
+        h.state.clients[0].notificationHandlers.get('aglint/status')(status);
+
+        expect(h.state.statusBarItem.text).toBe(expectedText);
+    });
+});
+
+describe('stopping the clients', () => {
+    /**
+     * Tells the extension that the workspace folder is removed.
+     */
+    const removeFolder = (): void => {
+        h.state.folderListeners.forEach((listener) => listener({ removed: [h.folder] }));
+    };
+
+    it('should stop the server and dispose the listeners of a removed folder', async () => {
+        await activateExtension(FILE_DOCUMENT);
+
+        removeFolder();
+
+        expect(h.state.clients[0].stop).toHaveBeenCalledOnce();
+        expect(h.state.logLevelListeners.size).toBe(0);
+        expect(h.state.disposedWatchers).toBeGreaterThan(0);
+    });
+
+    it('should not stop the server of a removed folder if it could not start', async () => {
+        h.state.startError = new Error('Server does not start');
+        await activateExtension(FILE_DOCUMENT);
+
+        // An unhandled rejection would fail the test
+        removeFolder();
+
+        expect(h.state.clients[0].stop).not.toHaveBeenCalled();
+    });
+
+    it('should wait for every server when the extension is deactivated', async () => {
+        const { deactivate } = await activateExtension(FILE_DOCUMENT, UNTITLED_DOCUMENT);
+        const [fileClient, untitledClient] = h.state.clients;
+        let isStopped = false;
+        untitledClient.stop.mockRejectedValue(new Error('Stopping the server timed out'));
+        fileClient.stop.mockImplementation(async () => {
+            await new Promise((resolve) => { setTimeout(resolve, 10); });
+            isStopped = true;
+        });
+
+        await deactivate();
+
+        expect(untitledClient.stop).toHaveBeenCalledOnce();
+        expect(isStopped).toBe(true);
     });
 });

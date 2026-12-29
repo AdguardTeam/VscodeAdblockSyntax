@@ -2,6 +2,7 @@
  * @file Tests for the handlers of the language server events.
  */
 
+import { AGLINT_STATUS_NOTIFICATION, LOG_LEVEL_CHANGED_NOTIFICATION } from '@vscode-adblock-syntax/shared';
 import {
     afterEach,
     beforeEach,
@@ -51,6 +52,21 @@ describe('registerEventHandlers', () => {
 
             expect(connection.sendDiagnostics).toHaveBeenCalledExactlyOnceWith({ uri: URI, diagnostics: [] });
             expect(context.failedDocuments.size).toBe(0);
+            expect(connection.sendNotification).toHaveBeenCalledExactlyOnceWith(AGLINT_STATUS_NOTIFICATION, {
+                aglintEnabled: true,
+            });
+        });
+    });
+
+    describe('log level notification', () => {
+        it.each([true, false])('should store the debug mode %s until AGLint is loaded', (enableAglintDebug) => {
+            const { connection, context } = setup();
+            const handler = connection.onNotification.mock.calls
+                .find(([method]: [string]) => method === LOG_LEVEL_CHANGED_NOTIFICATION)[1];
+
+            handler({ enableAglintDebug });
+
+            expect(context.initialDebugMode).toBe(enableAglintDebug);
         });
     });
 
