@@ -71,7 +71,7 @@ server/
 │   │   ├── server-context.ts           # All mutable server state (connection, docs, cache, flags)
 │   │   └── aglint-context.ts           # AGLint module, debugger, fs/path adapters, linter tree
 │   ├── linting/                        # Linting orchestration and caching
-│   │   ├── orchestration.ts            # Public APIs: lintFile, getFixedText, refreshLinter, debounce, config
+│   │   ├── orchestration.ts            # Public APIs: lintFile, getFixedText, refreshLinter, debounce, config, status
 │   │   ├── helpers.ts                  # shouldLintDocument, performLinting, cache lookup
 │   │   ├── diagnostics.ts              # AGLint result → VSCode diagnostic conversion
 │   │   └── cache.ts                    # LRU diagnostics cache (version/config-keyed)

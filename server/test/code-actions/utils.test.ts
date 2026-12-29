@@ -298,15 +298,84 @@ describe('createTextEdits', () => {
         ]);
     });
 
-    it('should replace the rest of the document if too many lines are added in one place', () => {
-        const added = Array.from({ length: 1001 }, (_, i) => `||example${i}.com^`);
-        const document = TextDocument.create('file:///test.txt', 'adblock', 1, 'a\nb\nc');
-        const newText = ['a', ...added, 'b', 'c'].join('\n');
+    describe('with many changed lines in one place', () => {
+        const SPLIT_RULE = 'example.com##.a, .b';
+        const RULES = Array.from({ length: 2000 }, (_, i) => `||example${i}.com^`);
 
-        const edits = createTextEdits(document, newText);
+        /**
+         * Create the edits between two texts, and check that they result in the new text.
+         *
+         * @param oldLines Lines of the old text.
+         * @param newLines Lines of the new text.
+         *
+         * @returns First and last edited line of every edit, and the number of lines in the new text of the edit.
+         */
+        const getEditedLines = (oldLines: string[], newLines: string[]): number[][] => {
+            const document = TextDocument.create('file:///test.txt', 'adblock', 1, oldLines.join('\n'));
+            const edits = createTextEdits(document, newLines.join('\n'));
 
-        expect(edits.map(({ range }) => [range.start.line, range.end.line])).toEqual([[1, 2]]);
-        expect(TextDocument.applyEdits(document, edits)).toBe(newText);
+            expect(TextDocument.applyEdits(document, edits)).toBe(newLines.join('\n'));
+
+            return edits.map(({ range, newText }) => [
+                range.start.line,
+                range.end.line,
+                newText.split('\n').length,
+            ]);
+        };
+
+        /**
+         * Change some of the rules.
+         *
+         * @param isChanged Function that tells from the index of a rule if it is changed.
+         *
+         * @returns Rules with the changes.
+         */
+        const changeRules = (isChanged: (index: number) => boolean): string[] => {
+            return RULES.map((rule, i) => (isChanged(i) ? `${rule}$third-party` : rule));
+        };
+
+        it.each([
+            [2],
+            [500],
+        ])('should edit %i changed lines one by one, and not the lines below them', (count) => {
+            const oldLines = [...RULES, SPLIT_RULE, 'last'];
+            const newLines = [...changeRules((i) => i < count), 'example.com##.a', 'example.com##.b', 'last'];
+
+            expect(getEditedLines(oldLines, newLines)).toEqual([
+                ...Array.from({ length: count }, (_, i) => [i, i, 1]),
+                [RULES.length, RULES.length, 2],
+            ]);
+        });
+
+        it('should only replace the lines up to the last change if too many lines are changed', () => {
+            const oldLines = ['first', ...RULES, SPLIT_RULE, ...RULES];
+            const newLines = [
+                'first',
+                ...changeRules((i) => i < 501),
+                'example.com##.a',
+                'example.com##.b',
+                ...RULES,
+            ];
+
+            expect(getEditedLines(oldLines, newLines)).toEqual([[1, RULES.length + 1, RULES.length + 2]]);
+        });
+
+        it('should not edit the lines around too many added or removed lines', () => {
+            const short = ['a', 'b', 'c'];
+            const long = ['a', ...RULES, 'b', 'c'];
+
+            // The line endings of the added and the removed lines belong to the edits
+            expect(getEditedLines(short, long)).toEqual([[1, 1, RULES.length + 1]]);
+            expect(getEditedLines(long, short)).toEqual([[1, RULES.length + 1, 1]]);
+        });
+
+        it('should not edit the unchanged lines between too many changed lines if no line is added or removed', () => {
+            const isChanged = (i: number) => i < 1500 && i !== 700;
+
+            expect(getEditedLines(RULES, changeRules(isChanged))).toEqual(
+                RULES.flatMap((_, i) => (isChanged(i) ? [[i, i, 1]] : [])),
+            );
+        });
     });
 
     it('should always create edits that result in the new text', () => {

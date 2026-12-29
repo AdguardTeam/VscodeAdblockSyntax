@@ -10,7 +10,12 @@ import type { TextDocument } from 'vscode-languageserver-textdocument';
 
 import { handleCodeAction, handleCodeActionResolve } from '../code-actions';
 import type { ServerContext } from '../context/server-context';
-import { createDebouncedLintFile, refreshLinter, removeAllDiagnostics } from '../linting/orchestration';
+import {
+    createDebouncedLintFile,
+    refreshLinter,
+    removeAllDiagnostics,
+    updateLintingStatus,
+} from '../linting/orchestration';
 
 import { createRetryAglintLoading, pullSettings } from './configuration';
 
@@ -130,6 +135,11 @@ export function registerEventHandlers(
     // Document content change handler
     documents.onDidChangeContent((change) => {
         lintFileDebounced(change.document);
+    });
+
+    // Document close handler. Closed documents are not linted, so their errors have to be removed here
+    documents.onDidClose(async ({ document }) => {
+        await updateLintingStatus(document.uri, undefined, serverContext, connection);
     });
 
     // Initialized handler

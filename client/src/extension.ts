@@ -28,6 +28,7 @@ import {
     DOCUMENT_SCHEME,
     IGNORE_FILE_NAME,
     LANGUAGE_ID,
+    SHOW_OUTPUT_COMMAND,
     STATUS_BAR_PRIORITY,
     SUPPORTED_FILE_EXTENSIONS,
 } from './constants';
@@ -417,13 +418,13 @@ export function activate(context: ExtensionContext) {
     statusBarItem.tooltip = 'Show AGLint output channel to see more information';
 
     // Add command to show AGLint debug console
-    statusBarItem.command = { title: 'Open AGLint Output', command: 'aglint.showOutputChannel' };
+    statusBarItem.command = { title: 'Open AGLint Output', command: SHOW_OUTPUT_COMMAND };
     statusBarItem.show();
 
     context.subscriptions.push(
         statusBarItem,
         registerFixAllCommand(getStatus),
-        commands.registerCommand('aglint.showOutputChannel', () => {
+        commands.registerCommand(SHOW_OUTPUT_COMMAND, () => {
             const activeUri = Window.activeTextEditor?.document?.uri;
             if (activeUri) {
                 const folder = Workspace.getWorkspaceFolder(activeUri);

@@ -24,6 +24,7 @@ export function createMockConnection() {
             warn: vi.fn(),
             log: vi.fn(),
         },
+        sendDiagnostics: vi.fn(),
         sendNotification: vi.fn(),
         onNotification: vi.fn(),
         onRequest: vi.fn(),
@@ -55,6 +56,7 @@ export function createMockServerContext(overrides?: Partial<ServerContext>): Ser
         aglintContext: null,
         aglintLoading: false,
         aglintLoadingFailed: false,
+        failedDocuments: new Set(),
         lintingCache: new Map(),
         // Add mutation methods
         updateSettings: vi.fn((settings) => {
@@ -69,6 +71,7 @@ export function createMockServerContext(overrides?: Partial<ServerContext>): Ser
         setAglintLoading: vi.fn((loading) => {
             mockContext.aglintLoading = loading;
         }),
+        waitForAglintLoading: vi.fn(async () => {}),
         setAglintLoadingFailed: vi.fn((failed) => {
             mockContext.aglintLoadingFailed = failed;
         }),

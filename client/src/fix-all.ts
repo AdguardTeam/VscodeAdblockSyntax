@@ -8,28 +8,57 @@ import {
     commands,
     type Disposable,
     Range,
+    type TextDocument,
     type Uri,
     window as Window,
     workspace as Workspace,
 } from 'vscode';
 
-import { FIX_ALL_COMMAND } from './constants';
+import { FIX_ALL_COMMAND, SHOW_OUTPUT_COMMAND } from './constants';
 import { type AglintStatus } from './utils/status-parser';
+
+/**
+ * Button of the warnings that opens the output of AGLint.
+ */
+const SHOW_OUTPUT_BUTTON = 'Show Output';
+
+/**
+ * Show a warning with a button that opens the output of AGLint.
+ *
+ * @param message Text of the warning.
+ */
+async function showWarning(message: string): Promise<void> {
+    if (await Window.showWarningMessage(message, SHOW_OUTPUT_BUTTON) === SHOW_OUTPUT_BUTTON) {
+        await commands.executeCommand(SHOW_OUTPUT_COMMAND);
+    }
+}
 
 /**
  * Tell the user why nothing was fixed.
  *
+ * @param document Document that was not fixed.
  * @param status Last known status of AGLint in the folder of the document.
  */
-function showNoFixesMessage(status: AglintStatus | undefined): void {
-    if (status?.aglintEnabled === false) {
+function showNoFixesMessage(document: TextDocument, status: AglintStatus | undefined): void {
+    if (document.isUntitled || !Workspace.getWorkspaceFolder(document.uri)) {
+        Window.showInformationMessage('AGLint can only fix files that are saved in an open folder.');
+        return;
+    }
+
+    // The server sends its first status when it starts
+    if (!status) {
+        showWarning('AGLint has not started yet, so it cannot fix this file.');
+        return;
+    }
+
+    if (status.aglintEnabled === false) {
         Window.showInformationMessage('AGLint is disabled in the settings, so it cannot fix this file.');
         return;
     }
 
     // The error may belong to another file of the folder, so we only know that something went wrong
-    if (status?.error !== undefined) {
-        Window.showWarningMessage('AGLint reported an error, so it may not have fixed this file. See its output.');
+    if (status.error !== undefined) {
+        showWarning('AGLint reported an error, so it may not have fixed this file.');
         return;
     }
 
@@ -51,25 +80,36 @@ async function fixActiveDocument(getStatus: (uri: Uri) => AglintStatus | undefin
     }
 
     const { uri, version } = document;
-    const actions = await commands.executeCommand<CodeAction[]>(
-        'vscode.executeCodeActionProvider',
-        uri,
-        // The server fixes the whole document, but VSCode would send every problem of a larger range
-        new Range(0, 0, 0, 0),
-        FIX_ALL_ACTION_KIND,
-    );
+    let actions: CodeAction[] = [];
+    try {
+        actions = await commands.executeCommand<CodeAction[]>(
+            'vscode.executeCodeActionProvider',
+            uri,
+            // The server fixes the whole document, but VSCode would send every problem of a larger range
+            new Range(0, 0, 0, 0),
+            FIX_ALL_ACTION_KIND,
+        );
+    } catch (error: unknown) {
+        // VSCode cancels the request if the document changes in the meantime
+        if (document.version === version) {
+            throw error;
+        }
+    }
+
+    // Do not overwrite what the user typed in the meantime. The server does not return fixes for the old text either
+    if (document.version !== version) {
+        Window.showInformationMessage('This file was changed while AGLint was fixing it, so nothing was fixed.');
+        return;
+    }
 
     const edit = actions.find(({ kind }) => kind?.value === FIX_ALL_ACTION_KIND)?.edit;
     if (!edit) {
         // The server sends its status before the code actions
-        showNoFixesMessage(getStatus(uri));
+        showNoFixesMessage(document, getStatus(uri));
         return;
     }
 
-    // Do not overwrite what the user typed in the meantime
-    if (document.version === version) {
-        await Workspace.applyEdit(edit);
-    }
+    await Workspace.applyEdit(edit);
 }
 
 /**

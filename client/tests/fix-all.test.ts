@@ -33,11 +33,17 @@ vi.mock('vscode', () => ({
     },
     workspace: {
         applyEdit: vi.fn(),
+        getWorkspaceFolder: vi.fn(),
     },
 }));
 
 describe('registerFixAllCommand', () => {
-    const document = { uri: 'file:///project/a.txt', version: 1, lineCount: 3 };
+    const document = {
+        uri: 'file:///project/a.txt',
+        version: 1,
+        lineCount: 3,
+        isUntitled: false,
+    };
     const getStatus = vi.fn();
     const edit = { edits: [] };
     const fixAllAction = { kind: { value: 'source.fixAll.aglint' }, edit };
@@ -55,8 +61,10 @@ describe('registerFixAllCommand', () => {
 
     beforeEach(() => {
         vi.clearAllMocks();
-        getStatus.mockReturnValue(undefined);
+        getStatus.mockReturnValue({ aglintEnabled: true });
         document.version = 1;
+        document.isUntitled = false;
+        vi.mocked(Workspace.getWorkspaceFolder).mockReturnValue({} as any);
         (Window as any).activeTextEditor = { document };
     });
 
@@ -88,7 +96,6 @@ describe('registerFixAllCommand', () => {
     });
 
     it.each([
-        ['without a status', undefined],
         ['if AGLint works', { aglintEnabled: true }],
         ['after a neutral status', {}],
     ])('should tell the user if there is nothing to fix %s', async (_, status) => {
@@ -103,6 +110,37 @@ describe('registerFixAllCommand', () => {
             'No AGLint fixes are available for this file.',
         );
         expect(Window.showWarningMessage).not.toHaveBeenCalled();
+    });
+
+    it.each([
+        ['is not saved yet', () => {
+            document.isUntitled = true;
+        }],
+        ['is not in a folder', () => vi.mocked(Workspace.getWorkspaceFolder).mockReturnValue(undefined)],
+    ])('should tell the user if the file %s', async (_, prepare) => {
+        prepare();
+        vi.mocked(commands.executeCommand).mockResolvedValue([]);
+        getStatus.mockReturnValue(undefined);
+
+        await runCommand();
+
+        expect(Window.showInformationMessage).toHaveBeenCalledExactlyOnceWith(
+            expect.stringContaining('saved in an open folder'),
+        );
+        expect(Window.showWarningMessage).not.toHaveBeenCalled();
+    });
+
+    it('should tell the user if AGLint has not started yet', async () => {
+        vi.mocked(commands.executeCommand).mockResolvedValue([]);
+        getStatus.mockReturnValue(undefined);
+
+        await runCommand();
+
+        expect(Window.showWarningMessage).toHaveBeenCalledExactlyOnceWith(
+            expect.stringContaining('not started'),
+            'Show Output',
+        );
+        expect(Window.showInformationMessage).not.toHaveBeenCalled();
     });
 
     it('should tell the user if AGLint is disabled', async () => {
@@ -123,19 +161,51 @@ describe('registerFixAllCommand', () => {
 
         await runCommand();
 
-        expect(Window.showWarningMessage).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('error'));
+        expect(Window.showWarningMessage).toHaveBeenCalledExactlyOnceWith(
+            expect.stringContaining('error'),
+            'Show Output',
+        );
         expect(Window.showInformationMessage).not.toHaveBeenCalled();
     });
 
-    it('should not overwrite the document if it changes in the meantime', async () => {
+    it.each([
+        ['open the output if the user selects the button', 'Show Output', [['aglint.showOutputChannel']]],
+        ['not open the output if the user closes the warning', undefined, []],
+    ])('should %s', async (_, selected, expectedCalls) => {
+        vi.mocked(commands.executeCommand).mockResolvedValue([]);
+        vi.mocked(Window.showWarningMessage).mockResolvedValue(selected as any);
+        getStatus.mockReturnValue({ error: 'Invalid fix range' });
+
+        await runCommand();
+        // The command does not wait until the user closes the warning
+        await Promise.resolve();
+
+        expect(vi.mocked(commands.executeCommand).mock.calls.slice(1)).toEqual(expectedCalls);
+    });
+
+    it('should not hide the other errors of the request', async () => {
+        vi.mocked(commands.executeCommand).mockRejectedValue(new Error('Unexpected'));
+
+        await expect(runCommand()).rejects.toThrow('Unexpected');
+        expect(Window.showInformationMessage).not.toHaveBeenCalled();
+    });
+
+    it.each([
+        ['the server returns fixes', async () => [fixAllAction]],
+        ['the server returns nothing', async () => []],
+        ['VSCode cancels the request', async () => {
+            throw new Error('Canceled');
+        }],
+    ])('should not change the document if it is edited in the meantime and %s', async (_, getActions) => {
         vi.mocked(commands.executeCommand).mockImplementation(async () => {
             document.version = 2;
-            return [fixAllAction];
+            return getActions();
         });
 
         await runCommand();
 
         expect(Workspace.applyEdit).not.toHaveBeenCalled();
+        expect(Window.showInformationMessage).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('was changed'));
     });
 
     it('should do nothing without an active editor', async () => {

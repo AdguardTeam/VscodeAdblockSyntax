@@ -77,3 +77,8 @@ export const STATUS_BAR_PRIORITY = 100;
  * Command that fixes every auto-fixable problem of the active document.
  */
 export const FIX_ALL_COMMAND = 'aglint.fixAll';
+
+/**
+ * Command that shows the output channel of AGLint. It is not in the Command Palette.
+ */
+export const SHOW_OUTPUT_COMMAND = 'aglint.showOutputChannel';

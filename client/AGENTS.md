@@ -66,6 +66,7 @@ client/
 └── tests/
     ├── __mocks__/vscode.ts       # Mock VSCode API for tests
     ├── fix-all.test.ts
+    ├── fix-all-status.test.ts    # Fix-all command with the status that the server sent
     ├── workspace-folders.test.ts
     └── utils/                    # Unit tests mirroring src/utils
 ```

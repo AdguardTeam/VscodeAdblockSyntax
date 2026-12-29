@@ -96,6 +96,7 @@ export function getPreviousLineText(textDocument: TextDocument, line: number): s
 
 /**
  * Number of added and removed lines in one place, after which we do not look for the next unchanged line.
+ * A changed line counts as one removed and one added line.
  * Fixes change, split or remove single rules, so the next unchanged line is usually very close.
  */
 const MAX_CHANGED_LINES = 1000;
@@ -109,7 +110,7 @@ const MAX_CHANGED_LINES = 1000;
  * @param newStart First different line of the new text.
  *
  * @returns Indexes of the same line in the old and in the new text. If there is no such line nearby,
- * the number of the lines in both texts.
+ * the first lines of the common end of both texts.
  */
 function findNextCommonLine(
     oldLines: string[],
@@ -134,7 +135,14 @@ function findNextCommonLine(
         }
     }
 
-    return [oldLines.length, newLines.length];
+    let oldEnd = oldLines.length;
+    let newEnd = newLines.length;
+    while (oldEnd > oldStart && newEnd > newStart && oldLines[oldEnd - 1] === newLines[newEnd - 1]) {
+        oldEnd -= 1;
+        newEnd -= 1;
+    }
+
+    return [oldEnd, newEnd];
 }
 
 /**
@@ -150,8 +158,9 @@ function getLineLength(line: string): number {
 
 /**
  * Create the text edits that change the text of the document to the new text. Unchanged lines are not edited,
- * so the editor keeps the cursor and the folded regions there. The only exception is if very many lines are added
- * or removed in one place: then everything after it is replaced, see {@link MAX_CHANGED_LINES}.
+ * so the editor keeps the cursor and the folded regions there. The only exception is if very many lines are different
+ * in one place, see {@link MAX_CHANGED_LINES}, and the number of lines changes there or below it: then everything
+ * from there up to the common end of both texts is replaced.
  *
  * @param textDocument Text document.
  * @param newText New text of the document.
