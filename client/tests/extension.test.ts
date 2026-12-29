@@ -26,6 +26,7 @@ const h = vi.hoisted(() => {
         statusBarItem: undefined as any,
         outputChannels: [] as string[],
         watchedPatterns: [] as string[],
+        disposedOutputChannels: [] as string[],
         disposedWatchers: 0,
         folders: [] as unknown[],
         trustListeners: new Set<() => void>(),
@@ -85,6 +86,7 @@ const h = vi.hoisted(() => {
                         return state.logLevel;
                     },
                     onDidChangeLogLevel: createEvent(() => state.logLevelListeners),
+                    dispose: () => state.disposedOutputChannels.push(name),
                 };
             },
             onDidChangeActiveTextEditor: createEvent(() => state.editorListeners),
@@ -428,6 +430,7 @@ describe.each([
         expect(h.state.clients).toHaveLength(2);
         // The new client continues the log of the failed one
         expect(h.state.outputChannels).toHaveLength(1);
+        expect(h.state.disposedOutputChannels).toHaveLength(0);
     });
 
     it('should tell the current log level at every start of the server', async () => {
@@ -564,9 +567,11 @@ describe('workspace folders', () => {
         await activateExtension(FILE_DOCUMENT);
 
         changeFolders();
-        expect(getServedFolders()).toEqual([]);
-
         changeFolders(h.folder);
+        h.state.clients.forEach(({ finishStart }) => finishStart?.());
+        await waitForClients();
+
+        expect(h.state.clients).toHaveLength(2);
         expect(getServedFolders()).toEqual(['/project']);
     });
 
@@ -624,15 +629,46 @@ describe('stopping the clients', () => {
         expect(h.state.clients[0].stop).not.toHaveBeenCalled();
     });
 
-    it('should ignore that a starting server cannot be stopped', async () => {
+    it.each<[string, Error | undefined, number]>([
+        ['stop a starting server of a removed folder after it has started', undefined, 1],
+        ['not stop a starting server of a removed folder if it cannot start', new Error('Invalid server'), 0],
+    ])('should %s', async (_, startError, stopCount) => {
         h.state.isStartHeld = true;
         await activateExtension(FILE_DOCUMENT);
+        const [client] = h.state.clients;
+
+        changeFolders();
+        await waitForClients();
+        // The library cannot stop it yet
+        expect(client.stop).not.toHaveBeenCalled();
+
+        client.finishStart(startError);
+        // An unhandled rejection would fail the test
+        await waitForClients();
+        expect(client.stop).toHaveBeenCalledTimes(stopCount);
+        expect(client.state).not.toBe(h.languageClient.State.Running);
+    });
+
+    it('should only dispose the output channel of a removed folder', async () => {
+        const otherFolder = h.createFolder('/other');
+        h.state.folders = [h.folder, otherFolder];
+        await activateExtension(FILE_DOCUMENT, h.createDocument('/other/a.txt'), UNTITLED_DOCUMENT);
+        expect(h.state.outputChannels).toHaveLength(3);
+
+        changeFolders(otherFolder);
+
+        expect(h.state.disposedOutputChannels).toEqual(['AGLint (/project)']);
+    });
+
+    it('should dispose the output channel of a removed folder if its server does not stop', async () => {
+        await activateExtension(FILE_DOCUMENT);
+        h.state.clients[0].stop.mockRejectedValue(new Error('Stopping the server timed out'));
 
         // An unhandled rejection would fail the test
         changeFolders();
         await waitForClients();
 
-        expect(h.state.clients[0].stop).toHaveBeenCalledOnce();
+        expect(h.state.disposedOutputChannels).toEqual(h.state.outputChannels);
     });
 
     it('should wait for every server when the extension is deactivated', async () => {

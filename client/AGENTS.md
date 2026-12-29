@@ -62,6 +62,7 @@ client/
 │   ├── workspace-folders.ts      # Outermost-folder resolution, file-in-folder checks
 │   └── utils/
 │       ├── log-level.ts          # Maps VSCode log level → AGLint debug flag
+│       ├── output-channel.ts     # Output channel that ignores the messages after it is disposed
 │       └── status-parser.ts      # Parses aglint/status notification params
 └── tests/
     ├── __mocks__/vscode.ts       # Mock VSCode API for tests

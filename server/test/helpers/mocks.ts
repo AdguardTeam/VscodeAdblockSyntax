@@ -51,6 +51,7 @@ export function createMockServerContext(overrides?: Partial<ServerContext>): Ser
             get: vi.fn(),
             keys: vi.fn(() => []),
         } as any,
+        openDocuments: { get: vi.fn() } as any,
         settings: { ...defaultSettings },
         workspaceRoot: '/test/workspace',
         initialDebugMode: false,

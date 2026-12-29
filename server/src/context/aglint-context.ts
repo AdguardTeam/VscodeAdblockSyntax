@@ -1,8 +1,8 @@
 import type { Debug, FileSystemAdapter, LinterTree } from '@adguard/aglint/cli';
-import type { Connection, TextDocuments } from 'vscode-languageserver/node';
-import type { TextDocument } from 'vscode-languageserver-textdocument';
+import type { Connection } from 'vscode-languageserver/node';
 
 import { createLspFileSystemAdapter } from '../adapters/fs';
+import type { OpenDocuments } from '../adapters/open-documents';
 import type { LoadedAglint } from '../loaders/aglint';
 import { loadAglintModule } from '../loaders/aglint';
 
@@ -54,7 +54,7 @@ export class AglintContext {
      * Create and initialize a new AGLint context.
      *
      * @param connection Language server connection.
-     * @param documents Text document manager.
+     * @param openDocuments Open documents by their path.
      * @param root Workspace root path.
      * @param enableDebug Whether to enable debug logging.
      *
@@ -62,7 +62,7 @@ export class AglintContext {
      */
     public static async create(
         connection: Connection,
-        documents: TextDocuments<TextDocument>,
+        openDocuments: OpenDocuments,
         root: string,
         enableDebug: boolean,
     ): Promise<AglintContext | undefined> {
@@ -76,7 +76,7 @@ export class AglintContext {
         connection.console.info(`[lsp] AGLint module loaded from ${aglint.modulePath} (version: ${aglint.version})`);
 
         const pathAdapter = new aglint.cli.NodePathAdapter();
-        const fsAdapter = createLspFileSystemAdapter(aglint.cli, documents);
+        const fsAdapter = createLspFileSystemAdapter(aglint.cli, openDocuments);
 
         const debuggerInstance = new aglint.cli.Debug({
             enabled: enableDebug,

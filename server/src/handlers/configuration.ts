@@ -119,7 +119,7 @@ async function ensureAglintContext(
     try {
         context = await AglintContext.create(
             connection,
-            serverContext.documents,
+            serverContext.openDocuments,
             serverContext.workspaceRoot,
             serverContext.initialDebugMode,
         );

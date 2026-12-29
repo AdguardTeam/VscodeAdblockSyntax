@@ -29,6 +29,7 @@ import {
     SUPPORTED_FILE_EXTENSIONS,
 } from './constants';
 import { shouldEnableAglintDebug } from './utils/log-level';
+import { createOutputChannel } from './utils/output-channel';
 import { type AglintStatus, parseStatusParams } from './utils/status-parser';
 import { fileInFolder, getOuterMostWorkspaceFolder } from './workspace-folders';
 
@@ -135,14 +136,13 @@ function startClient(client: AglintClient): void {
 }
 
 /**
- * Stops a language client that is not needed any more.
+ * Stops a language client that is not needed any more. Its output channel is kept, a new client can continue to use it.
  *
  * @param client Client to stop.
  */
 function releaseClient(client: AglintClient | undefined): void {
     client?.release().catch(() => {
-        // The client is not used any more. It logs the error if a running server does not stop,
-        // but not if the server is still starting. The library terminates its process in both cases
+        // The client is not used any more, and it logs the error
     });
 }
 
@@ -179,7 +179,7 @@ function createClientForFolder(
 
     // Create output channel - this makes the extension appear in "Developer: Set Log Level"
     const outputChannel = previousOutputChannel
-        ?? Window.createOutputChannel(`${CLIENT_NAME} (${folder.name})`, { log: true });
+        ?? createOutputChannel(`${CLIENT_NAME} (${folder.name})`);
 
     // The patterns also match files in node_modules, but the middleware below drops their events
     const fileWatchers = [
@@ -311,7 +311,7 @@ function ensureDefaultClient(serverModule: string) {
 
     // Create output channel - this makes the extension appear in "Developer: Set Log Level"
     const outputChannel = defaultClient?.outputChannel
-        ?? Window.createOutputChannel(`${CLIENT_NAME} (untitled)`, { log: true });
+        ?? createOutputChannel(`${CLIENT_NAME} (untitled)`);
 
     const clientOptions: LanguageClientOptions = {
         documentSelector: [{ scheme: FileScheme.Untitled, language: LANGUAGE_ID }],
@@ -393,6 +393,7 @@ function attachWorkspaceFolderListeners(context: ExtensionContext, serverModule:
                     clients.delete(key);
                     folderStatus.delete(key);
                     releaseClient(client);
+                    client.outputChannel.dispose();
                 }
             }
 

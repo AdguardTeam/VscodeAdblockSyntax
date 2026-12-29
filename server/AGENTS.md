@@ -80,7 +80,9 @@ server/
 │   │   ├── disable-rule.ts             # Disable-rule / disable-next-line actions
 │   │   └── utils.ts                    # Range/offset/fix conversion helpers
 │   ├── loaders/aglint.ts               # Dynamic AGLint resolution, version check, import
-│   ├── adapters/fs.ts                  # createLspFileSystemAdapter (AGLint fs over LSP docs + disk)
+│   ├── adapters/
+│   │   ├── fs.ts                       # createLspFileSystemAdapter (AGLint fs over LSP docs + disk)
+│   │   └── open-documents.ts           # Finds the open documents by their path
 │   ├── common/constants.ts             # AGLint package name, repo URL, char constants
 │   └── utils/                          # Low-level helpers
 │       ├── error.ts                    # getErrorMessage, getErrorStack

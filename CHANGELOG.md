@@ -33,6 +33,9 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   unless its whole folder is deleted.
 - Warning in the status bar remaining after the linting works again,
   and missing when AGLint cannot be loaded.
+- Result of an earlier linting replacing the diagnostics or the warning of a later one, if it finishes later.
+- Output channel of a workspace folder remaining after the folder is removed,
+  and its language server too, if it was still starting.
 - Language server not starting until the window is reloaded after it stopped five times within three minutes.
 - Open files being linted by two language servers or by none if one workspace folder is inside another one,
   and one of them is added or removed.
