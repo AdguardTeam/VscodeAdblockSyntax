@@ -41,7 +41,9 @@ be loaded.
 ## Technical Context
 
 - **Language/Version**: TypeScript targeting `ESNext`, `strict` mode.
-- **Runtime**: Node.js `>=22.23.5` (the LSP server process).
+- **Runtime**: The Node.js of VSCode (the LSP server process). It is 20.9 in VSCode 1.91, the
+  lowest supported version, so do not use newer Node.js APIs. Node.js `>=22.23.5` is only for
+  development.
 - **Primary Dependencies**: `vscode-languageserver`,
   `vscode-languageserver-textdocument`, `vscode-uri`,
   `@vscode-adblock-syntax/shared`; `resolve`, `preferred-pm`, `semver`,

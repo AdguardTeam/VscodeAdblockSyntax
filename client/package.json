@@ -21,8 +21,10 @@
     "devDependencies": {
         "@rspack/cli": "catalog:",
         "@rspack/core": "catalog:",
+        "@types/semver": "catalog:",
         "@types/vscode": "catalog:",
         "rimraf": "catalog:",
+        "semver": "catalog:",
         "tsc-files": "catalog:",
         "tsx": "catalog:",
         "vitest": "catalog:"

@@ -12,6 +12,12 @@ import { getFolderAndParents, readPackageJson } from './package-json';
  */
 const isWindows = os.platform() === 'win32';
 
+/**
+ * Maximum time in milliseconds to wait for a package manager in one lookup, even if the lookup needs several commands.
+ * The server cannot do anything else in this time.
+ */
+const LOOKUP_TIMEOUT = 5000;
+
 export type TraceFunction = (message: string) => void;
 
 export const NPM = 'npm' as const;
@@ -49,11 +55,12 @@ function isPackageManager(name: string | undefined): name is PackageManager {
  *
  * @param command Command to run.
  * @param args Command arguments.
+ * @param timeout Maximum time in milliseconds to wait for the command.
  * @param tracer Tracer function.
  *
  * @returns The output of the command or undefined if it failed.
  */
-function run(command: string, args: string[], tracer?: TraceFunction): string | undefined {
+function run(command: string, args: string[], timeout: number, tracer?: TraceFunction): string | undefined {
     const env: typeof process.env = Object.create(null);
     Object.keys(process.env).forEach((key) => {
         env[key] = process.env[key];
@@ -63,6 +70,9 @@ function run(command: string, args: string[], tracer?: TraceFunction): string | 
     const options: SpawnSyncOptionsWithStringEncoding = {
         encoding: 'utf8',
         env,
+        timeout,
+        // Without this, a command that ignores the default signal would still block the server
+        killSignal: 'SIGKILL',
     };
 
     // On Windows, use .cmd extension and shell
@@ -75,7 +85,12 @@ function run(command: string, args: string[], tracer?: TraceFunction): string | 
     const handler = () => {};
     try {
         process.on('SIGPIPE', handler);
-        const { stdout } = spawnSync(cmd, args, options);
+        const { stdout, error } = spawnSync(cmd, args, options);
+
+        // E.g. the package manager is not installed, or it did not finish in time
+        if (error) {
+            throw error;
+        }
 
         if (!stdout) {
             if (tracer) {
@@ -108,6 +123,29 @@ function run(command: string, args: string[], tracer?: TraceFunction): string | 
 }
 
 /**
+ * Creates a function that runs the commands of one lookup. The commands share the time limit of the lookup.
+ *
+ * @param tracer Tracer function.
+ *
+ * @returns Function that returns the output of a command, or undefined if it failed or there is no time left.
+ */
+function createLookup(tracer?: TraceFunction) {
+    const deadline = Date.now() + LOOKUP_TIMEOUT;
+
+    return (command: string, args: string[]): string | undefined => {
+        const timeout = deadline - Date.now();
+
+        // `spawnSync` would wait without a limit if the timeout was 0
+        if (timeout <= 0) {
+            tracer?.(`Skipped "${command} ${args.join(' ')}", because the time limit of the lookup is reached`);
+            return undefined;
+        }
+
+        return run(command, args, timeout, tracer);
+    };
+}
+
+/**
  * Finds the global node_modules directory for npm.
  *
  * @param tracer Tracer function.
@@ -115,15 +153,17 @@ function run(command: string, args: string[], tracer?: TraceFunction): string | 
  * @returns The global node_modules directory for npm or undefined if it could not be found.
  */
 export function findNpmRoot(tracer?: TraceFunction) {
+    const lookup = createLookup(tracer);
+
     // Try direct approach first (faster)
-    const direct = run('npm', ['root', '-g'], tracer);
+    const direct = lookup('npm', ['root', '-g']);
     if (direct) {
         return direct;
     }
 
     // Fallback: use `npm config get prefix` like VSCode does
     // This is more reliable on Windows where the path structure is different
-    const prefix = run('npm', ['config', 'get', 'prefix'], tracer);
+    const prefix = lookup('npm', ['config', 'get', 'prefix']);
     if (!prefix || prefix.length === 0) {
         return undefined;
     }
@@ -150,15 +190,17 @@ export function findNpmRoot(tracer?: TraceFunction) {
  * @returns The global node_modules directory for yarn or undefined if it could not be found.
  */
 export function findYarnRoot(tracer?: TraceFunction) {
+    const lookup = createLookup(tracer);
+
     // Yarn Classic: `yarn global dir` prints the global node_modules directory
     // Yarn Berry still supports global installs via plugin; fall back to config if needed
-    const dir = run('yarn', ['global', 'dir'], tracer);
+    const dir = lookup('yarn', ['global', 'dir']);
     if (dir) {
         return dir;
     }
 
     // Yarn Berry: try reading the configured global folder (if present)
-    const berry = run('yarn', ['config', 'get', 'globalFolder'], tracer);
+    const berry = lookup('yarn', ['config', 'get', 'globalFolder']);
     if (berry && existsSync(berry)) {
         const candidate = join(berry, 'global', 'node_modules');
 
@@ -178,7 +220,7 @@ export function findYarnRoot(tracer?: TraceFunction) {
  */
 export function findPnpmRoot(tracer?: TraceFunction) {
     // pnpm: `pnpm root -g` prints the global node_modules directory
-    return run('pnpm', ['root', '-g'], tracer);
+    return createLookup(tracer)('pnpm', ['root', '-g']);
 }
 
 /**
@@ -190,7 +232,7 @@ export function findPnpmRoot(tracer?: TraceFunction) {
  */
 export function findPnpmBin(tracer?: TraceFunction) {
     // pnpm: `pnpm bin -g` prints the global bin dir (may require `pnpm setup` first)
-    return run('pnpm', ['bin', '-g'], tracer);
+    return createLookup(tracer)('pnpm', ['bin', '-g']);
 }
 
 /**
