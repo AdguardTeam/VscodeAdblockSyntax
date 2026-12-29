@@ -77,7 +77,7 @@ export function tryGetCachedDiagnostics(
     const cacheKey = createLintCacheKey(
         textDocument.uri,
         serverContext.aglintContext!.aglint.version,
-        textDocument.version,
+        textDocument.getText(),
         configHash,
     );
 
@@ -135,7 +135,7 @@ export async function performLinting(
         const cacheKey = createLintCacheKey(
             textDocument.uri,
             serverContext.aglintContext!.aglint.version,
-            textDocument.version,
+            text,
             configHash,
         );
         serverContext.lintingCache.set(cacheKey, diagnostics);

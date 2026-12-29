@@ -73,7 +73,7 @@ server/
 │   │   ├── orchestration.ts            # Public APIs: lintFile, refreshLinter, debounce, config, status
 │   │   ├── helpers.ts                  # shouldLintDocument, performLinting, cache lookup
 │   │   ├── diagnostics.ts              # AGLint result → VSCode diagnostic conversion
-│   │   └── cache.ts                    # LRU diagnostics cache (version/config-keyed)
+│   │   └── cache.ts                    # LRU diagnostics cache (text/config-keyed)
 │   ├── code-actions/                   # Quick fixes and suggestions
 │   │   ├── index.ts                    # Code action request entry/router
 │   │   ├── fix-actions.ts              # Fix + suggestion code actions

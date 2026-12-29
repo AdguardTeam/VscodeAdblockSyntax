@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import type { LinterConfigFile } from '@adguard/aglint/cli';
 import type { LinterConfig } from '@adguard/aglint/linter';
 import { AGLINT_STATUS_NOTIFICATION } from '@vscode-adblock-syntax/shared';
-import type { Connection, TextDocuments } from 'vscode-languageserver/node';
+import type { Connection, Diagnostic, TextDocuments } from 'vscode-languageserver/node';
 import type { TextDocument } from 'vscode-languageserver-textdocument';
 
 import type { ServerContext } from '../context/server-context';
@@ -69,10 +69,9 @@ export async function updateLintingStatus(
     serverContext: ServerContext,
     connection: Connection,
 ): Promise<void> {
-    const { failedDocuments, documents, settings } = serverContext;
+    const { failedDocuments, settings } = serverContext;
 
-    // The document may be closed while it is linted. Nothing would remove its error after that
-    if (error !== undefined && documents.get(uri)) {
+    if (error !== undefined) {
         failedDocuments.add(uri);
         await connection.sendNotification(AGLINT_STATUS_NOTIFICATION, { error });
         return;
@@ -84,8 +83,8 @@ export async function updateLintingStatus(
 }
 
 /**
- * Lint the document and send the diagnostics to VSCode. The document may be closed at any time,
- * its diagnostics are not sent after that.
+ * Lint the document and send the diagnostics to VSCode. The result is dropped if it is outdated,
+ * i.e. the document was changed or closed, or AGLint was disabled while the document was linted.
  *
  * @param textDocument Document to lint.
  * @param serverContext Server context.
@@ -101,19 +100,34 @@ export async function lintFile(
         return;
     }
 
+    // Changes update the same document object, so the version has to be saved
+    const { uri, version } = textDocument;
+
+    const isOutdated = () => (
+        !isDocumentOpen(textDocument, serverContext)
+        || textDocument.version !== version
+        || !serverContext.settings.enableAglint
+    );
+
+    const sendDiagnostics = (diagnostics: Diagnostic[]) => {
+        if (!isOutdated()) {
+            connection.sendDiagnostics({ uri, diagnostics });
+        }
+    };
+
     let errorMessage: string | undefined;
 
     try {
         // Check if document should be linted
         if (!(await shouldLintDocument(textDocument, serverContext))) {
-            connection.sendDiagnostics({ uri: textDocument.uri, diagnostics: [] });
+            sendDiagnostics([]);
             return;
         }
 
         // Get linter config
         const config = await getLinterConfig(textDocument, serverContext);
         if (!config) {
-            connection.sendDiagnostics({ uri: textDocument.uri, diagnostics: [] });
+            sendDiagnostics([]);
             return;
         }
 
@@ -140,13 +154,11 @@ export async function lintFile(
             normalizedConfig,
         );
 
-        if (isDocumentOpen(textDocument, serverContext)) {
-            connection.sendDiagnostics({ uri: textDocument.uri, diagnostics });
-        }
+        sendDiagnostics(diagnostics);
     } catch (error: unknown) {
         errorMessage = getErrorMessage(error);
 
-        let message = `AGLint failed to lint the document: ${textDocument.uri}, got error: ${errorMessage}`;
+        let message = `AGLint failed to lint the document: ${uri}, got error: ${errorMessage}`;
         const stack = getErrorStack(error);
         if (stack) {
             message += `, ${stack}`;
@@ -154,9 +166,11 @@ export async function lintFile(
         connection.console.error(`[lsp] ${message}`);
 
         // Reset the diagnostics for the document
-        connection.sendDiagnostics({ uri: textDocument.uri, diagnostics: [] });
+        sendDiagnostics([]);
     } finally {
-        await updateLintingStatus(textDocument.uri, errorMessage, serverContext, connection);
+        if (!isOutdated()) {
+            await updateLintingStatus(uri, errorMessage, serverContext, connection);
+        }
     }
 }
 
@@ -187,15 +201,23 @@ export function createDebouncedLintFile(
 }
 
 /**
+ * Remove all diagnostics of a document.
+ *
+ * @param uri URI of the document.
+ * @param connection Language server connection.
+ */
+export function removeDiagnostics(uri: string, connection: Connection): void {
+    connection.sendDiagnostics({ uri, diagnostics: [] });
+}
+
+/**
  * Remove all diagnostics from all open text documents.
  *
  * @param documents Text document manager.
  * @param connection Language server connection.
  */
 export function removeAllDiagnostics(documents: TextDocuments<TextDocument>, connection: Connection): void {
-    documents.all().forEach((document) => {
-        connection.sendDiagnostics({ uri: document.uri, diagnostics: [] });
-    });
+    documents.all().forEach(({ uri }) => removeDiagnostics(uri, connection));
 }
 
 /**

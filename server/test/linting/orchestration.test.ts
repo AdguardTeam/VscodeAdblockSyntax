@@ -15,6 +15,7 @@ import {
 } from 'vitest';
 import { TextDocument } from 'vscode-languageserver-textdocument';
 
+import type { ServerContext } from '../../src/context/server-context';
 import { LINT_FILE_DEBOUNCE_DELAY } from '../../src/linting/helpers';
 import { createDebouncedLintFile, lintFile, updateLintingStatus } from '../../src/linting/orchestration';
 import { createMockConnection, createMockServerContext } from '../helpers';
@@ -48,6 +49,7 @@ const createDocument = (name: string, version = 1) => (
  */
 const createMockAglintContext = () => ({
     aglint: {
+        cli: { getLinterConfigHash: () => 'hash' },
         linter: {
             LinterRuleSeverity,
             defaultSubParsers: {},
@@ -133,23 +135,111 @@ describe('lintFile', () => {
         expect(connection.sendDiagnostics).not.toHaveBeenCalled();
     });
 
-    it.each([
-        ['closed', []],
-        ['closed and opened again', [createDocument('a.txt')]],
-    ])('should not send the diagnostics if the document is %s while it is linted', async (_, documentsAfterLint) => {
-        const connection = createMockConnection();
-        const document = createDocument('a.txt');
-        const documents = [document];
-        const aglintContext = createMockAglintContext();
-        aglintContext.aglint.linter.lint.mockImplementation(async () => {
-            documents.splice(0, 1, ...documentsAfterLint);
-            return { problems: [DIAGNOSTIC_PROBLEM] };
+    describe('outdated results', () => {
+        type Change = (documents: TextDocument[], context: ServerContext) => void;
+        type End = (aglintContext: any, change: () => void) => void;
+
+        const changes: [string, Change][] = [
+            ['closed', (documents) => {
+                documents.pop();
+            }],
+            ['closed and opened again', (documents) => {
+                documents.splice(0, 1, createDocument('a.txt'));
+            }],
+            ['edited', ([document]) => {
+                TextDocument.update(document, [{ text: '||example.org^' }], 2);
+            }],
+            ['open, but AGLint is disabled', (_, context) => {
+                context.updateSettings({ ...context.settings, enableAglint: false });
+            }],
+        ];
+
+        const ends: [string, End][] = [
+            ['finds a problem', ({ aglint }, change) => aglint.linter.lint.mockImplementation(async () => {
+                change();
+                return { problems: [DIAGNOSTIC_PROBLEM] };
+            })],
+            ['finds that the file is ignored', ({ linterTree }, change) => (
+                linterTree.isIgnored.mockImplementation(async () => {
+                    change();
+                    return true;
+                })
+            )],
+            ['does not find the config', ({ linterTree }, change) => (
+                linterTree.getResolvedConfig.mockImplementation(async () => change())
+            )],
+            ['fails', ({ linterTree }, change) => linterTree.getResolvedConfig.mockImplementation(async () => {
+                change();
+                throw new Error('Invalid config');
+            })],
+        ];
+
+        it.each(
+            changes.flatMap(([changeName, change]) => (
+                ends.map(([endName, end]) => [endName, changeName, end, change] as const)
+            )),
+        )('should not be sent if the linting %s after the document is %s', async (_, __, end, change) => {
+            const connection = createMockConnection();
+            const documents = [createDocument('a.txt')];
+            const aglintContext = createMockAglintContext();
+            const context = createContext(documents, aglintContext);
+            const onChange = vi.fn(() => change(documents, context));
+            end(aglintContext, onChange);
+
+            await lintFile(documents[0], context, connection);
+
+            expect(onChange).toHaveBeenCalledOnce();
+            expect(connection.sendDiagnostics).not.toHaveBeenCalled();
+            expect(connection.sendNotification).not.toHaveBeenCalled();
+        });
+    });
+
+    describe('cache', () => {
+        /**
+         * Lints a document, then lints another one with the same URI and version.
+         *
+         * @param nextText Text of the second document.
+         *
+         * @returns Mock lint function.
+         */
+        const lintTwice = async (nextText: string) => {
+            const documents = [createDocument('a.txt')];
+            const aglintContext = createMockAglintContext();
+            const context = createContext(documents, aglintContext);
+            context.settings.enableInMemoryAglintCache = true;
+
+            await lintFile(documents[0], context, createMockConnection());
+            documents[0] = TextDocument.create(documents[0].uri, 'adblock', 1, nextText);
+            await lintFile(documents[0], context, createMockConnection());
+
+            return aglintContext.aglint.linter.lint;
+        };
+
+        it('should be used if the document is opened again with the same text', async () => {
+            expect(await lintTwice(createDocument('a.txt').getText())).toHaveBeenCalledOnce();
         });
 
-        await lintFile(document, createContext(documents, aglintContext), connection);
+        it('should not be used if the document is opened again with another text', async () => {
+            expect(await lintTwice('||example.org^')).toHaveBeenCalledTimes(2);
+        });
 
-        expect(aglintContext.aglint.linter.lint).toHaveBeenCalledOnce();
-        expect(connection.sendDiagnostics).not.toHaveBeenCalled();
+        it('should not store the problems of the old text for the edited document', async () => {
+            const connection = createMockConnection();
+            const document = createDocument('a.txt');
+            const aglintContext = createMockAglintContext();
+            const context = createContext([document], aglintContext);
+            context.settings.enableInMemoryAglintCache = true;
+            aglintContext.aglint.linter.lint.mockImplementationOnce(async () => {
+                TextDocument.update(document, [{ text: '||example.org^' }], 2);
+                return { problems: [DIAGNOSTIC_PROBLEM] };
+            });
+            aglintContext.aglint.linter.lint.mockResolvedValueOnce({ problems: [] });
+
+            await lintFile(document, context, connection);
+            await lintFile(document, context, connection);
+
+            expect(connection.sendDiagnostics).toHaveBeenCalledExactlyOnceWith({ uri: document.uri, diagnostics: [] });
+        });
     });
 });
 

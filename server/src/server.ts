@@ -6,7 +6,7 @@ import { createConnection, ProposedFeatures, TextDocuments } from 'vscode-langua
 import { TextDocument } from 'vscode-languageserver-textdocument';
 
 import { ServerContext } from './context/server-context';
-import { registerEventHandlers, setupWorkspaceFolderHandler } from './handlers/event-handlers';
+import { registerEventHandlers } from './handlers/event-handlers';
 import { handleInitialize } from './handlers/initialization';
 
 /**
@@ -30,14 +30,7 @@ const serverContext = new ServerContext(connection, documents);
 /**
  * Handle server initialization.
  */
-connection.onInitialize((params) => {
-    const result = handleInitialize(params, serverContext);
-
-    // Setup workspace folder change handler
-    setupWorkspaceFolderHandler(connection, serverContext);
-
-    return result;
-});
+connection.onInitialize((params) => handleInitialize(params, serverContext));
 
 /**
  * Register all event handlers.

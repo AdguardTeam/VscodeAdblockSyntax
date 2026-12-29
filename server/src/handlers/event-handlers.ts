@@ -14,11 +14,17 @@ import {
     createDebouncedLintFile,
     refreshLinter,
     removeAllDiagnostics,
+    removeDiagnostics,
     updateLintingStatus,
 } from '../linting/orchestration';
 import { getErrorMessage } from '../utils/error';
 
 import { createRetryAglintLoading, pullSettings } from './configuration';
+
+/**
+ * Parts of the names of the config and ignore files. A change in them can change the diagnostics of every document.
+ */
+const CONFIG_FILE_NAME_PARTS = ['.aglintrc', 'aglint.config', '.aglintignore'];
 
 /**
  * Register all event handlers for the language server.
@@ -90,8 +96,8 @@ export function registerEventHandlers(
                 shouldRetryAglint = true;
             }
 
-            // Check if it's a config file change
-            const isConfigFile = filePath.includes('.aglintrc') || filePath.includes('aglint.config');
+            // Check if it's a config or ignore file change
+            const isConfigFile = CONFIG_FILE_NAME_PARTS.some((name) => filePath.includes(name));
             if (isConfigFile) {
                 hasConfigChanges = true;
                 connection.console.debug(`[lsp] Config file detected: ${filePath}`);
@@ -145,7 +151,7 @@ export function registerEventHandlers(
 
     // Document close handler. Closed documents are not linted, so their diagnostics and errors are removed here
     documents.onDidClose(async ({ document }) => {
-        connection.sendDiagnostics({ uri: document.uri, diagnostics: [] });
+        removeDiagnostics(document.uri, connection);
         await updateLintingStatus(document.uri, undefined, serverContext, connection);
     });
 
@@ -157,8 +163,12 @@ export function registerEventHandlers(
         }
 
         if (serverContext.hasWorkspaceFolderCapability) {
+            // Since we start a new server instance for each workspace folder,
+            // we do not need to handle workspace folder changes.
             connection.workspace.onDidChangeWorkspaceFolders(() => {
-                connection.console.warn('[lsp] Workspace folder change event received.');
+                connection.console.warn(
+                    '[lsp] Workspace folder change event received (ignored by per-folder server instance).',
+                );
             });
         }
 
@@ -173,22 +183,4 @@ export function registerEventHandlers(
             );
         }
     });
-}
-
-/**
- * Setup workspace folder capability handler.
- *
- * @param connection Language server connection.
- * @param serverContext Server context.
- */
-export function setupWorkspaceFolderHandler(connection: Connection, serverContext: ServerContext): void {
-    // Since we start a new server instance for each workspace folder,
-    // we do not need to handle workspace folder changes.
-    if (serverContext.hasWorkspaceFolderCapability) {
-        connection.workspace.onDidChangeWorkspaceFolders(() => {
-            connection.console.warn(
-                '[lsp] Workspace folder change event received (ignored by per-folder server instance).',
-            );
-        });
-    }
 }

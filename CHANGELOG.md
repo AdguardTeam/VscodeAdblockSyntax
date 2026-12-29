@@ -24,6 +24,9 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   when the letter case of a file path differs from the workspace path.
 - Missing diagnostics when several files change at the same time.
 - Diagnostics remaining in the Problems panel after a file is closed.
+- Outdated diagnostics when a file is changed or AGLint is disabled while the file is linted.
+- Outdated diagnostics from the in-memory cache when a closed file is changed by another program.
+- Diagnostics of open files not updating when `.aglintignore` changes.
 - AGLint being disabled when an LSP client sends only some of the settings.
 - Diagnostics of an open file remaining after the file is deleted from the disk.
 - Warning in the status bar remaining after the linting works again,
