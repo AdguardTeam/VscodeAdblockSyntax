@@ -4,7 +4,8 @@
 
 import { pathToFileURL } from 'node:url';
 
-import debounce from 'debounce';
+import { AGLINT_STATUS_NOTIFICATION } from '@vscode-adblock-syntax/shared';
+import debounce, { type DebouncedFunction } from 'debounce';
 import type { Connection } from 'vscode-languageserver/node';
 
 import { AglintContext } from '../context/aglint-context';
@@ -46,13 +47,6 @@ function handleCacheChanges(
     connection: Connection,
     previousEnableCache: boolean,
 ): void {
-    // Clear cache if caching was disabled
-    if (previousEnableCache && !serverContext.settings.enableInMemoryAglintCache) {
-        serverContext.lintingCache.clear();
-        connection.console.info('[lsp] AGLint cache cleared (caching disabled)');
-    }
-
-    // Log cache setting changes at the end
     if (previousEnableCache !== serverContext.settings.enableInMemoryAglintCache) {
         if (serverContext.settings.enableInMemoryAglintCache) {
             connection.console.info('[lsp] In-memory linting cache enabled');
@@ -173,7 +167,9 @@ export async function pullSettings(serverContext: ServerContext, connection: Con
     handleCacheChanges(serverContext, connection, previousEnableCache);
 
     // Send status notification about AGLint being enabled/disabled
-    connection.sendNotification('aglint/status', { aglintEnabled: serverContext.settings.enableAglint });
+    // It replaces every earlier error, and the documents are linted again below
+    serverContext.failedDocuments.clear();
+    connection.sendNotification(AGLINT_STATUS_NOTIFICATION, { aglintEnabled: serverContext.settings.enableAglint });
 
     // If AGLint is disabled, clean up and return early
     if (!serverContext.settings.enableAglint) {
@@ -186,6 +182,12 @@ export async function pullSettings(serverContext: ServerContext, connection: Con
 
     // Initialize AGLint context if needed
     const contextReady = await ensureAglintContext(serverContext, connection);
+
+    // Loading may have failed earlier too, but the notification above has replaced that error
+    if (serverContext.aglintLoadingFailed) {
+        connection.sendNotification(AGLINT_STATUS_NOTIFICATION, { error: 'AGLint could not be loaded' });
+    }
+
     if (!contextReady) {
         return;
     }
@@ -205,7 +207,7 @@ export async function pullSettings(serverContext: ServerContext, connection: Con
 export function createRetryAglintLoading(
     serverContext: ServerContext,
     connection: Connection,
-): ReturnType<typeof debounce<() => Promise<void>>> {
+): DebouncedFunction<() => Promise<void>> {
     return debounce(async () => {
         if (serverContext.aglintLoadingFailed && !serverContext.aglintLoading) {
             connection.console.info('[lsp] Retrying AGLint loading after package changes settled');

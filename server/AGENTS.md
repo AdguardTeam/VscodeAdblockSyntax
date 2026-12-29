@@ -68,9 +68,9 @@ server/
 │   │   └── configuration.ts            # Settings fetch, AGLint context (re)initialization
 │   ├── context/                        # Centralized state containers
 │   │   ├── server-context.ts           # All mutable server state (connection, docs, cache, flags)
-│   │   └── aglint-context.ts           # AGLint module, debugger, fs/path adapters, linter tree
+│   │   └── aglint-context.ts           # AGLint module, debugger, fs adapter, linter tree
 │   ├── linting/                        # Linting orchestration and caching
-│   │   ├── orchestration.ts            # Public APIs: lintFile, refreshLinter, debounce, config
+│   │   ├── orchestration.ts            # Public APIs: lintFile, refreshLinter, debounce, config, status
 │   │   ├── helpers.ts                  # shouldLintDocument, performLinting, cache lookup
 │   │   ├── diagnostics.ts              # AGLint result → VSCode diagnostic conversion
 │   │   └── cache.ts                    # LRU diagnostics cache (version/config-keyed)
@@ -150,8 +150,8 @@ Universal principles applied here:
   → utils. Lower layers never import higher ones. `ServerContext`/`AglintContext`
   flow downward as arguments.
 - **Explicit Boundaries** — `linting/orchestration.ts` is the public linting
-  API; `helpers.ts` and `cache.ts` are internal. `createLspFileSystemAdapter` does
-  not leak AGLint types upward.
+  API; `helpers.ts` and `cache.ts` are internal. Only `context/aglint-context.ts`
+  uses `createLspFileSystemAdapter`.
 - **Data Flow Clarity** — document change → `shouldLintDocument` → cache lookup
   → `performLinting` (AGLint) → `convertLinterResultToDiagnostics` → publish.
 - **Minimize Coupling, Maximize Cohesion** — AGLint integration is isolated in

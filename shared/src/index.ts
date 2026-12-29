@@ -2,3 +2,4 @@
 // and other utilities that need to be consistent between client and server.
 
 export { FileScheme } from './file-scheme';
+export { AGLINT_STATUS_NOTIFICATION } from './notifications';

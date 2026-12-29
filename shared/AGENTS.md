@@ -55,7 +55,8 @@ shared/
 ├── rspack.config.ts      # Bundler config
 ├── src/
 │   ├── index.ts          # Public entry point (re-exports the public API)
-│   └── file-scheme.ts    # FileScheme enum (file, untitled)
+│   ├── file-scheme.ts    # FileScheme enum (file, untitled)
+│   └── notifications.ts  # Names of the custom LSP notifications
 └── test/                 # Vitest tests (placeholder)
 ```
 

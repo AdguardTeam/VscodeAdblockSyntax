@@ -24,6 +24,10 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   when the letter case of a file path differs from the workspace path.
 - Missing diagnostics when several files change at the same time.
 - AGLint being disabled when an LSP client sends only some of the settings.
+- Diagnostics of an open file remaining after the file is deleted from the disk.
+- Warning in the status bar remaining after the linting works again,
+  and missing when AGLint cannot be loaded.
+- Language server not starting until the window is reloaded if it could not start once.
 
 ### Security
 

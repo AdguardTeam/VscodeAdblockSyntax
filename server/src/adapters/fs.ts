@@ -23,7 +23,7 @@ import { isFileUri } from '../utils/uri';
  */
 export function createLspFileSystemAdapter(
     cli: Pick<typeof AGLintCliModule, 'NodeFileSystemAdapter'>,
-    documents: TextDocuments<TextDocument>,
+    documents: Pick<TextDocuments<TextDocument>, 'all'>,
 ): AGLintCliModule.FileSystemAdapter {
     /**
      * Node.js file system adapter that prefers open documents over the disk.

@@ -16,6 +16,8 @@ const h = vi.hoisted(() => {
         openListeners: [] as Array<(document: unknown) => void>,
         textDocuments: [] as unknown[],
         startedClients: [] as string[],
+        startError: undefined as Error | undefined,
+        outputChannels: [] as string[],
     };
 
     const disposable = { dispose: () => {} };
@@ -38,7 +40,10 @@ const h = vi.hoisted(() => {
         window: {
             activeTextEditor: undefined,
             createStatusBarItem: () => ({ show: () => {}, ...disposable }),
-            createOutputChannel: () => ({ logLevel: 3, onDidChangeLogLevel: () => disposable }),
+            createOutputChannel: (name: string) => {
+                state.outputChannels.push(name);
+                return { logLevel: 3, onDidChangeLogLevel: () => disposable };
+            },
             onDidChangeActiveTextEditor: () => disposable,
             showWarningMessage: () => {},
         },
@@ -64,16 +69,34 @@ const h = vi.hoisted(() => {
         },
     };
 
+    const State = { Running: 2, StartFailed: 4 };
+
     /**
      * Mock constructor of the language client that only records if the client was started.
      *
      * @param id Client ID.
+     * @param name Client name.
+     * @param serverOptions Server options.
+     * @param clientOptions Client options.
+     * @param clientOptions.outputChannel Output channel of the client.
      *
      * @returns Mock language client.
      */
-    function LanguageClient(id: string) {
+    function LanguageClient(
+        id: string,
+        name: string,
+        serverOptions: unknown,
+        clientOptions: { outputChannel: unknown },
+    ) {
         return {
-            start: () => state.startedClients.push(id),
+            state: state.startError ? State.StartFailed : State.Running,
+            outputChannel: clientOptions.outputChannel,
+            start: async () => {
+                state.startedClients.push(id);
+                if (state.startError) {
+                    throw state.startError;
+                }
+            },
             onNotification: () => disposable,
             sendNotification: async () => {},
             info: () => {},
@@ -84,7 +107,7 @@ const h = vi.hoisted(() => {
         state,
         createDocument,
         vscode,
-        languageClient: { LanguageClient, TransportKind: { ipc: 1 } },
+        languageClient: { LanguageClient, State, TransportKind: { ipc: 1 } },
     };
 });
 
@@ -106,6 +129,8 @@ describe('activate', () => {
         h.state.openListeners = [];
         h.state.textDocuments = [h.createDocument('/project/a.txt')];
         h.state.startedClients = [];
+        h.state.startError = undefined;
+        h.state.outputChannels = [];
     });
 
     it('should start the server in a trusted workspace', async () => {
@@ -124,7 +149,7 @@ describe('activate', () => {
         activate(context);
 
         // Documents opened in Restricted Mode must not start the server either
-        h.state.openListeners.forEach((listener) => listener(h.createDocument('/project/b.txt')));
+        expect(h.state.openListeners).toHaveLength(0);
         expect(h.state.startedClients).toHaveLength(0);
 
         h.state.isTrusted = true;
@@ -132,5 +157,27 @@ describe('activate', () => {
 
         expect(h.state.startedClients).toHaveLength(1);
         expect(h.state.openListeners).toHaveLength(1);
+    });
+
+    it.each([
+        ['file', h.createDocument('/project/a.txt')],
+        ['untitled', { languageId: 'adblock', uri: { scheme: 'untitled' } }],
+    ])('should start the server again only if it could not start: %s', async (_, document) => {
+        h.state.textDocuments = [document];
+        h.state.startError = new Error('Server does not start');
+        const { activate } = await import('../src/extension');
+        const openDocument = () => h.state.openListeners.forEach((listener) => listener(document));
+
+        activate(context);
+        expect(h.state.startedClients).toHaveLength(1);
+
+        h.state.startError = undefined;
+        openDocument();
+        expect(h.state.startedClients).toHaveLength(2);
+
+        openDocument();
+        expect(h.state.startedClients).toHaveLength(2);
+        // The new client continues the log of the failed one
+        expect(h.state.outputChannels).toHaveLength(1);
     });
 });
