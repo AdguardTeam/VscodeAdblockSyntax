@@ -39,7 +39,7 @@ LSP. It holds **all** direct VSCode API access; linting logic lives in the
 
 - **Language/Version**: TypeScript targeting `ESNext` (see
   [tsconfig.base.json](../tsconfig.base.json)), `strict` mode.
-- **Runtime**: VSCode extension host (Node.js), VSCode `^1.74.0`.
+- **Runtime**: VSCode extension host (Node.js), VSCode `^1.91.0`.
 - **Primary Dependencies**: `vscode-languageclient` (LSP client),
   `@vscode-adblock-syntax/shared` (shared types), `valibot` (validation),
   `vscode` API (provided by the host).
@@ -68,6 +68,7 @@ client/
     ├── __mocks__/vscode.ts       # Mock VSCode API for tests
     ├── extension.test.ts
     ├── workspace-folders.test.ts
+    ├── vscode-version.test.ts    # Lowest supported version of VSCode
     └── utils/                    # Unit tests mirroring src/utils
 ```
 

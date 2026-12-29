@@ -38,8 +38,9 @@ no I/O and has no side effects.
 ## Technical Context
 
 - **Language/Version**: TypeScript targeting `ESNext`, `strict` mode.
-- **Runtime**: Consumed by both the VSCode extension host (client) and the
-  Node.js LSP server; Node `>=22.23.5`.
+- **Runtime**: Consumed by both the VSCode extension host (client) and the LSP server. Both run in
+  the Node.js of VSCode, which is 20.9 in the lowest supported version. Node.js `>=22.23.5` is only
+  for development.
 - **Primary Dependencies**: None at runtime (utility code only).
 - **Storage**: None.
 - **Testing**: Vitest (`test/` currently a placeholder).
