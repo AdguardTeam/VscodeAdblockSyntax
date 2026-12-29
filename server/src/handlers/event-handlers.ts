@@ -5,14 +5,20 @@
 import { basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { AGLINT_PACKAGE_NAME } from '@vscode-adblock-syntax/shared';
+import { AGLINT_PACKAGE_NAME, LOG_LEVEL_CHANGED_NOTIFICATION } from '@vscode-adblock-syntax/shared';
 import type { Connection, TextDocuments } from 'vscode-languageserver/node';
-import { DidChangeConfigurationNotification } from 'vscode-languageserver/node';
+import { DidChangeConfigurationNotification, FileChangeType } from 'vscode-languageserver/node';
 import type { TextDocument } from 'vscode-languageserver-textdocument';
 
 import { handleCodeAction } from '../code-actions';
 import type { ServerContext } from '../context/server-context';
-import { createDebouncedLintFile, refreshLinter, removeAllDiagnostics } from '../linting/orchestration';
+import {
+    createDebouncedLintFile,
+    refreshLinter,
+    removeAllDiagnostics,
+    updateLintingStatus,
+} from '../linting/orchestration';
+import { getErrorMessage } from '../utils/error';
 
 import { createRetryAglintLoading, pullSettings } from './configuration';
 
@@ -60,7 +66,7 @@ export function registerEventHandlers(
     connection.onDidChangeConfiguration(updateSettings);
 
     // Log level change handler
-    connection.onNotification('client/logLevelChanged', (params: { enableAglintDebug: boolean }) => {
+    connection.onNotification(LOG_LEVEL_CHANGED_NOTIFICATION, (params: { enableAglintDebug: boolean }) => {
         const requestedDebugMode = params.enableAglintDebug;
 
         // If AGLint context exists, check current state and update if needed
@@ -117,10 +123,16 @@ export function registerEventHandlers(
                     await serverContext.aglintContext.linterTree.changed(filePath);
                     connection.console.debug(`[lsp] Notified linterTree about change: ${filePath}`);
                 } catch (error) {
-                    connection.console.error(`[lsp] Error notifying linterTree: ${String(error)}`);
+                    connection.console.error(`[lsp] Error notifying linterTree: ${getErrorMessage(error)}`);
                 }
             } else {
                 connection.console.warn('[lsp] AGLint context not initialized, skipping linterTree notification');
+            }
+
+            // Only files on the disk have diagnostics, so lint the open document if its file was deleted or restored
+            const document = documents.get(change.uri);
+            if (document && change.type !== FileChangeType.Changed) {
+                lintFileDebounced(document);
             }
         }
 
@@ -148,6 +160,11 @@ export function registerEventHandlers(
     // Document content change handler
     documents.onDidChangeContent((change) => {
         lintFileDebounced(change.document);
+    });
+
+    // Document close handler. Closed documents are not linted, so their errors have to be removed here
+    documents.onDidClose(async ({ document }) => {
+        await updateLintingStatus(document.uri, undefined, serverContext, connection);
     });
 
     // Initialized handler

@@ -43,8 +43,8 @@ is held in memory and the server degrades gracefully if AGLint cannot be loaded.
 - **Runtime**: Node.js `>=22.23.5` (the LSP server process).
 - **Primary Dependencies**: `vscode-languageserver`,
   `vscode-languageserver-textdocument`, `vscode-uri`,
-  `@vscode-adblock-syntax/shared`; `fast-glob`, `resolve`, `preferred-pm`,
-  `semver`, `debounce`, `yaml`. `@adguard/aglint` and `@adguard/agtree` are
+  `@vscode-adblock-syntax/shared`; `resolve`, `preferred-pm`, `semver`,
+  `debounce`, `yaml`. `@adguard/aglint` and `@adguard/agtree` are
   type-only/dev dependencies — AGLint is loaded from the user's workspace at
   runtime, not bundled.
 - **Storage**: None — in-memory `ServerContext`, `AglintContext`, and an LRU
@@ -68,9 +68,9 @@ server/
 │   │   └── configuration.ts            # Settings fetch, AGLint context (re)initialization
 │   ├── context/                        # Centralized state containers
 │   │   ├── server-context.ts           # All mutable server state (connection, docs, cache, flags)
-│   │   └── aglint-context.ts           # AGLint module, debugger, fs/path adapters, linter tree
+│   │   └── aglint-context.ts           # AGLint module, debugger, fs adapter, linter tree
 │   ├── linting/                        # Linting orchestration and caching
-│   │   ├── orchestration.ts            # Public APIs: lintFile, refreshLinter, debounce, config
+│   │   ├── orchestration.ts            # Public APIs: lintFile, refreshLinter, debounce, config, status
 │   │   ├── helpers.ts                  # shouldLintDocument, performLinting, cache lookup
 │   │   ├── diagnostics.ts              # AGLint result → VSCode diagnostic conversion
 │   │   └── cache.ts                    # LRU diagnostics cache (version/config-keyed)
@@ -80,7 +80,9 @@ server/
 │   │   ├── disable-rule.ts             # Disable-rule / disable-next-line actions
 │   │   └── utils.ts                    # Range/offset/fix conversion helpers
 │   ├── loaders/aglint.ts               # Dynamic AGLint resolution, version check, import
-│   ├── adapters/fs.ts                  # LSPFileSystemAdapter (AGLint fs over LSP docs + disk)
+│   ├── adapters/
+│   │   ├── fs.ts                       # createLspFileSystemAdapter (AGLint fs over LSP docs + disk)
+│   │   └── open-documents.ts           # Finds the open documents by their path
 │   ├── common/constants.ts             # AGLint repo URL, char constants
 │   └── utils/                          # Low-level helpers
 │       ├── error.ts                    # getErrorMessage, getErrorStack
@@ -139,10 +141,12 @@ Design for a long-lived LSP server process:
   first loading, because the window may be opened during an installation.
 - Texts from the workspace (e.g. the name of the package manager) are not trusted:
   check them before showing them as a command.
-- Debounce document linting (100 ms) to avoid thrashing; trigger an immediate
-  full refresh on configuration changes.
+- Debounce document linting (100 ms, separately for every document) to avoid
+  thrashing; trigger an immediate full refresh on configuration changes.
 - Decouple AGLint from the LSP runtime through `adapters/fs.ts` — AGLint always
   goes through the adapter, which prefers in-memory LSP documents over disk.
+  Extend the adapters of the loaded AGLint instead of implementing its interfaces
+  from scratch: its version comes from the user and may require more methods.
 
 ### Architecture
 
@@ -156,8 +160,8 @@ Universal principles applied here:
   → utils. Lower layers never import higher ones. `ServerContext`/`AglintContext`
   flow downward as arguments.
 - **Explicit Boundaries** — `linting/orchestration.ts` is the public linting
-  API; `helpers.ts` and `cache.ts` are internal. `LSPFileSystemAdapter` does not
-  leak AGLint types upward.
+  API; `helpers.ts` and `cache.ts` are internal. Only `context/aglint-context.ts`
+  uses `createLspFileSystemAdapter`.
 - **Data Flow Clarity** — document change → `shouldLintDocument` → cache lookup
   → `performLinting` (AGLint) → `convertLinterResultToDiagnostics` → publish.
 - **Minimize Coupling, Maximize Cohesion** — AGLint integration is isolated in

@@ -57,13 +57,16 @@ client/
 ├── rspack.config.ts              # Bundler config (output to out/)
 ├── src/
 │   ├── extension.ts              # Entry point: activate/deactivate, LSP client lifecycle
+│   ├── aglint-client.ts          # LSP client that knows if it has to be replaced, and disposes its resources
 │   ├── constants.ts              # Client IDs, language ID, file extensions, status bar config
 │   ├── workspace-folders.ts      # Outermost-folder resolution, file-in-folder checks
 │   └── utils/
 │       ├── log-level.ts          # Maps VSCode log level → AGLint debug flag
+│       ├── output-channel.ts     # Output channel that ignores the messages after it is disposed
 │       └── status-parser.ts      # Parses aglint/status notification params
 └── tests/
     ├── __mocks__/vscode.ts       # Mock VSCode API for tests
+    ├── extension.test.ts
     ├── workspace-folders.test.ts
     └── utils/                    # Unit tests mirroring src/utils
 ```
@@ -100,6 +103,15 @@ Design for the VSCode extension host:
 - Create one client/server pair per **outermost** workspace folder (use
   `getOuterMostWorkspaceFolder`); a dedicated default client handles untitled
   documents. Dispose clients and their stored status when a folder is removed.
+- Start clients only in a trusted workspace (`workspace.isTrusted`,
+  `onDidGrantWorkspaceTrust`): the server runs AGLint from the workspace. With
+  `untrustedWorkspaces.supported: "limited"` VSCode leaves this check to us.
+- `vscode-languageclient` starts a stopped server again itself, up to four times
+  in three minutes, and `State.StartFailed` is not final in the meantime. Only
+  replace a client after the library has given up (`AglintClient.hasFailed`),
+  otherwise two servers lint the same folder.
+- Add everything that belongs to one client (file watchers, listeners) to its
+  resources (`AglintClient.addResources`), and stop it with `release`.
 - React to events (document open/change/save, active editor change, workspace
   folder change, log-level change) asynchronously; never block the extension
   host.
@@ -131,6 +143,7 @@ Layers:
 | Layer | Responsibility | Example |
 | --- | --- | --- |
 | Activation/lifecycle | Create, start, dispose clients | [src/extension.ts](src/extension.ts) |
+| LSP client | Failed start detection, clean up | [src/aglint-client.ts](src/aglint-client.ts) |
 | Workspace logic | Outermost folder, file containment | [src/workspace-folders.ts](src/workspace-folders.ts) |
 | Pure utilities | Log level, status parsing | [src/utils/status-parser.ts](src/utils/status-parser.ts) |
 
@@ -138,7 +151,8 @@ Dependency flow:
 
 ```mermaid
 flowchart LR
-    extension["extension.ts (VSCode API + LSP client)"] --> workspace["workspace-folders.ts (pure)"]
+    extension["extension.ts (VSCode API)"] --> workspace["workspace-folders.ts (pure)"]
+    extension --> aglintClient["aglint-client.ts (LSP client)"]
     extension --> utils["utils/* (pure)"]
     extension --> shared["@vscode-adblock-syntax/shared (FileScheme, types)"]
 ```
