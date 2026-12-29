@@ -474,7 +474,7 @@ describe.each([
 });
 
 describe('file watchers', () => {
-    it('should watch the lists and the config files in every directory, and the main node_modules', async () => {
+    it('should watch the lists and the config files in every directory, and the folders of AGLint', async () => {
         await activateExtension(FILE_DOCUMENT);
 
         const configFiles = [
@@ -492,6 +492,8 @@ describe('file watchers', () => {
             '**/*.{txt,adblock,ublock,adguard}',
             `**/{${configFiles.join(',')}}`,
             'node_modules',
+            '@adguard',
+            'aglint',
         ]);
     });
 

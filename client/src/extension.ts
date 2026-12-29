@@ -1,6 +1,11 @@
 import { join } from 'node:path';
 
-import { AGLINT_STATUS_NOTIFICATION, FileScheme, LOG_LEVEL_CHANGED_NOTIFICATION } from '@vscode-adblock-syntax/shared';
+import {
+    AGLINT_PACKAGE_NAME,
+    AGLINT_STATUS_NOTIFICATION,
+    FileScheme,
+    LOG_LEVEL_CHANGED_NOTIFICATION,
+} from '@vscode-adblock-syntax/shared';
 import {
     commands,
     type ExtensionContext,
@@ -181,7 +186,8 @@ function createClientForFolder(
     const outputChannel = previousOutputChannel
         ?? createOutputChannel(`${CLIENT_NAME} (${folder.name})`);
 
-    // The patterns also match files in node_modules, but the middleware below drops their events
+    // The patterns also match files in node_modules, but the middleware below drops their events.
+    // There we only need the folders of AGLint, see the last watchers.
     const fileWatchers = [
         // Watch filter list files (but ignore changes, only watch create/delete)
         Workspace.createFileSystemWatcher(
@@ -205,6 +211,12 @@ function createClientForFolder(
             false, // ignoreChangeEvents
             false, // ignoreDeleteEvents
         ),
+        // If node_modules already exists, only its content changes when AGLint is installed,
+        // so watch the @adguard folder and the aglint folder in it.
+        // VSCode does not exclude node_modules if the pattern has no path separators.
+        ...AGLINT_PACKAGE_NAME.split('/').map((name, index, names) => Workspace.createFileSystemWatcher(
+            new RelativePattern(join(rootFs, 'node_modules', ...names.slice(0, index)), name),
+        )),
     ];
 
     const clientOptions: LanguageClientOptions = {

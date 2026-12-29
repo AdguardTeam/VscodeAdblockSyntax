@@ -14,18 +14,29 @@ import {
 import { FileChangeType } from 'vscode-languageserver/node';
 import { TextDocument } from 'vscode-languageserver-textdocument';
 
+import type { ServerContext } from '../../src/context/server-context';
+import { createRetryAglintLoading, pullSettings } from '../../src/handlers/configuration';
 import { registerEventHandlers } from '../../src/handlers/event-handlers';
 import { LINT_FILE_DEBOUNCE_DELAY } from '../../src/linting/helpers';
 import { createMockConnection, createMockServerContext } from '../helpers';
 
+vi.mock('../../src/handlers/configuration', () => ({
+    createRetryAglintLoading: vi.fn(),
+    pullSettings: vi.fn(),
+}));
+
 const URI = 'file:///test/workspace/with%20space.txt';
+
+const retryAglintLoading = vi.fn();
 
 /**
  * Registers the event handlers of a server with one open document.
  *
+ * @param overrides Properties of the server context.
+ *
  * @returns Mock connection, documents and server context.
  */
-const setup = () => {
+const setup = (overrides?: Partial<ServerContext>) => {
     const openDocuments = new Map([[URI, TextDocument.create(URI, 'adblock', 1, '||example.com^')]]);
     const documents = {
         all: () => [...openDocuments.values()],
@@ -34,7 +45,7 @@ const setup = () => {
         onDidClose: vi.fn(),
     } as any;
     const connection = createMockConnection();
-    const context = createMockServerContext({ connection, documents });
+    const context = createMockServerContext({ connection, documents, ...overrides });
 
     registerEventHandlers(connection, documents, context);
 
@@ -42,6 +53,29 @@ const setup = () => {
 };
 
 describe('registerEventHandlers', () => {
+    beforeEach(() => {
+        vi.clearAllMocks();
+        vi.mocked(createRetryAglintLoading).mockReturnValue(retryAglintLoading as any);
+    });
+
+    describe('settings', () => {
+        it.each([
+            'onInitialized',
+            'onDidChangeConfiguration',
+        ])('should load AGLint again after %s only if it is incomplete', async (event) => {
+            const [handler] = setup().connection[event].mock.calls[0];
+
+            vi.mocked(pullSettings).mockResolvedValueOnce(false);
+            await handler();
+            expect(pullSettings).toHaveBeenCalledOnce();
+            expect(retryAglintLoading).not.toHaveBeenCalled();
+
+            vi.mocked(pullSettings).mockResolvedValueOnce(true);
+            await handler();
+            expect(retryAglintLoading).toHaveBeenCalledOnce();
+        });
+    });
+
     describe('onDidClose', () => {
         it('should remove the diagnostics and the error of a closed document', async () => {
             const { connection, documents, context } = setup();
@@ -84,11 +118,12 @@ describe('registerEventHandlers', () => {
          *
          * @param uri URI of the file.
          * @param type Type of the change.
+         * @param overrides Properties of the server context.
          *
          * @returns Mock connection.
          */
-        const changeFile = async (uri: string, type: FileChangeType) => {
-            const { connection } = setup();
+        const changeFile = async (uri: string, type: FileChangeType, overrides?: Partial<ServerContext>) => {
+            const { connection } = setup(overrides);
             const [[handler]] = connection.onDidChangeWatchedFiles.mock.calls;
 
             await handler({ changes: [{ uri, type }] });
@@ -129,6 +164,35 @@ describe('registerEventHandlers', () => {
                 [{ uri: URI, diagnostics: [] }],
                 [{ uri: URI, diagnostics: [] }],
             ]);
+        });
+
+        it.each([
+            'file:///project/package.json',
+            'file:///project/node_modules',
+            'file:///project/node_modules/%40adguard',
+            'file:///project/node_modules/@adguard/aglint',
+        ])('should load AGLint again if %s changes', async (uri) => {
+            await changeFile(uri, FileChangeType.Created, { aglintLoadingFailed: true });
+
+            expect(retryAglintLoading).toHaveBeenCalledOnce();
+        });
+
+        it('should not load AGLint again if other files change', async () => {
+            await changeFile('file:///project/filter.txt', FileChangeType.Created, { aglintLoadingFailed: true });
+
+            expect(retryAglintLoading).not.toHaveBeenCalled();
+        });
+
+        it('should not lose a change during the loading, because it may be too late for that', async () => {
+            await changeFile('file:///project/node_modules', FileChangeType.Created, { aglintLoading: true });
+
+            expect(retryAglintLoading).toHaveBeenCalledOnce();
+        });
+
+        it('should not load AGLint again if it is already loaded', async () => {
+            await changeFile('file:///project/package.json', FileChangeType.Created);
+
+            expect(retryAglintLoading).not.toHaveBeenCalled();
         });
     });
 });

@@ -197,6 +197,47 @@ describe('lintFile', () => {
             expect([...context.failedDocuments]).toEqual([uri]);
         });
 
+        it.each(changes)('should not be cached if the document is %s while AGLint runs', async (_, change) => {
+            const documents = [createDocument('a.txt')];
+            const aglintContext = createMockAglintContext();
+            const context = createContext(documents, aglintContext);
+            context.settings.enableInMemoryAglintCache = true;
+            const setCache = vi.spyOn(context.lintingCache, 'set');
+            aglintContext.aglint.linter.lint.mockImplementationOnce(async () => {
+                change(documents, context);
+                return { problems: [DIAGNOSTIC_PROBLEM] };
+            });
+
+            await lintFile(documents[0], context, createMockConnection());
+
+            expect(aglintContext.aglint.linter.lint).toHaveBeenCalledOnce();
+            expect(setCache).not.toHaveBeenCalled();
+        });
+
+        it('should not be used from the cache for the next version of the document', async () => {
+            const connection = createMockConnection();
+            const document = createDocument('a.txt');
+            const aglintContext = createMockAglintContext();
+            const context = createContext([document], aglintContext);
+            context.settings.enableInMemoryAglintCache = true;
+            aglintContext.aglint.linter.lint.mockImplementationOnce(async () => {
+                TextDocument.update(document, [{ text: '||example.org^' }], 2);
+                return { problems: [DIAGNOSTIC_PROBLEM] };
+            });
+            aglintContext.aglint.linter.lint.mockResolvedValueOnce({ problems: [] });
+
+            await lintFile(document, context, connection);
+            await lintFile(document, context, connection);
+            // This one is from the cache
+            await lintFile(document, context, connection);
+
+            expect(aglintContext.aglint.linter.lint).toHaveBeenCalledTimes(2);
+            expect(connection.sendDiagnostics.mock.calls).toEqual([
+                [{ uri: document.uri, diagnostics: [] }],
+                [{ uri: document.uri, diagnostics: [] }],
+            ]);
+        });
+
         it('should not be produced if the document changes before AGLint runs', async () => {
             const document = createDocument('a.txt');
             const aglintContext = createMockAglintContext();
