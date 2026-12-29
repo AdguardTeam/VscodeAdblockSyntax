@@ -102,26 +102,33 @@ function getDisableNextLineComment(
 }
 
 /**
- * Get the rules that comments with rule codes disable before a line, and that are not enabled again.
+ * Get comments that disable the same rules as the comments with rule codes before a line, if the rules are not enabled
+ * again.
+ *
+ * AGLint 4.0.0-beta.5 and older versions ignore a comment if its name is not in lower case. So the names have the same
+ * spelling as before the line, otherwise these versions would hide problems that they still report.
  *
  * @param textDocument Text document.
  * @param line Line number (0-based).
  * @param context Server context.
  *
- * @returns Rule codes.
+ * @returns Texts of the comments, one for each spelling of the name.
  */
-function getDisabledRules(textDocument: TextDocument, line: number, context: ServerContext): string[] {
+function createSameDisableComments(textDocument: TextDocument, line: number, context: ServerContext): string[] {
     const { disable, enable } = getCommentCommands(context);
-    const disabledRules = new Set<string>();
+    // Rule codes with the name of the comment that disables them
+    const disabledRules = new Map<string, string>();
 
     for (let i = 0; i < line; i += 1) {
         const comment = parseConfigCommentTolerant(getLineText(textDocument, i));
-        const command = comment?.command.value.toLowerCase();
+        const name = comment?.command.value ?? '';
+        const command = name.toLowerCase();
 
         if (comment?.params?.type === 'ParameterList') {
             for (const param of comment.params.children) {
-                if (param && command === disable) {
-                    disabledRules.add(param.value);
+                // Every version knows the name in lower case, so another spelling does not replace it
+                if (param && command === disable && disabledRules.get(param.value) !== disable) {
+                    disabledRules.set(param.value, name);
                 } else if (param && command === enable) {
                     disabledRules.delete(param.value);
                 }
@@ -131,7 +138,9 @@ function getDisabledRules(textDocument: TextDocument, line: number, context: Ser
         }
     }
 
-    return [...disabledRules];
+    return [...new Set(disabledRules.values())].map((name) => (
+        createComment(name, [...disabledRules.keys()].filter((ruleCode) => disabledRules.get(ruleCode) === name))
+    ));
 }
 
 /**
@@ -178,6 +187,9 @@ function findLinesWithHints(textDocument: TextDocument, line: number): { firstLi
  * before the hint either, because AGLint 4.0.0-beta.5 and older versions only apply it to the hint. So this disables
  * AGLint before the hints, and enables it again after the rule.
  *
+ * With `reportUnusedDisableDirectives`, AGLint can report the comment that disables the rules of the list again, if the
+ * rest of the list has no problem of these rules.
+ *
  * @param textDocument Text document.
  * @param line Line number of the problem (0-based).
  * @param context Server context.
@@ -205,10 +217,7 @@ function createEditsAroundHints(
     const commentsAfter = [createComment(enable, ruleCodes)];
     if (ruleCodes.length === 0) {
         // A comment that enables everything also enables the rules that the list disabled before
-        const disabledRules = getDisabledRules(textDocument, firstLine, context);
-        if (disabledRules.length > 0) {
-            commentsAfter.push(createComment(disable, disabledRules));
-        }
+        commentsAfter.push(...createSameDisableComments(textDocument, firstLine, context));
     }
 
     return [
@@ -303,7 +312,7 @@ export function createDisableAglintAction(
     // If the previous line is '! aglint-disable-next-line some-rule-name', replace it
     // to '! aglint-disable-next-line' - disable AGLint completely for the line
     const comment = getDisableNextLineComment(textDocument, line, context);
-    if (comment?.params) {
+    if (comment) {
         delete comment.params;
 
         return createQuickFix(title, textDocument, [createCommentChangeEdit(textDocument, line, context, comment)]);
@@ -336,13 +345,17 @@ export function createDisableRuleAction(
         return createQuickFix(title, textDocument, editsAroundHints);
     }
 
-    // If the previous line is '! aglint-disable-next-line some-rule-name', add the new rule
+    // If the previous line is '! aglint-disable-next-line some-rule-name', add the new rule. The rule can already be
+    // disabled there if AGLint ignores the comment because of its spelling, then only the spelling has to change
     const comment = getDisableNextLineComment(textDocument, line, context);
-    if (comment?.params?.type === 'ParameterList') {
-        comment.params.children.push({
-            type: 'Value',
-            value: String(ruleCode),
-        });
+    if (comment) {
+        const value = String(ruleCode);
+        if (
+            comment.params?.type === 'ParameterList'
+            && !comment.params.children.some((param) => param?.value === value)
+        ) {
+            comment.params.children.push({ type: 'Value', value });
+        }
 
         return createQuickFix(title, textDocument, [createCommentChangeEdit(textDocument, line, context, comment)]);
     }
@@ -354,11 +367,18 @@ export function createDisableRuleAction(
 /**
  * Create code action to remove a problematic rule entirely.
  *
+ * The hints of the rule are removed too, otherwise they would apply to the next rule. If the problem is in a hint, only
+ * this hint is removed.
+ *
  * @param textDocument Text document.
  * @param line Line number (0-based).
  *
  * @returns Code action to remove the rule.
  */
 export function createRemoveRuleAction(textDocument: TextDocument, line: number): CodeAction {
-    return createQuickFix('Remove this rule', textDocument, [TextEdit.del(Range.create(line, 0, line + 1, 0))]);
+    const firstLine = HintCommentRuleParser.isHintRule(getLineText(textDocument, line))
+        ? line
+        : findLinesWithHints(textDocument, line).firstLine;
+
+    return createQuickFix('Remove this rule', textDocument, [TextEdit.del(Range.create(firstLine, 0, line + 1, 0))]);
 }

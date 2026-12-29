@@ -26,6 +26,9 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 - AGLint not being loaded again when `adblock.enableAglint` is turned off and on,
   e.g. after AGLint was installed globally.
 - Quick fixes that disable AGLint or one of its rules put a comment between a hint and its filter rule.
+- Quick fixes that disable AGLint or one of its rules added a second comment if the name of the existing one
+  was not in lower case, e.g. `! AGLINT-disable-next-line`.
+- Quick fix "Remove this rule" left the hints of the rule, so they applied to the next rule.
 
 ### Security
 

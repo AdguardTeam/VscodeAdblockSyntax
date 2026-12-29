@@ -66,6 +66,18 @@ const disableAglint = (lines: string[], line: number): string[] => (
     applyAction(lines, (textDocument) => createDisableAglintAction(textDocument, line, context))
 );
 
+/**
+ * Remove the rule in a line.
+ *
+ * @param lines Lines of the document.
+ * @param line Line number (0-based).
+ *
+ * @returns Lines of the changed document.
+ */
+const removeRule = (lines: string[], line: number): string[] => (
+    applyAction(lines, (textDocument) => createRemoveRuleAction(textDocument, line))
+);
+
 describe('disable-rule', () => {
     it('should create the same comments if AGLint is not loaded', () => {
         const lines = ['! aglint-disable b', '! aglint-disable-next-line c', '!+ NOT_OPTIMIZED', '##+js(', 'ad'];
@@ -118,6 +130,21 @@ describe('disable-rule', () => {
                 .toEqual(['! aglint-disable-next-line b, a', 'ad']);
             expect(disableAglint(['! AGLINT-disable-next-line b', '##+js('], 1))
                 .toEqual(['! aglint-disable-next-line', '##+js(']);
+        });
+
+        it('should only change the spelling if the comment already disables the rule', () => {
+            expect(disableRule(['! AGLINT-disable-next-line b, a', 'ad'], 1))
+                .toEqual(['! aglint-disable-next-line b, a', 'ad']);
+            // Without rule codes, the comment is for all rules
+            expect(disableRule(['! AGLINT-disable-next-line', 'ad'], 1)).toEqual(['! aglint-disable-next-line', 'ad']);
+            expect(disableAglint(['! AGLINT-disable-next-line', '##+js('], 1))
+                .toEqual(['! aglint-disable-next-line', '##+js(']);
+        });
+
+        it('should remove the space before the comment', () => {
+            // AGLint ignores the comment with the space
+            expect(disableRule([' ! aglint-disable-next-line b', 'ad'], 1))
+                .toEqual(['! aglint-disable-next-line b, a', 'ad']);
         });
 
         it('should keep the description of the comment', () => {
@@ -177,6 +204,10 @@ describe('disable-rule', () => {
             expect(disableRule(['!+ NOT_OPTIMIZED', '!+ UNKNOWN'], 1)).toEqual(expected);
             expect(disableRule(['!+ NOT_OPTIMIZED', '!+ UNKNOWN', ''], 1)).toEqual([...expected, '']);
             expect(disableRule(['!+ NOT_OPTIMIZED', '!+ UNKNOWN', '', ' ', ''], 1)).toEqual([...expected, '', ' ', '']);
+            // The problem is not in the last hint
+            expect(disableRule(['!+ NOT_OPTIMIZED', '!+ UNKNOWN', '!+ PLATFORM(windows)'], 1)).toEqual([
+                '! aglint-disable a', '!+ NOT_OPTIMIZED', '!+ UNKNOWN', '!+ PLATFORM(windows)', '! aglint-enable a',
+            ]);
         });
 
         it('should not separate a comment for the next line from its rule', () => {
@@ -192,9 +223,27 @@ describe('disable-rule', () => {
                 '! aglint-disable b', 'y',
             ]);
             expect(disableAglint([
-                '! aglint-disable b, c', '# AGLINT-disable d -- text', '! aglint-enable c',
+                '! aglint-disable b, c', '# aglint-disable d -- text', '! aglint-enable c',
                 '!+ NOT_OPTIMIZED', '##+js(',
             ], 4).slice(-2)).toEqual(['! aglint-enable', '! aglint-disable b, d']);
+        });
+
+        it('should keep the spelling of the comments that disabled the rules before', () => {
+            const rule = ['!+ NOT_OPTIMIZED', '##+js('];
+
+            // The betas of AGLint ignore names that are not in lower case, so they still report problems of these rules
+            expect(disableAglint(['! AGLINT-disable b', ...rule], 2).slice(-2))
+                .toEqual(['! aglint-enable', '! AGLINT-disable b']);
+            expect(disableAglint(['! aglint-disable b', '! AGLINT-disable c, d', '! aglint-disable e', ...rule], 4)
+                .slice(-3)).toEqual(['! aglint-enable', '! aglint-disable b, e', '! AGLINT-disable c, d']);
+            // The betas disable the rule if one of the comments is in lower case
+            [
+                ['! aglint-disable b', '! AGLINT-disable b'],
+                ['! AGLINT-disable b', '! aglint-disable b'],
+            ].forEach((lines) => {
+                expect(disableAglint([...lines, ...rule], 3).slice(-2))
+                    .toEqual(['! aglint-enable', '! aglint-disable b']);
+            });
         });
 
         it('should not disable other rules after the comments', () => {
@@ -204,6 +253,7 @@ describe('disable-rule', () => {
                 // Enabled again
                 ['! aglint-disable b', '! aglint-enable b'],
                 ['! aglint-disable b', '! aglint-enable'],
+                ['! aglint-disable b', '! AGLINT-enable b'],
                 // Not disabled for the rest of the list
                 ['! aglint-disable-next-line b', 'x'],
                 ['! aglint "b": "off"'],
@@ -228,6 +278,17 @@ describe('disable-rule', () => {
             expect(disableRule(['! aglint "b": "off"', '!+ NOT_OPTIMIZED', 'ad'], 2)).toEqual([
                 '! aglint "b": "off"', '! aglint-disable a', '!+ NOT_OPTIMIZED', 'ad', '! aglint-enable a',
             ]);
+        });
+
+        it('should remove the hints with the rule', () => {
+            // Otherwise the hints would apply to the next rule
+            expect(removeRule(['!+ PLATFORM(windows)', '##+js(', 'example.org'], 1)).toEqual(['example.org']);
+            expect(removeRule(['x', '!+ NOT_OPTIMIZED', '', '!+ PLATFORM(windows)', '##+js(', 'y'], 4))
+                .toEqual(['x', 'y']);
+        });
+
+        it('should only remove the hint if the problem is in a hint', () => {
+            expect(removeRule(['!+ NOT_OPTIMIZED', '!+ PLATFORM(', 'ad'], 1)).toEqual(['!+ NOT_OPTIMIZED', 'ad']);
         });
 
         it('should work with CRLF line breaks', () => {
