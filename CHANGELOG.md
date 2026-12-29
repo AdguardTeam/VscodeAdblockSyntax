@@ -25,9 +25,30 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   or if the window is opened during the installation.
 - AGLint not being loaded again when `adblock.enableAglint` is turned off and on,
   e.g. after AGLint was installed globally.
+- Crash of the language server when an open file is deleted from the disk.
+- Crash of the language server with newer AGLint v4 versions
+  when the letter case of a file path differs from the workspace path.
+- Missing diagnostics when several files change at the same time.
+- AGLint being disabled when an LSP client sends only some of the settings.
+- Diagnostics of an open file remaining after the file is deleted from the disk,
+  unless its whole folder is deleted.
+- Warning in the status bar remaining after the linting works again,
+  and missing when AGLint cannot be loaded.
+- Result of an earlier linting replacing the diagnostics or the warning of a later one, if it finishes later.
+- Outdated diagnostics from the in-memory cache when a file is edited while it is linted.
+- Output channel of a workspace folder remaining after the folder is removed,
+  and its language server too, if it was still starting.
 - Unresponsive language server not being terminated on macOS and Linux after its workspace folder is removed.
+- Language server not starting until the window is reloaded after it stopped five times within three minutes.
+- Open files being linted by two language servers or by none if one workspace folder is inside another one,
+  and one of them is added or removed.
+- Debug messages of AGLint missing after the language server is started again.
+- Unsaved configuration files being ignored if their path has special characters, e.g. a space,
+  and an LSP client opens them on the server (VSCode does not).
 
 ### Security
+
+- AGLint is no longer loaded from the workspace in Restricted Mode.
 
 [#157]: https://github.com/AdguardTeam/VscodeAdblockSyntax/issues/157
 

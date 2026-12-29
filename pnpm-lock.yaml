@@ -300,9 +300,6 @@ importers:
       debounce:
         specifier: 'catalog:'
         version: 3.0.0
-      fast-glob:
-        specifier: 'catalog:'
-        version: 3.3.3
       preferred-pm:
         specifier: 'catalog:'
         version: 4.1.1
