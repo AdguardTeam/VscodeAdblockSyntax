@@ -42,6 +42,13 @@ export async function shouldLintDocument(
     }
 
     const documentPath = fileURLToPath(textDocument.uri);
+
+    // The file of an open document may be missing, e.g. it was deleted or it is not saved yet.
+    // AGLint cannot find the config for such files.
+    if (!(await serverContext.aglintContext.fsAdapter.exists(documentPath))) {
+        return false;
+    }
+
     const isIgnored = await serverContext.aglintContext.linterTree.isIgnored(documentPath);
     return !isIgnored;
 }
@@ -91,6 +98,7 @@ export function tryGetCachedDiagnostics(
  * @param serverContext Server context.
  * @param connection Language server connection.
  * @param config Linter config.
+ * @param isOutdated Function that tells if the document or the settings changed since the linting started.
  *
  * @returns Diagnostics from linting.
  */
@@ -99,6 +107,7 @@ export async function performLinting(
     serverContext: ServerContext,
     connection: Connection,
     config: LinterConfig,
+    isOutdated: () => boolean,
 ): Promise<ReturnType<typeof convertLinterResultToDiagnostics>> {
     const documentPath = fileURLToPath(textDocument.uri);
     const text = textDocument.getText();
@@ -122,8 +131,8 @@ export async function performLinting(
     const linterResult = await serverContext.aglintContext!.aglint.linter.lint(linterRunOptions);
     const diagnostics = convertLinterResultToDiagnostics(linterResult, serverContext.aglintContext!);
 
-    // Store result in cache if caching is enabled
-    if (serverContext.settings.enableInMemoryAglintCache) {
+    // Store result in cache if caching is enabled. An outdated result belongs to an older version of the document
+    if (serverContext.settings.enableInMemoryAglintCache && !isOutdated()) {
         const configHash = serverContext.aglintContext!.aglint.cli.getLinterConfigHash(config);
         const cacheKey = createLintCacheKey(
             textDocument.uri,

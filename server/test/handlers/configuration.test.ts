@@ -4,6 +4,7 @@
 
 import { join } from 'node:path';
 
+import { AGLINT_STATUS_NOTIFICATION } from '@vscode-adblock-syntax/shared';
 import {
     afterEach,
     beforeEach,
@@ -41,6 +42,11 @@ vi.mock('../../src/context/aglint-context', () => ({
     },
 }));
 
+/**
+ * Settings that turn on both AGLint and its cache.
+ */
+const ENABLED_SETTINGS = { enableAglint: true, enableInMemoryAglintCache: true };
+
 describe('pullSettings', () => {
     beforeEach(() => {
         vi.clearAllMocks();
@@ -50,9 +56,8 @@ describe('pullSettings', () => {
         it('should fetch settings from workspace when capability is available', async () => {
             const context = createMockServerContext();
             const connection = createMockConnection();
-            const mockSettings = { enableAglint: true, enableInMemoryAglintCache: true };
 
-            connection.workspace.getConfiguration.mockResolvedValue(mockSettings);
+            connection.workspace.getConfiguration.mockResolvedValue(ENABLED_SETTINGS);
 
             await pullSettings(context, connection);
 
@@ -60,7 +65,7 @@ describe('pullSettings', () => {
                 scopeUri: 'file:///test/workspace',
                 section: 'adblock',
             });
-            expect(context.settings).toEqual(mockSettings);
+            expect(context.settings).toEqual(ENABLED_SETTINGS);
         });
 
         it('should use default settings when no capability', async () => {
@@ -82,6 +87,26 @@ describe('pullSettings', () => {
             await pullSettings(context, connection);
 
             expect(context.settings).toEqual(defaultSettings);
+        });
+
+        it.each([
+            { received: {}, expected: defaultSettings },
+            {
+                received: { enableInMemoryAglintCache: true },
+                expected: { ...defaultSettings, enableInMemoryAglintCache: true },
+            },
+            {
+                received: { enableAglint: false },
+                expected: { ...defaultSettings, enableAglint: false },
+            },
+        ])('should use default values for the settings missing from $received', async ({ received, expected }) => {
+            const context = createMockServerContext();
+            const connection = createMockConnection();
+            connection.workspace.getConfiguration.mockResolvedValue(received);
+
+            await pullSettings(context, connection);
+
+            expect(context.settings).toEqual(expected);
         });
 
         it('should handle workspace root without file URI', async () => {
@@ -112,9 +137,9 @@ describe('pullSettings', () => {
 
             await pullSettings(context, connection);
 
-            expect(clearSpy).toHaveBeenCalled();
-            expect(connection.console.info).toHaveBeenCalledWith(
-                '[lsp] AGLint cache cleared (caching disabled)',
+            expect(clearSpy).toHaveBeenCalledOnce();
+            expect(connection.console.info).toHaveBeenCalledExactlyOnceWith(
+                '[lsp] In-memory linting cache disabled',
             );
         });
 
@@ -140,8 +165,7 @@ describe('pullSettings', () => {
             context.aglintContext = {} as any;
             const connection = createMockConnection();
 
-            const mockSettings = { enableAglint: true, enableInMemoryAglintCache: true };
-            connection.workspace.getConfiguration.mockResolvedValue(mockSettings);
+            connection.workspace.getConfiguration.mockResolvedValue(ENABLED_SETTINGS);
 
             await pullSettings(context, connection);
 
@@ -156,12 +180,11 @@ describe('pullSettings', () => {
             const context = createMockServerContext();
             const connection = createMockConnection();
 
-            const mockSettings = { enableAglint: true, enableInMemoryAglintCache: true };
-            connection.workspace.getConfiguration.mockResolvedValue(mockSettings);
+            connection.workspace.getConfiguration.mockResolvedValue(ENABLED_SETTINGS);
 
             await pullSettings(context, connection);
 
-            expect(connection.sendNotification).toHaveBeenCalledWith('aglint/status', {
+            expect(connection.sendNotification).toHaveBeenCalledWith(AGLINT_STATUS_NOTIFICATION, {
                 aglintEnabled: true,
             });
         });
@@ -188,8 +211,7 @@ describe('pullSettings', () => {
             context.aglintContext = {} as any; // Already initialized
             const connection = createMockConnection();
 
-            const mockSettings = { enableAglint: true, enableInMemoryAglintCache: true };
-            connection.workspace.getConfiguration.mockResolvedValue(mockSettings);
+            connection.workspace.getConfiguration.mockResolvedValue(ENABLED_SETTINGS);
 
             await pullSettings(context, connection);
 
@@ -203,17 +225,14 @@ describe('pullSettings', () => {
             const connection = createMockConnection();
             const mockAglintContext = { initialized: true };
 
-            connection.workspace.getConfiguration.mockResolvedValue({
-                enableAglint: true,
-                enableInMemoryAglintCache: true,
-            });
+            connection.workspace.getConfiguration.mockResolvedValue(ENABLED_SETTINGS);
             vi.mocked(AglintContext.create).mockResolvedValue(mockAglintContext as any);
 
             await pullSettings(context, connection);
 
             expect(AglintContext.create).toHaveBeenCalledWith(
                 connection,
-                context.documents,
+                context.openDocuments,
                 context.workspaceRoot,
                 context.initialDebugMode,
             );
@@ -226,10 +245,7 @@ describe('pullSettings', () => {
             context.aglintContext = { existing: true } as any;
             const connection = createMockConnection();
 
-            connection.workspace.getConfiguration.mockResolvedValue({
-                enableAglint: true,
-                enableInMemoryAglintCache: true,
-            });
+            connection.workspace.getConfiguration.mockResolvedValue(ENABLED_SETTINGS);
 
             await pullSettings(context, connection);
 
@@ -241,10 +257,7 @@ describe('pullSettings', () => {
             context.aglintLoadingFailed = true;
             const connection = createMockConnection();
 
-            connection.workspace.getConfiguration.mockResolvedValue({
-                enableAglint: true,
-                enableInMemoryAglintCache: true,
-            });
+            connection.workspace.getConfiguration.mockResolvedValue(ENABLED_SETTINGS);
 
             await pullSettings(context, connection);
 
@@ -256,10 +269,7 @@ describe('pullSettings', () => {
             context.aglintLoading = true;
             const connection = createMockConnection();
 
-            connection.workspace.getConfiguration.mockResolvedValue({
-                enableAglint: true,
-                enableInMemoryAglintCache: true,
-            });
+            connection.workspace.getConfiguration.mockResolvedValue(ENABLED_SETTINGS);
 
             await pullSettings(context, connection);
 
@@ -271,10 +281,7 @@ describe('pullSettings', () => {
             context.workspaceRoot = undefined;
             const connection = createMockConnection();
 
-            connection.workspace.getConfiguration.mockResolvedValue({
-                enableAglint: true,
-                enableInMemoryAglintCache: true,
-            });
+            connection.workspace.getConfiguration.mockResolvedValue(ENABLED_SETTINGS);
 
             await pullSettings(context, connection);
 
@@ -291,10 +298,7 @@ describe('pullSettings', () => {
             const connection = createMockConnection();
             let loadingDuringCreate = false;
 
-            connection.workspace.getConfiguration.mockResolvedValue({
-                enableAglint: true,
-                enableInMemoryAglintCache: true,
-            });
+            connection.workspace.getConfiguration.mockResolvedValue(ENABLED_SETTINGS);
 
             vi.mocked(AglintContext.create).mockImplementation(async () => {
                 loadingDuringCreate = context.aglintLoading;
@@ -307,34 +311,30 @@ describe('pullSettings', () => {
             expect(context.aglintLoading).toBe(false); // Cleared after
         });
 
-        it('should clear loading flag even if initialization fails', async () => {
-            const context = createMockServerContext();
+        it('should log the error if the initialization throws', async () => {
             const connection = createMockConnection();
-
-            connection.workspace.getConfiguration.mockResolvedValue({
-                enableAglint: true,
-                enableInMemoryAglintCache: true,
-            });
-
+            connection.workspace.getConfiguration.mockResolvedValue(ENABLED_SETTINGS);
             vi.mocked(AglintContext.create).mockRejectedValue(new Error('Init failed'));
 
-            await expect(pullSettings(context, connection)).rejects.toThrow('Init failed');
-            expect(context.aglintLoading).toBe(false);
+            await pullSettings(createMockServerContext(), connection);
+
+            expect(connection.console.error).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('Init failed'));
         });
 
-        it('should handle initialization returning null', async () => {
+        it.each([
+            ['returns nothing', async () => undefined],
+            ['throws', async () => { throw new Error('Init failed'); }],
+        ])('should report the failure if the initialization %s', async (_, create) => {
             const context = createMockServerContext();
             const connection = createMockConnection();
 
-            connection.workspace.getConfiguration.mockResolvedValue({
-                enableAglint: true,
-                enableInMemoryAglintCache: true,
-            });
+            connection.workspace.getConfiguration.mockResolvedValue(ENABLED_SETTINGS);
 
-            vi.mocked(AglintContext.create).mockResolvedValue(null as any);
+            vi.mocked(AglintContext.create).mockImplementation(create);
 
             await pullSettings(context, connection);
 
+            expect(context.aglintLoading).toBe(false);
             expect(context.aglintLoadingFailed).toBe(true);
             expect(connection.console.info).toHaveBeenCalledWith(
                 '[lsp] AGLint loading failed. Will retry when package.json or node_modules changes.',
@@ -343,6 +343,56 @@ describe('pullSettings', () => {
                 context.documents,
                 connection,
             );
+            expect(connection.sendNotification).toHaveBeenLastCalledWith(AGLINT_STATUS_NOTIFICATION, {
+                error: 'AGLint could not be loaded',
+            });
+        });
+
+        it('should send the loading error again if the settings change after the failure', async () => {
+            const context = createMockServerContext({ aglintLoadingFailed: true });
+            const connection = createMockConnection();
+            connection.workspace.getConfiguration.mockResolvedValue(ENABLED_SETTINGS);
+
+            await pullSettings(context, connection);
+
+            expect(connection.sendNotification.mock.calls).toEqual([
+                [AGLINT_STATUS_NOTIFICATION, { aglintEnabled: true }],
+                [AGLINT_STATUS_NOTIFICATION, { error: 'AGLint could not be loaded' }],
+            ]);
+        });
+
+        it('should not send the loading error if the user disables AGLint during the loading', async () => {
+            const context = createMockServerContext();
+            const connection = createMockConnection();
+            connection.workspace.getConfiguration.mockResolvedValue(ENABLED_SETTINGS);
+            vi.mocked(AglintContext.create).mockImplementation(async () => {
+                connection.workspace.getConfiguration.mockResolvedValue({ ...ENABLED_SETTINGS, enableAglint: false });
+                await pullSettings(context, connection);
+                return undefined;
+            });
+
+            await pullSettings(context, connection);
+
+            expect(context.aglintLoadingFailed).toBe(true);
+            expect(connection.sendNotification.mock.calls).toEqual([
+                [AGLINT_STATUS_NOTIFICATION, { aglintEnabled: true }],
+                [AGLINT_STATUS_NOTIFICATION, { aglintEnabled: false }],
+            ]);
+        });
+
+        it('should not send an error if AGLint is loaded', async () => {
+            const context = createMockServerContext();
+            context.failedDocuments.add('file:///test/workspace/a.txt');
+            const connection = createMockConnection();
+            connection.workspace.getConfiguration.mockResolvedValue(ENABLED_SETTINGS);
+            vi.mocked(AglintContext.create).mockResolvedValue({ initialized: true } as any);
+
+            await pullSettings(context, connection);
+
+            expect(connection.sendNotification).toHaveBeenCalledExactlyOnceWith(AGLINT_STATUS_NOTIFICATION, {
+                aglintEnabled: true,
+            });
+            expect(context.failedDocuments.size).toBe(0);
         });
     });
 
@@ -532,10 +582,7 @@ describe('pullSettings', () => {
             context.settings.enableInMemoryAglintCache = true;
             const connection = createMockConnection();
 
-            connection.workspace.getConfiguration.mockResolvedValue({
-                enableAglint: true,
-                enableInMemoryAglintCache: true,
-            });
+            connection.workspace.getConfiguration.mockResolvedValue(ENABLED_SETTINGS);
 
             await pullSettings(context, connection);
 
@@ -550,10 +597,7 @@ describe('pullSettings', () => {
             context.settings.enableInMemoryAglintCache = true;
             const connection = createMockConnection();
 
-            connection.workspace.getConfiguration.mockResolvedValue({
-                enableAglint: true,
-                enableInMemoryAglintCache: true,
-            });
+            connection.workspace.getConfiguration.mockResolvedValue(ENABLED_SETTINGS);
 
             await pullSettings(context, connection);
 
@@ -566,10 +610,7 @@ describe('pullSettings', () => {
             context.settings.enableAglint = false; // Was disabled
             const connection = createMockConnection();
 
-            connection.workspace.getConfiguration.mockResolvedValue({
-                enableAglint: true, // Now enabled
-                enableInMemoryAglintCache: true,
-            });
+            connection.workspace.getConfiguration.mockResolvedValue(ENABLED_SETTINGS);
 
             await pullSettings(context, connection);
 
@@ -583,10 +624,7 @@ describe('pullSettings', () => {
             context.settings.enableInMemoryAglintCache = false; // Was disabled
             const connection = createMockConnection();
 
-            connection.workspace.getConfiguration.mockResolvedValue({
-                enableAglint: true,
-                enableInMemoryAglintCache: true, // Now enabled
-            });
+            connection.workspace.getConfiguration.mockResolvedValue(ENABLED_SETTINGS);
 
             await pullSettings(context, connection);
 
@@ -767,10 +805,7 @@ describe('createRetryAglintLoading', () => {
         const connection = createMockConnection();
         const mockAglintContext = { initialized: true };
 
-        connection.workspace.getConfiguration.mockResolvedValue({
-            enableAglint: true,
-            enableInMemoryAglintCache: true,
-        });
+        connection.workspace.getConfiguration.mockResolvedValue(ENABLED_SETTINGS);
         vi.mocked(AglintContext.create).mockResolvedValue(mockAglintContext as any);
 
         const retryFn = createRetryAglintLoading(context, connection);
