@@ -4,6 +4,7 @@
  */
 
 import { LinterRuleSeverity } from '@adguard/aglint/linter';
+import { AGLINT_STATUS_NOTIFICATION } from '@vscode-adblock-syntax/shared';
 import {
     afterEach,
     beforeEach,
@@ -15,7 +16,7 @@ import {
 import { TextDocument } from 'vscode-languageserver-textdocument';
 
 import { LINT_FILE_DEBOUNCE_DELAY } from '../../src/linting/helpers';
-import { createDebouncedLintFile, lintFile } from '../../src/linting/orchestration';
+import { createDebouncedLintFile, lintFile, updateLintingStatus } from '../../src/linting/orchestration';
 import { createMockConnection, createMockServerContext } from '../helpers';
 
 const DIAGNOSTIC_PROBLEM = {
@@ -117,7 +118,9 @@ describe('lintFile', () => {
 
         expect(connection.sendDiagnostics).toHaveBeenCalledExactlyOnceWith({ uri: document.uri, diagnostics: [] });
         expect(connection.console.error).toHaveBeenCalledWith(expect.stringContaining(error.message));
-        expect(connection.sendNotification).toHaveBeenCalledWith('aglint/status', { error });
+        expect(connection.sendNotification).toHaveBeenCalledExactlyOnceWith(AGLINT_STATUS_NOTIFICATION, {
+            error: error.message,
+        });
     });
 
     it('should not lint a closed document', async () => {
@@ -147,6 +150,95 @@ describe('lintFile', () => {
 
         expect(aglintContext.aglint.linter.lint).toHaveBeenCalledOnce();
         expect(connection.sendDiagnostics).not.toHaveBeenCalled();
+    });
+});
+
+describe('status of the linting', () => {
+    const OK_STATUS = [AGLINT_STATUS_NOTIFICATION, { aglintEnabled: true }];
+    const ERROR_STATUS = [AGLINT_STATUS_NOTIFICATION, { error: 'Invalid config' }];
+
+    /**
+     * Creates two open documents, and a function that lints one of them with or without an error.
+     *
+     * @returns Documents, server context, connection and the lint function.
+     */
+    const setup = () => {
+        const connection = createMockConnection();
+        const aglintContext = createMockAglintContext();
+        const documents = new Map(['a.txt', 'b.txt'].map(createDocument).map((document) => [document.uri, document]));
+        const context = createMockServerContext({ aglintContext, documents: documents as any });
+        const [a, b] = documents.values();
+
+        const lint = async (document: TextDocument, hasError: boolean) => {
+            if (hasError) {
+                aglintContext.linterTree.getResolvedConfig.mockRejectedValueOnce(new Error('Invalid config'));
+            }
+            await lintFile(document, context, connection);
+        };
+
+        return {
+            a,
+            b,
+            documents,
+            context,
+            connection,
+            lint,
+        };
+    };
+
+    it('should remove the error when the linting works again', async () => {
+        const { a, connection, lint } = setup();
+
+        await lint(a, true);
+        await lint(a, false);
+        await lint(a, false);
+
+        expect(connection.sendNotification.mock.calls).toEqual([ERROR_STATUS, OK_STATUS]);
+    });
+
+    it('should keep the error while another document has one', async () => {
+        const {
+            a,
+            b,
+            connection,
+            lint,
+        } = setup();
+
+        await lint(a, true);
+        await lint(b, false);
+        expect(connection.sendNotification.mock.calls).toEqual([ERROR_STATUS]);
+
+        await lint(a, false);
+        expect(connection.sendNotification.mock.calls).toEqual([ERROR_STATUS, OK_STATUS]);
+    });
+
+    it('should remove the error when the document is closed', async () => {
+        const {
+            a,
+            context,
+            connection,
+            lint,
+        } = setup();
+
+        await lint(a, true);
+        await updateLintingStatus(a.uri, undefined, context, connection);
+
+        expect(connection.sendNotification.mock.calls).toEqual([ERROR_STATUS, OK_STATUS]);
+    });
+
+    it('should not send the error of a document that was closed during the linting', async () => {
+        const {
+            a,
+            documents,
+            connection,
+            lint,
+        } = setup();
+
+        const linting = lint(a, true);
+        documents.delete(a.uri);
+        await linting;
+
+        expect(connection.sendNotification).not.toHaveBeenCalled();
     });
 });
 

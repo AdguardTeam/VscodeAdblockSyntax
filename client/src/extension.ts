@@ -1,9 +1,10 @@
 import { join } from 'node:path';
 
-import { FileScheme } from '@vscode-adblock-syntax/shared';
+import { AGLINT_STATUS_NOTIFICATION, FileScheme } from '@vscode-adblock-syntax/shared';
 import {
     commands,
     type ExtensionContext,
+    type LogOutputChannel,
     RelativePattern,
     StatusBarAlignment,
     type StatusBarItem,
@@ -17,6 +18,7 @@ import {
     LanguageClient,
     type LanguageClientOptions,
     type ServerOptions,
+    State,
     TransportKind,
 } from 'vscode-languageclient/node';
 
@@ -76,7 +78,7 @@ function renderStatus(status: AglintStatus | undefined) {
         return;
     }
 
-    if (status.error) {
+    if (status.error !== undefined) {
         statusBarItem.backgroundColor = new ThemeColor('statusBarItem.warningBackground');
         statusBarItem.text = '$(warning) AGLint';
         return;
@@ -126,14 +128,31 @@ function updateStatusBarForFolder(folder: WorkspaceFolder, params: unknown) {
 }
 
 /**
+ * Starts a language client.
+ *
+ * @param client Client to start.
+ */
+function startClient(client: LanguageClient): void {
+    client.start().catch(() => {
+        // The client logs the error and shows it to the user.
+        // It cannot be started again, so the next opened document gets a new client
+    });
+}
+
+/**
  * Creates a language client for a specific workspace folder.
  *
  * @param folder The workspace folder for which the client is created.
  * @param serverModule The path to the server module.
+ * @param previousOutputChannel Output channel of the client that is replaced, if any.
  *
  * @returns A new instance of LanguageClient for the specified folder.
  */
-function createClientForFolder(folder: WorkspaceFolder, serverModule: string): LanguageClient {
+function createClientForFolder(
+    folder: WorkspaceFolder,
+    serverModule: string,
+    previousOutputChannel?: LogOutputChannel,
+): LanguageClient {
     const serverOptions: ServerOptions = {
         run: { module: serverModule, transport: TransportKind.ipc },
         debug: { module: serverModule, transport: TransportKind.ipc },
@@ -142,7 +161,8 @@ function createClientForFolder(folder: WorkspaceFolder, serverModule: string): L
     const rootFs = folder.uri.fsPath;
 
     // Create output channel - this makes the extension appear in "Developer: Set Log Level"
-    const outputChannel = Window.createOutputChannel(`${CLIENT_NAME} (${folder.name})`, { log: true });
+    const outputChannel = previousOutputChannel
+        ?? Window.createOutputChannel(`${CLIENT_NAME} (${folder.name})`, { log: true });
 
     const clientOptions: LanguageClientOptions = {
         documentSelector: [{ scheme: DOCUMENT_SCHEME, language: LANGUAGE_ID }],
@@ -247,7 +267,7 @@ function createClientForFolder(folder: WorkspaceFolder, serverModule: string): L
     const name = `${CLIENT_NAME} (${folder.name})`;
     const client = new LanguageClient(id, name, serverOptions, clientOptions);
 
-    client.onNotification('aglint/status', (params: unknown) => {
+    client.onNotification(AGLINT_STATUS_NOTIFICATION, (params: unknown) => {
         updateStatusBarForFolder(folder, params);
     });
 
@@ -269,7 +289,7 @@ function createClientForFolder(folder: WorkspaceFolder, serverModule: string): L
  * @param serverModule The path to the server module.
  */
 function ensureDefaultClient(serverModule: string) {
-    if (defaultClient) {
+    if (defaultClient && defaultClient.state !== State.StartFailed) {
         return;
     }
 
@@ -279,7 +299,8 @@ function ensureDefaultClient(serverModule: string) {
     };
 
     // Create output channel - this makes the extension appear in "Developer: Set Log Level"
-    const outputChannel = Window.createOutputChannel(`${CLIENT_NAME} (untitled)`, { log: true });
+    const outputChannel = defaultClient?.outputChannel
+        ?? Window.createOutputChannel(`${CLIENT_NAME} (untitled)`, { log: true });
 
     const clientOptions: LanguageClientOptions = {
         documentSelector: [{ scheme: FileScheme.Untitled, language: LANGUAGE_ID }],
@@ -307,7 +328,7 @@ function ensureDefaultClient(serverModule: string) {
         });
     });
 
-    defaultClient.start();
+    startClient(defaultClient);
 }
 
 /**
@@ -340,10 +361,12 @@ function didOpenTextDocument(document: TextDocument, serverModule: string): void
     const mostOuterWorkspaceFolder = getOuterMostWorkspaceFolder(workspaceFolder);
     const key = mostOuterWorkspaceFolder.uri.toString();
 
-    if (!clients.has(key)) {
-        const client = createClientForFolder(mostOuterWorkspaceFolder, serverModule);
-        client.start();
+    const existingClient = clients.get(key);
+
+    if (!existingClient || existingClient.state === State.StartFailed) {
+        const client = createClientForFolder(mostOuterWorkspaceFolder, serverModule, existingClient?.outputChannel);
         clients.set(key, client);
+        startClient(client);
     }
 }
 

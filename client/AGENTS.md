@@ -104,6 +104,8 @@ Design for the VSCode extension host:
 - Start clients only in a trusted workspace (`workspace.isTrusted`,
   `onDidGrantWorkspaceTrust`): the server runs AGLint from the workspace. With
   `untrustedWorkspaces.supported: "limited"` VSCode leaves this check to us.
+- A client whose start failed (`State.StartFailed`) cannot be started again.
+  Replace it with a new one when the next document is opened.
 - React to events (document open/change/save, active editor change, workspace
   folder change, log-level change) asynchronously; never block the extension
   host.

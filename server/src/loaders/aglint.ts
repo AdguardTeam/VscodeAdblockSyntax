@@ -198,7 +198,7 @@ export class LoadedAglint {
 
             return rule;
         } catch (error: unknown) {
-            this.connection.console.error(`[lsp] Failed to load rule '${name}': ${String(error)}`);
+            this.connection.console.error(`[lsp] Failed to load rule '${name}': ${getErrorMessage(error)}`);
             throw error;
         }
     };

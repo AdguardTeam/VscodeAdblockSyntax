@@ -25,6 +25,10 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 - Missing diagnostics when several files change at the same time.
 - Diagnostics remaining in the Problems panel after a file is closed.
 - AGLint being disabled when an LSP client sends only some of the settings.
+- Diagnostics of an open file remaining after the file is deleted from the disk.
+- Warning in the status bar remaining after the linting works again,
+  and missing when AGLint cannot be loaded.
+- Language server not starting until the window is reloaded if it could not start once.
 
 ### Security
 

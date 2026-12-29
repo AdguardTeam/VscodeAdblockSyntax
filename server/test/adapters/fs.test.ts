@@ -30,7 +30,7 @@ import { createLspFileSystemAdapter } from '../../src/adapters/fs';
  */
 const createDocuments = (...uris: string[]) => ({
     all: () => uris.map((uri) => TextDocument.create(uri, 'adblock', 1, 'from editor')),
-}) as any;
+});
 
 describe('createLspFileSystemAdapter', () => {
     let dir: string;

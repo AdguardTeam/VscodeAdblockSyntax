@@ -264,8 +264,11 @@ Releases are automated via GitHub Actions — see [DEPLOYMENT.md](DEPLOYMENT.md)
     (local or global), not bundled. Confirm `@adguard/aglint` (>= `4.0.0-beta.1`)
     is installed and an `.aglintrc.*` config exists. The
     [test/static/aglint](test/static/aglint) workspace is preconfigured.
-- **No linting in virtual/untrusted workspaces**: this is expected — AGLint needs
-    the Node.js filesystem API, so only syntax highlighting is available there.
+- **No linting in virtual workspaces**: this is expected — AGLint needs the
+    Node.js filesystem API, so only syntax highlighting is available there.
+- **No linting in untrusted workspaces**: this is expected — AGLint is loaded
+    from the workspace, so code from there would run. Trust the folder with the
+    `Workspaces: Manage Workspace Trust` command, and the linting starts.
 - **Grammar/tokenization tests fail to load the grammar**: build the grammar
     first (`pnpm --filter @vscode-adblock-syntax/syntaxes build`); tests load the
     compiled `out/adblock.plist`.

@@ -1,9 +1,4 @@
-import type {
-    Debug,
-    FileSystemAdapter,
-    LinterTree,
-    PathAdapter,
-} from '@adguard/aglint/cli';
+import type { Debug, FileSystemAdapter, LinterTree } from '@adguard/aglint/cli';
 import type { Connection, TextDocuments } from 'vscode-languageserver/node';
 import type { TextDocument } from 'vscode-languageserver-textdocument';
 
@@ -31,11 +26,6 @@ export class AglintContext {
     public fsAdapter: FileSystemAdapter;
 
     /**
-     * Path adapter.
-     */
-    public pathAdapter: PathAdapter;
-
-    /**
      * Linter tree.
      */
     public linterTree: LinterTree;
@@ -46,20 +36,17 @@ export class AglintContext {
      * @param aglint Loaded AGLint module.
      * @param debuggerInstance Debug instance.
      * @param fsAdapter File system adapter.
-     * @param pathAdapter Path adapter.
      * @param linterTree Linter tree.
      */
     constructor(
         aglint: LoadedAglint,
         debuggerInstance: Debug,
         fsAdapter: FileSystemAdapter,
-        pathAdapter: PathAdapter,
         linterTree: LinterTree,
     ) {
         this.aglint = aglint;
         this.debuggerInstance = debuggerInstance;
         this.fsAdapter = fsAdapter;
-        this.pathAdapter = pathAdapter;
         this.linterTree = linterTree;
     }
 
@@ -125,6 +112,6 @@ export class AglintContext {
             debuggerInstance.module('linter-tree'),
         );
 
-        return new AglintContext(aglint, debuggerInstance, fsAdapter, pathAdapter, linterTree);
+        return new AglintContext(aglint, debuggerInstance, fsAdapter, linterTree);
     }
 }

@@ -66,6 +66,11 @@ export class ServerContext {
     public aglintLoading = false;
 
     /**
+     * URIs of the open documents whose last linting failed.
+     */
+    public readonly failedDocuments = new Set<string>();
+
+    /**
      * Cache for linting results.
      */
     public lintingCache: LintingCache;
