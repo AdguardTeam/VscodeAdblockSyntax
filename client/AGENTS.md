@@ -113,7 +113,8 @@ Design for the VSCode extension host:
   resources (`AglintClient.addResources`), and stop it with `release`.
 - File watchers cannot exclude directories, and VSCode does not exclude
   `node_modules` by default. The `didChangeWatchedFile` middleware drops those
-  events, so patterns can match files in every directory.
+  events, so patterns can match files in every directory. Only the directories
+  of AGLint pass (`AGLINT_DIRECTORIES`), because they show its installation.
 - React to events (document open/change/save, active editor change, workspace
   folder change, log-level change) asynchronously; never block the extension
   host.

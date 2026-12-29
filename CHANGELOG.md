@@ -26,7 +26,7 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 - Diagnostics remaining in the Problems panel after a file is closed.
 - Outdated diagnostics when a file or its configuration is changed, or AGLint is disabled while the file is linted.
 - Outdated diagnostics from the in-memory cache when a closed file is changed by another program.
-- Diagnostics of open files not updating when `.aglintignore`, the `aglint` property of the main `package.json`,
+- Diagnostics of open files not updating when `.aglintignore`, the `aglint` property of a `package.json`,
   or a configuration file more than one directory below the workspace folder changes.
 - AGLint being disabled when an LSP client sends only some of the settings.
 - Diagnostics of an open file remaining after the file is deleted from the disk,

@@ -36,6 +36,15 @@ export const CONFIG_FILE_NAMES: ReadonlySet<string> = new Set([
 export const IGNORE_FILE_NAME = '.aglintignore';
 
 /**
+ * Directories in the workspace folder that are created when AGLint is installed.
+ * If `node_modules` already exists, only these show that AGLint is available.
+ */
+export const AGLINT_DIRECTORIES: ReadonlySet<string> = new Set([
+    '/node_modules/@adguard',
+    '/node_modules/@adguard/aglint',
+]);
+
+/**
  * Default document scheme for filtering documents.
  */
 export const DOCUMENT_SCHEME = FileScheme.File;

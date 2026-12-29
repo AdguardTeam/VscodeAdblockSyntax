@@ -6,8 +6,6 @@ import {
     vi,
 } from 'vitest';
 
-import { CONFIG_FILE_NAMES, IGNORE_FILE_NAME } from '../src/constants';
-
 type NotificationHandler = (params: unknown) => void;
 type FinishStart = (error?: Error) => void;
 type StopServer = (client: any) => Promise<void>;
@@ -473,17 +471,38 @@ describe.each([
 });
 
 describe('file watchers', () => {
-    it('should watch the config and ignore files in every directory', async () => {
+    it('should watch the lists and the config files in every directory, and the main node_modules', async () => {
         await activateExtension(FILE_DOCUMENT);
 
-        const pattern = h.state.watchedPatterns.find((watchedPattern) => watchedPattern.includes('.aglintignore'));
-        expect(pattern).toMatch(/^\*\*\/\{.*\}$/);
-        expect(pattern?.slice('**/{'.length, -1).split(',')).toEqual([...CONFIG_FILE_NAMES, IGNORE_FILE_NAME]);
+        const configFiles = [
+            'aglint.config.json',
+            'aglint.config.yaml',
+            'aglint.config.yml',
+            '.aglintrc',
+            '.aglintrc.json',
+            '.aglintrc.yaml',
+            '.aglintrc.yml',
+            '.aglintignore',
+            'package.json',
+        ];
+        expect(h.state.watchedPatterns).toEqual([
+            '**/*.{txt,adblock,ublock,adguard}',
+            `**/{${configFiles.join(',')}}`,
+            'node_modules',
+        ]);
     });
 
     it.each([
         ['file:///project/sub/sub/.aglintignore', true],
+        ['file:///project/sub/package.json', true],
+        ['file:///project/my_node_modules/list.txt', true],
         ['file:///project/node_modules', true],
+        // VSCode encodes the @
+        ['file:///project/node_modules/%40adguard', true],
+        ['file:///project/node_modules/%40adguard/aglint', true],
+        ['file:///project/node_modules/%40adguard/aglint/package.json', false],
+        ['file:///project/node_modules/%40adguard/agtree', false],
+        ['file:///project/sub/node_modules/%40adguard/aglint', false],
         ['file:///project/node_modules/package/.aglintrc.json', false],
         ['file:///project/sub/node_modules/package/list.txt', false],
     ])('should report the change of %s to the server: %s', async (uri, isReported) => {
@@ -496,15 +515,14 @@ describe('file watchers', () => {
     });
 
     it('should report the changes in a workspace folder that is in node_modules', async () => {
-        vi.spyOn(h.folder.uri, 'toString').mockReturnValue('file:///node_modules/project');
-        await activateExtension(FILE_DOCUMENT);
+        h.state.folders = [h.createFolder('/node_modules/project')];
+        await activateExtension(h.createDocument('/node_modules/project/a.txt'));
         const next = vi.fn(async () => {});
         const event = { uri: 'file:///node_modules/project/.aglintignore', type: 1 };
 
         await h.state.clients[0].clientOptions.middleware.workspace.didChangeWatchedFile(event, next);
 
         expect(next).toHaveBeenCalledExactlyOnceWith(event);
-        vi.restoreAllMocks();
     });
 });
 

@@ -18,6 +18,7 @@ import { type LanguageClientOptions } from 'vscode-languageclient/node';
 
 import { AglintClient } from './aglint-client';
 import {
+    AGLINT_DIRECTORIES,
     CLIENT_ID,
     CLIENT_NAME,
     CONFIG_FILE_NAMES,
@@ -192,12 +193,11 @@ function createClientForFolder(
             true, // ignoreChangeEvents
             false, // ignoreDeleteEvents
         ),
-        // Watch AGLint config and ignore files in every directory
+        // Watch AGLint config and ignore files in every directory. A package.json can contain the AGLint config too,
+        // and the main one also changes when AGLint is installed
         Workspace.createFileSystemWatcher(
-            new RelativePattern(folder, `**/{${[...CONFIG_FILE_NAMES, IGNORE_FILE_NAME].join(',')}}`),
+            new RelativePattern(folder, `**/{${[...CONFIG_FILE_NAMES, IGNORE_FILE_NAME, 'package.json'].join(',')}}`),
         ),
-        // Watch package.json ONLY at workspace root for AGLint installation detection and for its AGLint config
-        Workspace.createFileSystemWatcher(new RelativePattern(folder, 'package.json')),
         // Watch node_modules directory itself (creation/deletion) for package installation detection
         Workspace.createFileSystemWatcher(
             new RelativePattern(folder, 'node_modules'),
@@ -226,9 +226,12 @@ function createClientForFolder(
         middleware: {
             workspace: {
                 didChangeWatchedFile: async (event, next) => {
-                    // The node_modules directory itself is watched, but not its content.
-                    // The workspace folder may be in another node_modules directory
-                    if (!event.uri.slice(folder.uri.toString().length).includes('/node_modules/')) {
+                    // The workspace folder may be in another node_modules directory.
+                    // VSCode encodes some characters in the URI, e.g. the @
+                    const path = decodeURIComponent(event.uri.slice(folder.uri.toString().length));
+
+                    // The node_modules directory itself is watched, but not its content, except for AGLint
+                    if (!path.includes('/node_modules/') || AGLINT_DIRECTORIES.has(path)) {
                         await next(event);
                     }
                 },
