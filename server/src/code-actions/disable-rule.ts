@@ -2,7 +2,12 @@
  * @file Code actions for disabling AGLint rules.
  */
 
-import { ConfigCommentRuleParser, HintCommentRuleParser } from '@adguard/agtree';
+import {
+    CommentRuleParser,
+    type ConfigCommentRule,
+    ConfigCommentRuleParser,
+    HintCommentRuleParser,
+} from '@adguard/agtree';
 import {
     CodeAction,
     CodeActionKind,
@@ -10,25 +15,160 @@ import {
     Range,
     TextDocumentEdit,
     TextEdit,
-    uinteger,
 } from 'vscode-languageserver/node';
 import type { TextDocument } from 'vscode-languageserver-textdocument';
 
 import { LF, SPACE } from '../common/constants';
 import type { ServerContext } from '../context/server-context';
 
-import { getPreviousLineText, parseConfigCommentTolerant } from './utils';
+import { getLineText, getPreviousLineText, parseConfigCommentTolerant } from './utils';
 
 /**
- * Get the text of a line without its line break.
+ * Names of the AGLint comments that the quick fixes use.
+ */
+interface CommentCommands {
+    /**
+     * Disables AGLint until it is enabled again.
+     */
+    disable: string;
+
+    /**
+     * Enables AGLint again.
+     */
+    enable: string;
+
+    /**
+     * Disables AGLint for the next line.
+     */
+    disableNextLine: string;
+}
+
+/**
+ * Get the names of the AGLint comments.
+ *
+ * @param context Server context.
+ *
+ * @returns Names of the comments, in lower case.
+ */
+function getCommentCommands(context: ServerContext): CommentCommands {
+    const commentType = context.aglintContext?.aglint.linter.LinterConfigCommentType;
+
+    return {
+        disable: commentType?.Disable ?? 'aglint-disable',
+        enable: commentType?.Enable ?? 'aglint-enable',
+        disableNextLine: commentType?.DisableNextLine ?? 'aglint-disable-next-line',
+    };
+}
+
+/**
+ * Create the text of an AGLint comment.
+ *
+ * @param command Name of the comment.
+ * @param ruleCodes Rule codes, the comment is for all rules without them.
+ *
+ * @returns Text of the comment, without a line break.
+ */
+function createComment(command: string, ruleCodes: (string | number)[]): string {
+    const comment = `!${SPACE}${command}`;
+
+    return ruleCodes.length > 0 ? `${comment}${SPACE}${ruleCodes.join(', ')}` : comment;
+}
+
+/**
+ * Get the comment directly before a line that disables AGLint for the next line.
  *
  * @param textDocument Text document.
  * @param line Line number (0-based).
+ * @param context Server context.
  *
- * @returns Text of the line.
+ * @returns Parsed comment, or null if there is no such comment before the line.
  */
-function getLineText(textDocument: TextDocument, line: number): string {
-    return textDocument.getText(Range.create(line, 0, line, uinteger.MAX_VALUE));
+function getDisableNextLineComment(
+    textDocument: TextDocument,
+    line: number,
+    context: ServerContext,
+): ConfigCommentRule | null {
+    const previousLine = getPreviousLineText(textDocument, line);
+    if (!previousLine) {
+        return null;
+    }
+
+    const comment = parseConfigCommentTolerant(
+        previousLine.trim(),
+        (msg) => context.connection.console.debug(`[lsp] ${msg}`),
+    );
+
+    return comment?.command.value.toLowerCase() === getCommentCommands(context).disableNextLine ? comment : null;
+}
+
+/**
+ * Get the rules that comments with rule codes disable before a line, and that are not enabled again.
+ *
+ * @param textDocument Text document.
+ * @param line Line number (0-based).
+ * @param context Server context.
+ *
+ * @returns Rule codes.
+ */
+function getDisabledRules(textDocument: TextDocument, line: number, context: ServerContext): string[] {
+    const { disable, enable } = getCommentCommands(context);
+    const disabledRules = new Set<string>();
+
+    for (let i = 0; i < line; i += 1) {
+        const comment = parseConfigCommentTolerant(getLineText(textDocument, i));
+        const command = comment?.command.value.toLowerCase();
+
+        if (comment?.params?.type === 'ParameterList') {
+            for (const param of comment.params.children) {
+                if (param && command === disable) {
+                    disabledRules.add(param.value);
+                } else if (param && command === enable) {
+                    disabledRules.delete(param.value);
+                }
+            }
+        } else if (command === enable) {
+            disabledRules.clear();
+        }
+    }
+
+    return [...disabledRules];
+}
+
+/**
+ * Find the first and the last line of a filter rule with its hints.
+ *
+ * @param textDocument Text document.
+ * @param line Line number of the filter rule or one of its hints (0-based).
+ *
+ * @returns Line numbers. The last line is the last hint if there is no filter rule after the hints.
+ */
+function findLinesWithHints(textDocument: TextDocument, line: number): { firstLine: number; lastLine: number } {
+    let firstLine = line;
+    for (let i = line - 1; i >= 0; i -= 1) {
+        const text = getLineText(textDocument, i);
+        if (HintCommentRuleParser.isHintRule(text)) {
+            firstLine = i;
+        } else if (text.trim().length > 0) {
+            break;
+        }
+    }
+
+    // If the problem is in a hint, the filter rule is after it
+    let lastLine = line;
+    for (let i = line; i < textDocument.lineCount; i += 1) {
+        const text = getLineText(textDocument, i);
+        if (HintCommentRuleParser.isHintRule(text)) {
+            lastLine = i;
+        } else if (text.trim().length > 0) {
+            // A hint has no effect on a filter rule after a comment
+            if (!CommentRuleParser.isCommentRule(text)) {
+                lastLine = i;
+            }
+            break;
+        }
+    }
+
+    return { firstLine, lastLine };
 }
 
 /**
@@ -41,7 +181,7 @@ function getLineText(textDocument: TextDocument, line: number): string {
  * @param textDocument Text document.
  * @param line Line number of the problem (0-based).
  * @param context Server context.
- * @param ruleCode Rule code to disable, everything is disabled without it.
+ * @param ruleCodes Rule codes to disable, everything is disabled without them.
  *
  * @returns Edits, or undefined if there is no hint before the line.
  */
@@ -49,51 +189,94 @@ function createEditsAroundHints(
     textDocument: TextDocument,
     line: number,
     context: ServerContext,
-    ruleCode?: string | number,
+    ruleCodes: (string | number)[],
 ): TextEdit[] | undefined {
-    const isHint = (index: number): boolean => HintCommentRuleParser.isHintRule(getLineText(textDocument, index));
-    const isEmpty = (index: number): boolean => getLineText(textDocument, index).trim().length === 0;
-
-    let firstLine = line;
-    for (let i = line - 1; i >= 0 && (isHint(i) || isEmpty(i)); i -= 1) {
-        if (isHint(i)) {
-            firstLine = i;
-        }
-    }
+    const { firstLine, lastLine } = findLinesWithHints(textDocument, line);
 
     if (firstLine === line) {
         return undefined;
     }
 
-    // If the problem is in a hint, the rule is after it
-    let lastLine = line;
-    while (lastLine < textDocument.lineCount - 1 && (isHint(lastLine) || isEmpty(lastLine))) {
-        lastLine += 1;
-    }
-
-    const commentType = context.aglintContext?.aglint.linter.LinterConfigCommentType;
+    const { disable, enable } = getCommentCommands(context);
 
     // A comment for the next line has to stay directly before the hints
-    const previousComment = firstLine > 0
-        ? parseConfigCommentTolerant(getLineText(textDocument, firstLine - 1).trim())
-        : null;
-    const disableNextLineType = commentType?.DisableNextLine ?? 'aglint-disable-next-line';
-    if (previousComment?.command.value.toLowerCase() === disableNextLineType) {
-        firstLine -= 1;
+    const disableLine = getDisableNextLineComment(textDocument, firstLine, context) ? firstLine - 1 : firstLine;
+
+    const commentsAfter = [createComment(enable, ruleCodes)];
+    if (ruleCodes.length === 0) {
+        // A comment that enables everything also enables the rules that the list disabled before
+        const disabledRules = getDisabledRules(textDocument, firstLine, context);
+        if (disabledRules.length > 0) {
+            commentsAfter.push(createComment(disable, disabledRules));
+        }
     }
 
-    const params = ruleCode === undefined ? '' : `${SPACE}${ruleCode}`;
-
     return [
-        TextEdit.insert(
-            Position.create(firstLine, 0),
-            `!${SPACE}${commentType?.Disable ?? 'aglint-disable'}${params}${LF}`,
-        ),
+        TextEdit.insert(Position.create(disableLine, 0), `${createComment(disable, ruleCodes)}${LF}`),
         TextEdit.insert(
             Position.create(lastLine, getLineText(textDocument, lastLine).length),
-            `${LF}!${SPACE}${commentType?.Enable ?? 'aglint-enable'}${params}`,
+            commentsAfter.map((comment) => `${LF}${comment}`).join(''),
         ),
     ];
+}
+
+/**
+ * Create an edit that adds a comment for the next line before a line.
+ *
+ * @param line Line number (0-based).
+ * @param context Server context.
+ * @param ruleCodes Rule codes to disable, everything is disabled without them.
+ *
+ * @returns Edit that adds the comment.
+ */
+function createDisableNextLineEdit(line: number, context: ServerContext, ruleCodes: (string | number)[]): TextEdit {
+    const { disableNextLine } = getCommentCommands(context);
+
+    return TextEdit.insert(Position.create(line, 0), `${createComment(disableNextLine, ruleCodes)}${LF}`);
+}
+
+/**
+ * Create an edit that replaces the comment for the next line before a line.
+ *
+ * @param textDocument Text document.
+ * @param line Line number after the comment (0-based).
+ * @param context Server context.
+ * @param comment Changed comment.
+ *
+ * @returns Edit that replaces the comment.
+ */
+function createCommentChangeEdit(
+    textDocument: TextDocument,
+    line: number,
+    context: ServerContext,
+    comment: ConfigCommentRule,
+): TextEdit {
+    // AGLint 4.0.0-beta.5 and older versions ignore the comment if its name is not in lower case
+    const command = { ...comment.command, value: getCommentCommands(context).disableNextLine };
+
+    return TextEdit.replace(
+        Range.create(line - 1, 0, line - 1, getLineText(textDocument, line - 1).length),
+        ConfigCommentRuleParser.generate({ ...comment, command }),
+    );
+}
+
+/**
+ * Create a quick fix that changes a document.
+ *
+ * @param title Title of the quick fix.
+ * @param textDocument Text document to change.
+ * @param edits Edits of the document.
+ *
+ * @returns Code action with the edits.
+ */
+function createQuickFix(title: string, textDocument: TextDocument, edits: TextEdit[]): CodeAction {
+    const { uri, version } = textDocument;
+
+    return CodeAction.create(
+        title,
+        { documentChanges: [TextDocumentEdit.create({ uri, version }, edits)] },
+        CodeActionKind.QuickFix,
+    );
 }
 
 /**
@@ -110,107 +293,24 @@ export function createDisableAglintAction(
     line: number,
     context: ServerContext,
 ): CodeAction {
-    const action = CodeAction.create('Disable AGLint for this line', CodeActionKind.QuickFix);
+    const title = 'Disable AGLint for this line';
 
-    const editsAroundHints = createEditsAroundHints(textDocument, line, context);
+    const editsAroundHints = createEditsAroundHints(textDocument, line, context, []);
     if (editsAroundHints) {
-        action.edit = {
-            documentChanges: [
-                TextDocumentEdit.create(
-                    { uri: textDocument.uri, version: textDocument.version },
-                    editsAroundHints,
-                ),
-            ],
-        };
-        return action;
+        return createQuickFix(title, textDocument, editsAroundHints);
     }
-
-    // Make '! aglint-disable-next-line' prefix
-    const configCommentType = context.aglintContext?.aglint.linter.LinterConfigCommentType;
-    const disableNextLineType = configCommentType?.DisableNextLine ?? 'aglint-disable-next-line';
-    const aglintDisableNextLinePrefix = `!${SPACE}${disableNextLineType}`;
-
-    if (line === 0) {
-        // If there are no previous lines, just insert the comment before the problematic line
-        action.edit = {
-            documentChanges: [
-                TextDocumentEdit.create(
-                    { uri: textDocument.uri, version: textDocument.version },
-                    [TextEdit.insert(
-                        Position.create(line, 0),
-                        `${aglintDisableNextLinePrefix}${LF}`,
-                    )],
-                ),
-            ],
-        };
-        return action;
-    }
-
-    // If we have previous lines, check if there's already a disable comment
-    const prevLine = getPreviousLineText(textDocument, line);
-    if (!prevLine) {
-        // Shouldn't happen, but handle gracefully
-        action.edit = {
-            documentChanges: [
-                TextDocumentEdit.create(
-                    { uri: textDocument.uri, version: textDocument.version },
-                    [TextEdit.insert(
-                        Position.create(line, 0),
-                        `${aglintDisableNextLinePrefix}${LF}`,
-                    )],
-                ),
-            ],
-        };
-        return action;
-    }
-
-    const commentNode = parseConfigCommentTolerant(
-        prevLine.trim(),
-        (msg) => context.connection.console.debug(`[lsp] ${msg}`),
-    );
-    const previousLine = line - 1;
 
     // If the previous line is '! aglint-disable-next-line some-rule-name', replace it
     // to '! aglint-disable-next-line' - disable AGLint completely for the line
-    if (
-        commentNode
-        && disableNextLineType
-        && commentNode.command.value === disableNextLineType
-        && commentNode.params
-    ) {
-        delete commentNode.params;
+    const comment = getDisableNextLineComment(textDocument, line, context);
+    if (comment?.params) {
+        delete comment.params;
 
-        action.edit = {
-            documentChanges: [
-                TextDocumentEdit.create(
-                    { uri: textDocument.uri, version: textDocument.version },
-                    [TextEdit.replace(
-                        Range.create(
-                            Position.create(previousLine, 0),
-                            Position.create(previousLine, prevLine.length),
-                        ),
-                        ConfigCommentRuleParser.generate(commentNode),
-                    )],
-                ),
-            ],
-        };
-        return action;
+        return createQuickFix(title, textDocument, [createCommentChangeEdit(textDocument, line, context, comment)]);
     }
 
     // Otherwise just insert the comment before the problematic line
-    action.edit = {
-        documentChanges: [
-            TextDocumentEdit.create(
-                { uri: textDocument.uri, version: textDocument.version },
-                [TextEdit.insert(
-                    Position.create(line, 0),
-                    `${aglintDisableNextLinePrefix}${LF}`,
-                )],
-            ),
-        ],
-    };
-
-    return action;
+    return createQuickFix(title, textDocument, [createDisableNextLineEdit(line, context, [])]);
 }
 
 /**
@@ -229,113 +329,26 @@ export function createDisableRuleAction(
     ruleCode: string | number,
     context: ServerContext,
 ): CodeAction {
-    const action = CodeAction.create(
-        `Disable AGLint rule '${ruleCode}' for this line`,
-        CodeActionKind.QuickFix,
-    );
+    const title = `Disable AGLint rule '${ruleCode}' for this line`;
 
-    const editsAroundHints = createEditsAroundHints(textDocument, line, context, ruleCode);
+    const editsAroundHints = createEditsAroundHints(textDocument, line, context, [ruleCode]);
     if (editsAroundHints) {
-        action.edit = {
-            documentChanges: [
-                TextDocumentEdit.create(
-                    { uri: textDocument.uri, version: textDocument.version },
-                    editsAroundHints,
-                ),
-            ],
-        };
-        return action;
+        return createQuickFix(title, textDocument, editsAroundHints);
     }
-
-    // Make '! aglint-disable-next-line' prefix
-    const disableNextLineType = context.aglintContext?.aglint.linter
-        .LinterConfigCommentType.DisableNextLine ?? 'aglint-disable-next-line';
-    const aglintDisableNextLinePrefix = `!${SPACE}${disableNextLineType}`;
-
-    if (line === 0) {
-        // If there are no previous lines, just insert the comment before the problematic line
-        action.edit = {
-            documentChanges: [
-                TextDocumentEdit.create(
-                    { uri: textDocument.uri, version: textDocument.version },
-                    [TextEdit.insert(
-                        Position.create(line, 0),
-                        `${aglintDisableNextLinePrefix}${SPACE}${ruleCode}${LF}`,
-                    )],
-                ),
-            ],
-        };
-        return action;
-    }
-
-    // If we have previous lines, check if there's already a disable comment
-    const prevLine = getPreviousLineText(textDocument, line);
-    if (!prevLine) {
-        // Shouldn't happen, but handle gracefully
-        action.edit = {
-            documentChanges: [
-                TextDocumentEdit.create(
-                    { uri: textDocument.uri, version: textDocument.version },
-                    [TextEdit.insert(
-                        Position.create(line, 0),
-                        `${aglintDisableNextLinePrefix}${SPACE}${ruleCode}${LF}`,
-                    )],
-                ),
-            ],
-        };
-        return action;
-    }
-
-    const commentNode = parseConfigCommentTolerant(
-        prevLine.trim(),
-        (msg) => context.connection.console.debug(`[lsp] ${msg}`),
-    );
-    const previousLine = line - 1;
 
     // If the previous line is '! aglint-disable-next-line some-rule-name', add the new rule
-    if (
-        commentNode
-        && disableNextLineType
-        && commentNode.command.value === disableNextLineType
-        && commentNode.params
-        && commentNode.params.type === 'ParameterList'
-    ) {
-        commentNode.params.children.push({
+    const comment = getDisableNextLineComment(textDocument, line, context);
+    if (comment?.params?.type === 'ParameterList') {
+        comment.params.children.push({
             type: 'Value',
             value: String(ruleCode),
         });
 
-        action.edit = {
-            documentChanges: [
-                TextDocumentEdit.create(
-                    { uri: textDocument.uri, version: textDocument.version },
-                    [TextEdit.replace(
-                        Range.create(
-                            Position.create(previousLine, 0),
-                            Position.create(previousLine, prevLine.length),
-                        ),
-                        ConfigCommentRuleParser.generate(commentNode),
-                    )],
-                ),
-            ],
-        };
-        return action;
+        return createQuickFix(title, textDocument, [createCommentChangeEdit(textDocument, line, context, comment)]);
     }
 
     // Otherwise just insert the comment before the problematic line
-    action.edit = {
-        documentChanges: [
-            TextDocumentEdit.create(
-                { uri: textDocument.uri, version: textDocument.version },
-                [TextEdit.insert(
-                    Position.create(line, 0),
-                    `${aglintDisableNextLinePrefix}${SPACE}${ruleCode}${LF}`,
-                )],
-            ),
-        ],
-    };
-
-    return action;
+    return createQuickFix(title, textDocument, [createDisableNextLineEdit(line, context, [ruleCode])]);
 }
 
 /**
@@ -347,19 +360,5 @@ export function createDisableRuleAction(
  * @returns Code action to remove the rule.
  */
 export function createRemoveRuleAction(textDocument: TextDocument, line: number): CodeAction {
-    const action = CodeAction.create('Remove this rule', CodeActionKind.QuickFix);
-
-    action.edit = {
-        documentChanges: [
-            TextDocumentEdit.create(
-                { uri: textDocument.uri, version: textDocument.version },
-                [TextEdit.del(Range.create(
-                    Position.create(line, 0),
-                    Position.create(line + 1, 0),
-                ))],
-            ),
-        ],
-    };
-
-    return action;
+    return createQuickFix('Remove this rule', textDocument, [TextEdit.del(Range.create(line, 0, line + 1, 0))]);
 }

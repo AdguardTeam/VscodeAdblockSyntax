@@ -5,12 +5,7 @@
 import type { LinterFixCommand, LinterOffsetRange } from '@adguard/aglint/linter';
 import type { ConfigCommentRule } from '@adguard/agtree';
 import { ConfigCommentRuleParser } from '@adguard/agtree';
-import {
-    Position,
-    Range,
-    TextEdit,
-    uinteger,
-} from 'vscode-languageserver/node';
+import { Range, TextEdit, uinteger } from 'vscode-languageserver/node';
 import type { TextDocument } from 'vscode-languageserver-textdocument';
 
 import { getErrorMessage } from '../utils/error';
@@ -71,6 +66,19 @@ export function convertAglintFixToVscodeTextEdit(textDocument: TextDocument, fix
 }
 
 /**
+ * Get the text of a line without its line break.
+ *
+ * @param textDocument Text document.
+ * @param line Line number (0-based).
+ *
+ * @returns Text of the line.
+ */
+export function getLineText(textDocument: TextDocument, line: number): string {
+    // Note: we do not know the length of the line, so we use the max value
+    return textDocument.getText(Range.create(line, 0, line, uinteger.MAX_VALUE));
+}
+
+/**
  * Get previous line text from document.
  *
  * @param textDocument Text document.
@@ -79,16 +87,5 @@ export function convertAglintFixToVscodeTextEdit(textDocument: TextDocument, fix
  * @returns Previous line text or undefined if line is 0.
  */
 export function getPreviousLineText(textDocument: TextDocument, line: number): string | undefined {
-    if (line === 0) {
-        return undefined;
-    }
-
-    const previousLine = line - 1;
-    return textDocument.getText(
-        Range.create(
-            Position.create(previousLine, 0),
-            // Note: we do not know the length of the previous line, so we use the max value
-            Position.create(previousLine, uinteger.MAX_VALUE),
-        ),
-    );
+    return line === 0 ? undefined : getLineText(textDocument, line - 1);
 }

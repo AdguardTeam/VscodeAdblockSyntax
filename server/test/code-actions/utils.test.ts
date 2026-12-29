@@ -8,6 +8,7 @@ import { TextDocument } from 'vscode-languageserver-textdocument';
 import {
     convertAglintFixToVscodeTextEdit,
     convertAglintOffsetRangeToVscodeRange,
+    getLineText,
     getPreviousLineText,
     parseConfigCommentTolerant,
 } from '../../src/code-actions/utils';
@@ -175,6 +176,14 @@ describe('convertAglintFixToVscodeTextEdit', () => {
         const textEdit = convertAglintFixToVscodeTextEdit(document, fix);
 
         expect(textEdit.newText).toBe('first line');
+    });
+});
+
+describe('getLineText', () => {
+    it('should return the text of a line without its line break', () => {
+        const document = TextDocument.create('file:///test.txt', 'text', 1, 'line 0\r\n\n\tline 2 ');
+
+        expect([0, 1, 2].map((line) => getLineText(document, line))).toEqual(['line 0', '', '\tline 2 ']);
     });
 });
 
