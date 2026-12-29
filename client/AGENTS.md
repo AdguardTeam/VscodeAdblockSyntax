@@ -64,6 +64,7 @@ client/
 │       └── status-parser.ts      # Parses aglint/status notification params
 └── tests/
     ├── __mocks__/vscode.ts       # Mock VSCode API for tests
+    ├── vscode-version.test.ts    # Lowest supported version of VSCode
     ├── workspace-folders.test.ts
     └── utils/                    # Unit tests mirroring src/utils
 ```

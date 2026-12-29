@@ -2,6 +2,8 @@
  * @file Tests for package manager utilities.
  */
 
+import { spawnSync } from 'node:child_process';
+
 import {
     describe,
     expect,
@@ -172,6 +174,27 @@ describe('findGlobalPathForPackageManager', () => {
         // Tracer may or may not be called depending on system state
         // Just verify it doesn't throw
         expect(Array.isArray(traces)).toBe(true);
+    });
+
+    it('should not wait for a package manager without a limit', async () => {
+        await findGlobalPathForPackageManager(PNPM);
+
+        expect(spawnSync).toHaveBeenLastCalledWith(
+            expect.stringMatching(/^pnpm/),
+            ['root', '-g'],
+            expect.objectContaining({ timeout: 5000, killSignal: 'SIGKILL' }),
+        );
+    });
+
+    it('should ignore the output of a command that failed, and log the reason', async () => {
+        vi.mocked(spawnSync).mockReturnValueOnce({
+            stdout: '/partial/path',
+            error: new Error('spawnSync pnpm ETIMEDOUT'),
+        } as unknown as ReturnType<typeof spawnSync>);
+        const tracer = vi.fn();
+
+        expect(await findGlobalPathForPackageManager(PNPM, tracer)).toBeUndefined();
+        expect(tracer).toHaveBeenCalledWith(expect.stringContaining('ETIMEDOUT'));
     });
 
     it('should return undefined for unknown package manager', async () => {

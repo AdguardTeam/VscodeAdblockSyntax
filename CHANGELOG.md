@@ -13,13 +13,15 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 
 ### Changed
 
-- Lowest supported version of VSCode is 1.91, because linting does not start in older versions.
+- Raised the lowest supported version of VSCode to 1.91, because linting does not start in older versions.
 
 ### Deprecated
 
 ### Removed
 
 ### Fixed
+
+- Language server stopped responding while it waited for a package manager that hangs.
 
 ### Security
 

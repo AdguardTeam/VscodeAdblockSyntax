@@ -37,7 +37,7 @@ catalogs:
       specifier: ^7.7.1
       version: 7.7.1
     '@types/vscode':
-      specifier: ~1.91.0
+      specifier: 1.91.0
       version: 1.91.0
     '@typescript-eslint/eslint-plugin':
       specifier: ^7.5.0
@@ -276,12 +276,18 @@ importers:
       '@rspack/core':
         specifier: 'catalog:'
         version: 1.6.7
+      '@types/semver':
+        specifier: 'catalog:'
+        version: 7.7.1
       '@types/vscode':
         specifier: 'catalog:'
         version: 1.91.0
       rimraf:
         specifier: 'catalog:'
         version: 6.1.2
+      semver:
+        specifier: 'catalog:'
+        version: 7.7.3
       tsc-files:
         specifier: 'catalog:'
         version: 1.1.4(typescript@5.9.3)

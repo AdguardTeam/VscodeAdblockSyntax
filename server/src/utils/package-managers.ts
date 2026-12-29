@@ -8,6 +8,11 @@ import { isAbsolute, join } from 'node:path';
  */
 const isWindows = os.platform() === 'win32';
 
+/**
+ * Maximum time in milliseconds to wait for a package manager. The server cannot do anything else in this time.
+ */
+const COMMAND_TIMEOUT = 5000;
+
 export type TraceFunction = (message: string) => void;
 
 export const NPM = 'npm' as const;
@@ -37,6 +42,9 @@ function run(command: string, args: string[], tracer?: TraceFunction): string | 
     const options: SpawnSyncOptionsWithStringEncoding = {
         encoding: 'utf8',
         env,
+        timeout: COMMAND_TIMEOUT,
+        // Without this, a command that ignores the default signal would still block the server
+        killSignal: 'SIGKILL',
     };
 
     // On Windows, use .cmd extension and shell
@@ -49,7 +57,12 @@ function run(command: string, args: string[], tracer?: TraceFunction): string | 
     const handler = () => {};
     try {
         process.on('SIGPIPE', handler);
-        const { stdout } = spawnSync(cmd, args, options);
+        const { stdout, error } = spawnSync(cmd, args, options);
+
+        // E.g. the package manager is not installed, or it did not finish in time
+        if (error) {
+            throw error;
+        }
 
         if (!stdout) {
             if (tracer) {

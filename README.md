@@ -53,6 +53,8 @@
 
 ## 📦 Installation
 
+The extension needs VSCode 1.91 or newer, or an editor that is based on such a version.
+
 ### Quick Install
 
 1. Open VSCode
