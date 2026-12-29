@@ -2,7 +2,7 @@
  * @file Code actions that fix every auto-fixable problem of a document.
  */
 
-import { FIX_ALL_ACTION_KIND } from '@vscode-adblock-syntax/shared';
+import { AGLINT_STATUS_NOTIFICATION, FIX_ALL_ACTION_KIND } from '@vscode-adblock-syntax/shared';
 import {
     CodeAction,
     CodeActionKind,
@@ -44,7 +44,7 @@ async function createFixAllEdit(uri: string, context: ServerContext): Promise<Wo
     if (context.settings.enableAglint && context.aglintLoadingFailed) {
         connection.console.error(`[lsp] AGLint could not be loaded, so it cannot fix the document: ${uri}`);
         // This is not an error of the document: only the next start of AGLint can reset it, linting cannot
-        await connection.sendNotification('aglint/status', { error: 'AGLint could not be loaded' });
+        await connection.sendNotification(AGLINT_STATUS_NOTIFICATION, { error: 'AGLint could not be loaded' });
         return undefined;
     }
 

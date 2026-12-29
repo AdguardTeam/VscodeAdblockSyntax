@@ -57,7 +57,8 @@ shared/
 │   ├── index.ts             # Public entry point (re-exports the public API)
 │   ├── aglint-package.ts    # Name of the AGLint package
 │   ├── code-action-kind.ts  # Kind of the fix-all code action
-│   └── file-scheme.ts       # FileScheme enum (file, untitled)
+│   ├── file-scheme.ts       # FileScheme enum (file, untitled)
+│   └── notifications.ts     # Names of the custom LSP notifications
 └── test/                    # Vitest tests (placeholder)
 ```
 

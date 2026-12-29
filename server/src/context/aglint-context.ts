@@ -1,13 +1,8 @@
-import type {
-    Debug,
-    FileSystemAdapter,
-    LinterTree,
-    PathAdapter,
-} from '@adguard/aglint/cli';
-import type { Connection, TextDocuments } from 'vscode-languageserver/node';
-import type { TextDocument } from 'vscode-languageserver-textdocument';
+import type { Debug, FileSystemAdapter, LinterTree } from '@adguard/aglint/cli';
+import type { Connection } from 'vscode-languageserver/node';
 
-import { LSPFileSystemAdapter } from '../adapters/fs';
+import { createLspFileSystemAdapter } from '../adapters/fs';
+import type { OpenDocuments } from '../adapters/open-documents';
 import type { LoadedAglint } from '../loaders/aglint';
 import { loadAglintModule } from '../loaders/aglint';
 
@@ -31,11 +26,6 @@ export class AglintContext {
     public fsAdapter: FileSystemAdapter;
 
     /**
-     * Path adapter.
-     */
-    public pathAdapter: PathAdapter;
-
-    /**
      * Linter tree.
      */
     public linterTree: LinterTree;
@@ -46,20 +36,17 @@ export class AglintContext {
      * @param aglint Loaded AGLint module.
      * @param debuggerInstance Debug instance.
      * @param fsAdapter File system adapter.
-     * @param pathAdapter Path adapter.
      * @param linterTree Linter tree.
      */
     constructor(
         aglint: LoadedAglint,
         debuggerInstance: Debug,
         fsAdapter: FileSystemAdapter,
-        pathAdapter: PathAdapter,
         linterTree: LinterTree,
     ) {
         this.aglint = aglint;
         this.debuggerInstance = debuggerInstance;
         this.fsAdapter = fsAdapter;
-        this.pathAdapter = pathAdapter;
         this.linterTree = linterTree;
     }
 
@@ -67,7 +54,7 @@ export class AglintContext {
      * Create and initialize a new AGLint context.
      *
      * @param connection Language server connection.
-     * @param documents Text document manager.
+     * @param openDocuments Open documents by their path.
      * @param root Workspace root path.
      * @param enableDebug Whether to enable debug logging.
      *
@@ -75,7 +62,7 @@ export class AglintContext {
      */
     public static async create(
         connection: Connection,
-        documents: TextDocuments<TextDocument>,
+        openDocuments: OpenDocuments,
         root: string,
         enableDebug: boolean,
     ): Promise<AglintContext | undefined> {
@@ -89,7 +76,7 @@ export class AglintContext {
         connection.console.info(`[lsp] AGLint module loaded from ${aglint.modulePath} (version: ${aglint.version})`);
 
         const pathAdapter = new aglint.cli.NodePathAdapter();
-        const fsAdapter = new LSPFileSystemAdapter(documents);
+        const fsAdapter = createLspFileSystemAdapter(aglint.cli, openDocuments);
 
         const debuggerInstance = new aglint.cli.Debug({
             enabled: enableDebug,
@@ -125,6 +112,6 @@ export class AglintContext {
             debuggerInstance.module('linter-tree'),
         );
 
-        return new AglintContext(aglint, debuggerInstance, fsAdapter, pathAdapter, linterTree);
+        return new AglintContext(aglint, debuggerInstance, fsAdapter, linterTree);
     }
 }
