@@ -1,6 +1,6 @@
 import { join } from 'node:path';
 
-import { FileScheme } from '@vscode-adblock-syntax/shared';
+import { AGLINT_PACKAGE_NAME, FileScheme } from '@vscode-adblock-syntax/shared';
 import {
     commands,
     type ExtensionContext,
@@ -171,9 +171,9 @@ function createClientForFolder(folder: WorkspaceFolder, serverModule: string): L
         outputChannel,
 
         synchronize: {
-            // File watchers are configured to explicitly avoid node_modules.
             // VSCode's createFileSystemWatcher respects 'files.watcherExclude' by default,
             // but we also structure patterns to be explicit about what we want to watch.
+            // In node_modules, we only need the folders of AGLint, see the last watchers.
             fileEvents: [
                 // Watch filter list files (but ignore changes, only watch create/delete)
                 // Pattern avoids node_modules by using VSCode's default exclusions
@@ -207,6 +207,12 @@ function createClientForFolder(folder: WorkspaceFolder, serverModule: string): L
                     false, // ignoreChangeEvents
                     false, // ignoreDeleteEvents
                 ),
+                // If node_modules already exists, only its content changes when AGLint is installed,
+                // so watch the @adguard folder and the aglint folder in it.
+                // VSCode does not exclude node_modules if the pattern has no path separators.
+                ...AGLINT_PACKAGE_NAME.split('/').map((name, index, names) => Workspace.createFileSystemWatcher(
+                    new RelativePattern(join(rootFs, 'node_modules', ...names.slice(0, index)), name),
+                )),
             ],
         },
 
