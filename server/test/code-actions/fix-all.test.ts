@@ -16,7 +16,8 @@ import { TextDocument } from 'vscode-languageserver-textdocument';
 
 import { handleCodeAction, handleCodeActionResolve } from '../../src/code-actions';
 import { ServerContext } from '../../src/context/server-context';
-import { lintFile, updateLintingStatus } from '../../src/linting/orchestration';
+import { registerEventHandlers } from '../../src/handlers/event-handlers';
+import { lintFile } from '../../src/linting/orchestration';
 import { importModule } from '../../src/utils/import';
 import { createMockServerContext } from '../helpers';
 
@@ -53,6 +54,7 @@ describe('fix all code actions', () => {
     let document: TextDocument;
     let context: ServerContext;
     let fix: ReturnType<typeof vi.fn>;
+    let isOpen: boolean;
 
     /**
      * Request code actions for the document.
@@ -86,11 +88,40 @@ describe('fix all code actions', () => {
         return TextDocument.applyEdits(document, edits as any);
     };
 
+    /**
+     * Close the document, and call the handler that the server registers for this event.
+     */
+    const closeDocument = async (): Promise<void> => {
+        const onDidClose = vi.fn();
+        const connection = {
+            ...context.connection,
+            onDidChangeConfiguration: vi.fn(),
+            onDidChangeWatchedFiles: vi.fn(),
+            onInitialized: vi.fn(),
+        };
+        registerEventHandlers(connection as any, { onDidChangeContent: vi.fn(), onDidClose } as any, context);
+
+        isOpen = false;
+        await onDidClose.mock.calls[0][0]({ document });
+    };
+
+    /**
+     * Get the statuses that were sent to the client.
+     *
+     * @returns Parameters of the notifications.
+     */
+    const getStatuses = (): unknown[] => vi.mocked(context.connection.sendNotification).mock.calls
+        .map(([method, params]: unknown[]) => {
+            expect(method).toBe('aglint/status');
+            return params;
+        });
+
     beforeEach(() => {
+        isOpen = true;
         document = TextDocument.create(URI, 'adblock', 1, SOURCE);
         fix = vi.fn(linter.lintWithFixes);
         context = createMockServerContext({
-            documents: { get: (uri: string) => (uri === URI ? document : undefined) } as any,
+            documents: { get: (uri: string) => (uri === URI && isOpen ? document : undefined) } as any,
             aglintContext: {
                 aglint: {
                     linter: { ...linter, lintWithFixes: fix },
@@ -203,7 +234,7 @@ describe('fix all code actions', () => {
         it.each([
             ['the document is linted', () => lintFile(document, context, context.connection)],
             ['the document is fixed', () => requestActions(['source.fixAll.aglint'])],
-            ['the document is closed', () => updateLintingStatus(URI, undefined, context, context.connection)],
+            ['the document is closed', closeDocument],
         ])('should be reset once when %s', async (_, run) => {
             await requestActions(['source.fixAll.aglint']);
             expect(vi.mocked(context.connection.sendNotification).mock.calls).toEqual([ERROR_STATUS]);
@@ -212,6 +243,15 @@ describe('fix all code actions', () => {
             await run();
 
             expect(vi.mocked(context.connection.sendNotification).mock.calls).toEqual([ERROR_STATUS, OK_STATUS]);
+        });
+
+        it('should show that AGLint is disabled if the document is closed after that', async () => {
+            await requestActions(['source.fixAll.aglint']);
+            context.settings.enableAglint = false;
+
+            await closeDocument();
+
+            expect(getStatuses()).toEqual([{ error: 'Invalid fix range' }, { aglintEnabled: false }]);
         });
 
         it('should be kept while AGLint fails for another document', async () => {
@@ -223,6 +263,59 @@ describe('fix all code actions', () => {
 
             expect(vi.mocked(context.connection.sendNotification).mock.calls).toEqual([ERROR_STATUS]);
             expect([...context.failedDocuments]).toEqual([otherUri]);
+        });
+    });
+
+    describe('status after the document changes while AGLint runs', () => {
+        const changeDocument = (): void => {
+            // The text document manager updates the documents in place
+            TextDocument.update(document, [{ text: 'new text' }], 2);
+        };
+
+        it('should keep the error of the new text if the old text is fixed', async () => {
+            vi.mocked(context.aglintContext!.linterTree.isIgnored)
+                .mockResolvedValueOnce(false)
+                .mockRejectedValueOnce(new Error('Invalid config'));
+            fix.mockImplementationOnce(async (options) => {
+                changeDocument();
+                await lintFile(document, context, context.connection);
+                return linter.lintWithFixes(options);
+            });
+
+            expect(await requestActions(['source.fixAll.aglint'])).toEqual([]);
+            expect(getStatuses()).toEqual([{ error: 'Invalid config' }]);
+        });
+
+        it.each([
+            ['changed', changeDocument],
+            ['closed', closeDocument],
+            ['closed and opened again', async () => {
+                await closeDocument();
+                document = TextDocument.create(URI, 'adblock', 1, SOURCE);
+                isOpen = true;
+            }],
+        ])('should not get the error of a fix if the document is %s', async (_, change) => {
+            fix.mockImplementationOnce(async () => {
+                await change();
+                throw new Error('Invalid fix range');
+            });
+
+            expect(await requestActions(['source.fixAll.aglint'])).toEqual([]);
+            expect(fix).toHaveBeenCalledOnce();
+            expect(getStatuses()).toEqual([]);
+            expect(context.failedDocuments.size).toBe(0);
+        });
+
+        it('should not get the error of a linting if the document is closed', async () => {
+            vi.mocked(context.aglintContext!.linterTree.isIgnored).mockImplementationOnce(async () => {
+                await closeDocument();
+                throw new Error('Invalid config');
+            });
+
+            await lintFile(document, context, context.connection);
+
+            expect(getStatuses()).toEqual([]);
+            expect(context.failedDocuments.size).toBe(0);
         });
     });
 
@@ -250,13 +343,21 @@ describe('fix all code actions', () => {
         ]);
     });
 
-    describe('while AGLint is loading', () => {
+    describe('with the real server context', () => {
         let loadingContext: ServerContext;
 
         beforeEach(() => {
             loadingContext = new ServerContext(context.connection, context.documents);
             loadingContext.setWorkspaceRoot('/test/workspace');
             loadingContext.setAglintLoading(true);
+        });
+
+        it('should fix the document without waiting if AGLint is already loaded', async () => {
+            loadingContext.updateAglintContext(context.aglintContext);
+            loadingContext.setAglintLoading(false);
+            context = loadingContext;
+
+            expect(applyAction((await requestActions(['source.fixAll.aglint']))[0])).toBe(FIXED);
         });
 
         it('should wait and fix the document after that', async () => {
@@ -276,13 +377,20 @@ describe('fix all code actions', () => {
             expect(applyAction((await request)[0])).toBe(FIXED);
         });
 
-        it('should wait and report if AGLint could not be loaded', async () => {
+        it.each([
+            ['after', (): void => {
+                loadingContext.setAglintLoading(false);
+                loadingContext.setAglintLoadingFailed(true);
+            }],
+            ['before', (): void => {
+                loadingContext.setAglintLoadingFailed(true);
+                loadingContext.setAglintLoading(false);
+            }],
+        ])('should wait and report if the failure is set %s the end of the loading', async (_, failLoading) => {
             context = loadingContext;
             const request = requestActions(['source.fixAll.aglint']);
 
-            // The flags are set in this order when the loading fails
-            loadingContext.setAglintLoading(false);
-            loadingContext.setAglintLoadingFailed(true);
+            failLoading();
 
             expect(await request).toEqual([]);
             expect(context.connection.sendNotification).toHaveBeenCalledExactlyOnceWith(

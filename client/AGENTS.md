@@ -121,9 +121,11 @@ The client is a thin VSCode integration layer. Principles:
 - **Dependency Direction** — depend only on `vscode`, `vscode-languageclient`,
   and `@vscode-adblock-syntax/shared`; never import from `server`.
 - **Explicit Boundaries** — the only channel to the server is LSP; the only
-  channel to the user is the VSCode API (status bar, output channels).
+  channel to the user is the VSCode API (status bar, output channels, messages
+  of the fix-all command).
 - **Data Flow Clarity** — document events → middleware filter (file-in-folder)
-  → server; `aglint/status` notifications → status bar.
+  → server; `aglint/status` notifications → status bar and the messages of the
+  fix-all command.
 - **Make Invalid States Impossible** — validate notification payloads
   (`parseStatusParams`) before using them.
 - **Observability Built-in** — each client gets a VSCode `LogOutputChannel`,

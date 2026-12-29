@@ -66,7 +66,7 @@ export class ServerContext {
     public aglintLoading = false;
 
     /**
-     * URIs of the open documents whose last linting failed.
+     * URIs of the open documents whose last linting or fix failed.
      */
     public readonly failedDocuments = new Set<string>();
 

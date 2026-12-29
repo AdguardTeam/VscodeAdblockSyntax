@@ -28,6 +28,7 @@ vi.mock('vscode', () => ({
     Range: vi.fn(),
     window: {
         activeTextEditor: undefined,
+        showErrorMessage: vi.fn(),
         showInformationMessage: vi.fn(),
         showWarningMessage: vi.fn(),
     },
@@ -41,7 +42,6 @@ describe('registerFixAllCommand', () => {
     const document = {
         uri: 'file:///project/a.txt',
         version: 1,
-        lineCount: 3,
         isUntitled: false,
     };
     const getStatus = vi.fn();
@@ -65,6 +65,7 @@ describe('registerFixAllCommand', () => {
         document.version = 1;
         document.isUntitled = false;
         vi.mocked(Workspace.getWorkspaceFolder).mockReturnValue({} as any);
+        vi.mocked(Workspace.applyEdit).mockResolvedValue(true);
         (Window as any).activeTextEditor = { document };
     });
 
@@ -93,6 +94,16 @@ describe('registerFixAllCommand', () => {
         expect(Range).toHaveBeenCalledExactlyOnceWith(0, 0, 0, 0);
         expect(Workspace.applyEdit).toHaveBeenCalledExactlyOnceWith(edit);
         expect(Window.showInformationMessage).not.toHaveBeenCalled();
+        expect(Window.showWarningMessage).not.toHaveBeenCalled();
+    });
+
+    it('should tell the user if VSCode cannot apply the fixes', async () => {
+        vi.mocked(commands.executeCommand).mockResolvedValue([fixAllAction]);
+        vi.mocked(Workspace.applyEdit).mockResolvedValue(false);
+
+        await runCommand();
+
+        expect(Window.showWarningMessage).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('could not apply'));
     });
 
     it.each([
@@ -169,7 +180,7 @@ describe('registerFixAllCommand', () => {
     });
 
     it.each([
-        ['open the output if the user selects the button', 'Show Output', [['aglint.showOutputChannel']]],
+        ['open the output if the user selects the button', 'Show Output', [['aglint.showOutputChannel', document.uri]]],
         ['not open the output if the user closes the warning', undefined, []],
     ])('should %s', async (_, selected, expectedCalls) => {
         vi.mocked(commands.executeCommand).mockResolvedValue([]);
@@ -183,10 +194,16 @@ describe('registerFixAllCommand', () => {
         expect(vi.mocked(commands.executeCommand).mock.calls.slice(1)).toEqual(expectedCalls);
     });
 
-    it('should not hide the other errors of the request', async () => {
-        vi.mocked(commands.executeCommand).mockRejectedValue(new Error('Unexpected'));
+    it.each([
+        ['the request', () => vi.mocked(commands.executeCommand).mockRejectedValue(new Error('Canceled'))],
+        ['the edit', () => vi.mocked(Workspace.applyEdit).mockRejectedValue(new Error('Canceled'))],
+    ])('should tell the user if VSCode cancels %s without a change in the file', async (_, cancel) => {
+        vi.mocked(commands.executeCommand).mockResolvedValue([fixAllAction]);
+        cancel();
 
-        await expect(runCommand()).rejects.toThrow('Unexpected');
+        await runCommand();
+
+        expect(Window.showErrorMessage).toHaveBeenCalledExactlyOnceWith('This file could not be fixed: Canceled');
         expect(Window.showInformationMessage).not.toHaveBeenCalled();
     });
 
@@ -205,6 +222,7 @@ describe('registerFixAllCommand', () => {
         await runCommand();
 
         expect(Workspace.applyEdit).not.toHaveBeenCalled();
+        expect(Window.showErrorMessage).not.toHaveBeenCalled();
         expect(Window.showInformationMessage).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('was changed'));
     });
 

@@ -424,10 +424,11 @@ export function activate(context: ExtensionContext) {
     context.subscriptions.push(
         statusBarItem,
         registerFixAllCommand(getStatus),
-        commands.registerCommand(SHOW_OUTPUT_COMMAND, () => {
-            const activeUri = Window.activeTextEditor?.document?.uri;
-            if (activeUri) {
-                const folder = Workspace.getWorkspaceFolder(activeUri);
+        // Without a URI, it shows the output for the active document
+        commands.registerCommand(SHOW_OUTPUT_COMMAND, (documentUri?: Uri) => {
+            const uri = documentUri ?? Window.activeTextEditor?.document?.uri;
+            if (uri) {
+                const folder = Workspace.getWorkspaceFolder(uri);
                 if (folder) {
                     const outer = getOuterMostWorkspaceFolder(folder);
                     const key = outer.uri.toString();

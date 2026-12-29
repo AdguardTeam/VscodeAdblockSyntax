@@ -26,10 +26,11 @@ const SHOW_OUTPUT_BUTTON = 'Show Output';
  * Show a warning with a button that opens the output of AGLint.
  *
  * @param message Text of the warning.
+ * @param uri URI of the document. Another one may be active when the user selects the button.
  */
-async function showWarning(message: string): Promise<void> {
+async function showWarning(message: string, uri: Uri): Promise<void> {
     if (await Window.showWarningMessage(message, SHOW_OUTPUT_BUTTON) === SHOW_OUTPUT_BUTTON) {
-        await commands.executeCommand(SHOW_OUTPUT_COMMAND);
+        await commands.executeCommand(SHOW_OUTPUT_COMMAND, uri);
     }
 }
 
@@ -47,7 +48,7 @@ function showNoFixesMessage(document: TextDocument, status: AglintStatus | undef
 
     // The server sends its first status when it starts
     if (!status) {
-        showWarning('AGLint has not started yet, so it cannot fix this file.');
+        showWarning('AGLint has not started yet, so it cannot fix this file.', document.uri);
         return;
     }
 
@@ -58,7 +59,7 @@ function showNoFixesMessage(document: TextDocument, status: AglintStatus | undef
 
     // The error may belong to another file of the folder, so we only know that something went wrong
     if (status.error !== undefined) {
-        showWarning('AGLint reported an error, so it may not have fixed this file.');
+        showWarning('AGLint reported an error, so it may not have fixed this file.', document.uri);
         return;
     }
 
@@ -109,7 +110,9 @@ async function fixActiveDocument(getStatus: (uri: Uri) => AglintStatus | undefin
         return;
     }
 
-    await Workspace.applyEdit(edit);
+    if (!await Workspace.applyEdit(edit)) {
+        Window.showWarningMessage('VSCode could not apply the AGLint fixes to this file.');
+    }
 }
 
 /**
@@ -120,5 +123,13 @@ async function fixActiveDocument(getStatus: (uri: Uri) => AglintStatus | undefin
  * @returns Disposable that unregisters the command.
  */
 export function registerFixAllCommand(getStatus: (uri: Uri) => AglintStatus | undefined): Disposable {
-    return commands.registerCommand(FIX_ALL_COMMAND, () => fixActiveDocument(getStatus));
+    return commands.registerCommand(FIX_ALL_COMMAND, async () => {
+        try {
+            await fixActiveDocument(getStatus);
+        } catch (error: unknown) {
+            // VSCode does not show an error if it cancels something, and that may happen without a change in the file
+            const message = error instanceof Error ? error.message : String(error);
+            Window.showErrorMessage(`This file could not be fixed: ${message}`);
+        }
+    });
 }

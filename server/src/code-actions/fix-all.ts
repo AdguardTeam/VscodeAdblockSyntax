@@ -51,13 +51,15 @@ async function createFixAllEdit(uri: string, context: ServerContext): Promise<Wo
     // The text document manager updates the document in place, but the offsets must belong to the linted text
     const { languageId, version } = textDocument;
     const snapshot = TextDocument.create(uri, languageId, version, textDocument.getText());
+    // The user may change, close or reopen the document while AGLint runs
+    const isOutdated = (): boolean => context.documents.get(uri) !== textDocument || textDocument.version !== version;
     let errorMessage: string | undefined;
 
     try {
         const fixedText = await getFixedText(snapshot, context);
 
         // Do not overwrite what the user typed in the meantime
-        if (fixedText === undefined || context.documents.get(uri)?.version !== version) {
+        if (fixedText === undefined || isOutdated()) {
             return undefined;
         }
 
@@ -73,8 +75,11 @@ async function createFixAllEdit(uri: string, context: ServerContext): Promise<Wo
 
         return undefined;
     } finally {
-        // The client has to know about an error before it gets the answer, or it says that there is nothing to fix
-        await updateLintingStatus(uri, errorMessage, context, connection);
+        // The result of an old text must not replace the status of the current one
+        if (!isOutdated()) {
+            // The client has to know about an error before it gets the answer, or it says that there is nothing to fix
+            await updateLintingStatus(uri, errorMessage, context, connection);
+        }
     }
 }
 
