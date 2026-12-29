@@ -42,6 +42,11 @@ export class AglintClient extends LanguageClient {
     private isReleased = false;
 
     /**
+     * Last start of the server.
+     */
+    private lastStart: Promise<void> | undefined;
+
+    /**
      * Creates a language client.
      *
      * @param id ID of the client.
@@ -94,7 +99,8 @@ export class AglintClient extends LanguageClient {
         const { closeCount } = this;
 
         try {
-            await super.start();
+            this.lastStart = super.start();
+            await this.lastStart;
         } catch (error: unknown) {
             // The library only decides about a restart if there was a connection to the server, see `handleClose`.
             // There is none, for example, if the process of the server cannot be created
@@ -128,16 +134,21 @@ export class AglintClient extends LanguageClient {
 
     /**
      * Stop the server and dispose the resources of the client. The output channel is kept.
-     * If the server is still starting or cannot be stopped, the library terminates its process two seconds later.
+     * A starting server is stopped after it has started, because the library cannot stop it earlier.
      *
-     * @throws If the server is still starting, or if it cannot be stopped.
+     * @throws If the server cannot be stopped.
      */
     public async release(): Promise<void> {
         this.isReleased = true;
         this.resources.splice(0).forEach((resource) => resource.dispose());
 
-        // There is nothing to stop, and the library would throw an error
-        if (!this.hasFailed()) {
+        if (this.state === State.Starting) {
+            // `start` handles the error
+            await this.lastStart?.catch(() => {});
+        }
+
+        // Otherwise there is nothing to stop, and the library would throw an error
+        if (this.state === State.Running) {
             await this.stop();
         }
     }

@@ -221,7 +221,7 @@ describe('pullSettings', () => {
 
             expect(AglintContext.create).toHaveBeenCalledWith(
                 connection,
-                context.documents,
+                context.openDocuments,
                 context.workspaceRoot,
                 context.initialDebugMode,
             );

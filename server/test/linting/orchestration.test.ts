@@ -15,6 +15,7 @@ import {
 } from 'vitest';
 import { TextDocument } from 'vscode-languageserver-textdocument';
 
+import type { ServerContext } from '../../src/context/server-context';
 import { LINT_FILE_DEBOUNCE_DELAY } from '../../src/linting/helpers';
 import { createDebouncedLintFile, lintFile, updateLintingStatus } from '../../src/linting/orchestration';
 import { createMockConnection, createMockServerContext } from '../helpers';
@@ -63,11 +64,26 @@ const createMockAglintContext = () => ({
     },
 }) as any;
 
+/**
+ * Creates a mock server context with a mock AGLint context.
+ *
+ * @param documents Open documents.
+ * @param aglintContext Mock AGLint context.
+ *
+ * @returns Mock server context.
+ */
+const createContext = (documents: TextDocument[], aglintContext = createMockAglintContext()) => (
+    createMockServerContext({
+        aglintContext,
+        documents: { get: vi.fn((uri) => documents.find((document) => document.uri === uri)) } as any,
+    })
+);
+
 describe('lintFile', () => {
     it('should send the diagnostics of the document', async () => {
         const connection = createMockConnection();
-        const context = createMockServerContext({ aglintContext: createMockAglintContext() });
         const document = createDocument('a.txt');
+        const context = createContext([document]);
 
         await lintFile(document, context, connection);
 
@@ -82,8 +98,8 @@ describe('lintFile', () => {
         const aglintContext = createMockAglintContext();
         aglintContext.fsAdapter.exists.mockResolvedValue(false);
         aglintContext.linterTree.isIgnored.mockRejectedValue(new Error('ENOENT: no such file or directory'));
-        const context = createMockServerContext({ aglintContext });
         const document = createDocument('deleted.txt');
+        const context = createContext([document], aglintContext);
 
         await lintFile(document, context, connection);
 
@@ -97,7 +113,7 @@ describe('lintFile', () => {
         const aglintContext = createMockAglintContext();
         aglintContext.linterTree.isIgnored.mockRejectedValue(error);
         const document = createDocument('a.txt');
-        const context = createMockServerContext({ aglintContext, documents: { get: () => document } as any });
+        const context = createContext([document], aglintContext);
 
         await expect(lintFile(document, context, connection)).resolves.toBeUndefined();
 
@@ -105,6 +121,118 @@ describe('lintFile', () => {
         expect(connection.console.error).toHaveBeenCalledWith(expect.stringContaining(error.message));
         expect(connection.sendNotification).toHaveBeenCalledExactlyOnceWith(AGLINT_STATUS_NOTIFICATION, {
             error: error.message,
+        });
+    });
+
+    it('should not lint a closed document', async () => {
+        const connection = createMockConnection();
+        const aglintContext = createMockAglintContext();
+
+        await lintFile(createDocument('a.txt'), createContext([], aglintContext), connection);
+
+        expect(aglintContext.aglint.linter.lint).not.toHaveBeenCalled();
+        expect(connection.sendDiagnostics).not.toHaveBeenCalled();
+    });
+
+    describe('outdated results', () => {
+        type Change = (documents: TextDocument[], context: ServerContext) => void;
+        type End = (aglintContext: any, change: () => void) => void;
+
+        const changes: [string, Change][] = [
+            ['closed', (documents) => {
+                documents.pop();
+            }],
+            ['closed and opened again', (documents) => {
+                documents.splice(0, 1, createDocument('a.txt'));
+            }],
+            ['edited', ([document]) => {
+                TextDocument.update(document, [{ text: '||example.org^' }], 2);
+            }],
+            ['open, but AGLint is disabled', (_, context) => {
+                context.updateSettings({ ...context.settings, enableAglint: false });
+            }],
+        ];
+
+        const ends: [string, End][] = [
+            ['finds a problem', ({ aglint }, change) => aglint.linter.lint.mockImplementation(async () => {
+                change();
+                return { problems: [DIAGNOSTIC_PROBLEM] };
+            })],
+            ['finds that the file is ignored', ({ linterTree }, change) => (
+                linterTree.isIgnored.mockImplementation(async () => {
+                    change();
+                    return true;
+                })
+            )],
+            ['does not find the config', ({ linterTree }, change) => (
+                linterTree.getResolvedConfig.mockImplementation(async () => change())
+            )],
+            ['fails', ({ linterTree }, change) => linterTree.getResolvedConfig.mockImplementation(async () => {
+                change();
+                throw new Error('Invalid config');
+            })],
+        ];
+
+        it.each(
+            changes.flatMap(([changeName, change]) => (
+                ends.map(([endName, end]) => [endName, changeName, end, change] as const)
+            )),
+        )('should not be sent if the linting %s after the document is %s', async (_, __, end, change) => {
+            const connection = createMockConnection();
+            const documents = [createDocument('a.txt')];
+            const aglintContext = createMockAglintContext();
+            const context = createContext(documents, aglintContext);
+            const onChange = vi.fn(() => change(documents, context));
+            const [{ uri }] = documents;
+            // An outdated linting must not remove the error of an earlier one either
+            context.failedDocuments.add(uri);
+            end(aglintContext, onChange);
+
+            await lintFile(documents[0], context, connection);
+
+            expect(onChange).toHaveBeenCalledOnce();
+            expect(connection.sendDiagnostics).not.toHaveBeenCalled();
+            expect(connection.sendNotification).not.toHaveBeenCalled();
+            expect([...context.failedDocuments]).toEqual([uri]);
+        });
+
+        it('should not be produced if the document changes before AGLint runs', async () => {
+            const document = createDocument('a.txt');
+            const aglintContext = createMockAglintContext();
+            aglintContext.linterTree.getResolvedConfig.mockImplementation(async () => {
+                TextDocument.update(document, [{ text: '||example.org^' }], 2);
+                return { platforms: [], rules: {} };
+            });
+
+            await lintFile(document, createContext([document], aglintContext), createMockConnection());
+
+            expect(aglintContext.aglint.linter.lint).not.toHaveBeenCalled();
+        });
+
+        it.each([
+            ['finds a problem', async () => ({ problems: [DIAGNOSTIC_PROBLEM] })],
+            ['fails', async () => { throw new Error('Rule cannot be loaded'); }],
+        ])('should not be sent if an older linting of the same document %s after the last one', async (_, end) => {
+            const connection = createMockConnection();
+            const document = createDocument('a.txt');
+            const aglintContext = createMockAglintContext();
+            const context = createContext([document], aglintContext);
+            let continueOlderLinting = () => {};
+            aglintContext.aglint.linter.lint.mockImplementationOnce(async () => {
+                await new Promise<void>((resolve) => { continueOlderLinting = resolve; });
+                return end();
+            });
+
+            const olderLinting = lintFile(document, context, connection);
+            await vi.waitFor(() => expect(aglintContext.aglint.linter.lint).toHaveBeenCalledOnce());
+            // E.g. the file is added to `.aglintignore`, which does not change the document
+            aglintContext.linterTree.isIgnored.mockResolvedValue(true);
+            await lintFile(document, context, connection);
+            continueOlderLinting();
+            await olderLinting;
+
+            expect(connection.sendDiagnostics).toHaveBeenCalledExactlyOnceWith({ uri: document.uri, diagnostics: [] });
+            expect(connection.sendNotification).not.toHaveBeenCalled();
         });
     });
 });
@@ -209,9 +337,8 @@ describe('createDebouncedLintFile', () => {
 
     it('should lint every document that changes within the debounce delay', async () => {
         const connection = createMockConnection();
-        const context = createMockServerContext({ aglintContext: createMockAglintContext() });
-        const lintFileDebounced = createDebouncedLintFile(context, connection);
         const documents = [createDocument('a.txt'), createDocument('b.txt')];
+        const lintFileDebounced = createDebouncedLintFile(createContext(documents), connection);
 
         documents.forEach(lintFileDebounced);
         await vi.advanceTimersByTimeAsync(LINT_FILE_DEBOUNCE_DELAY);
@@ -224,9 +351,8 @@ describe('createDebouncedLintFile', () => {
     it('should lint only the last version of a document that changes repeatedly', async () => {
         const connection = createMockConnection();
         const aglintContext = createMockAglintContext();
-        const context = createMockServerContext({ aglintContext });
-        const lintFileDebounced = createDebouncedLintFile(context, connection);
         const lastDocument = TextDocument.create('file:///test/workspace/a.txt', 'adblock', 2, '||example.org^');
+        const lintFileDebounced = createDebouncedLintFile(createContext([lastDocument], aglintContext), connection);
 
         lintFileDebounced(createDocument('a.txt'));
         await vi.advanceTimersByTimeAsync(LINT_FILE_DEBOUNCE_DELAY - 1);

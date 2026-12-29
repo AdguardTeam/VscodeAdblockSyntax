@@ -6,7 +6,6 @@
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { pathToFileURL } from 'node:url';
 
 import * as cli from '@adguard/aglint/cli';
 import {
@@ -22,14 +21,17 @@ import { URI } from 'vscode-uri';
 import { createLspFileSystemAdapter } from '../../src/adapters/fs';
 
 /**
- * Creates a text document manager with the given open documents.
+ * Creates the open documents with a single document.
  *
- * @param uris URIs of the open documents.
+ * @param openPath Path of the document.
+ * @param text Text of the document.
  *
- * @returns Text document manager.
+ * @returns Open documents.
  */
-const createDocuments = (...uris: string[]) => ({
-    all: () => uris.map((uri) => TextDocument.create(uri, 'adblock', 1, 'from editor')),
+const createOpenDocuments = (openPath?: string, text = 'from editor') => ({
+    get: (path: string) => (
+        path === openPath ? TextDocument.create(URI.file(path).toString(), 'adblock', 1, text) : undefined
+    ),
 });
 
 describe('createLspFileSystemAdapter', () => {
@@ -44,28 +46,20 @@ describe('createLspFileSystemAdapter', () => {
     });
 
     describe('readFile', () => {
-        it.each([
-            'plain.txt',
-            'with space.txt',
-            'szűrő (1) & más.txt',
-            '100%.txt',
-        ])('should prefer the open document over the disk: %s', async (name) => {
-            const path = join(dir, name);
+        it.each(['from editor', ''])('should prefer the open document over the disk: "%s"', async (text) => {
+            const path = join(dir, 'a.txt');
             await writeFile(path, 'from disk');
 
-            // VSCode and the clients that follow the WHATWG URL standard encode some characters differently
-            for (const uri of [URI.file(path).toString(), pathToFileURL(path).href]) {
-                const adapter = createLspFileSystemAdapter(cli, createDocuments('untitled:Untitled-1', uri));
-                // eslint-disable-next-line no-await-in-loop
-                expect(await adapter.readFile(path)).toBe('from editor');
-            }
+            const adapter = createLspFileSystemAdapter(cli, createOpenDocuments(path, text));
+
+            expect(await adapter.readFile(path)).toBe(text);
         });
 
         it('should read the file from the disk if it is not open', async () => {
             const path = join(dir, 'a.txt');
             await writeFile(path, 'from disk');
 
-            const adapter = createLspFileSystemAdapter(cli, createDocuments(URI.file(join(dir, 'b.txt')).toString()));
+            const adapter = createLspFileSystemAdapter(cli, createOpenDocuments(join(dir, 'b.txt')));
 
             expect(await adapter.readFile(path)).toBe('from disk');
         });
@@ -92,7 +86,7 @@ describe('createLspFileSystemAdapter', () => {
 
         const adapter = createLspFileSystemAdapter(
             { NodeFileSystemAdapter: NewerNodeFileSystemAdapter },
-            createDocuments(),
+            createOpenDocuments(),
         ) as NewerNodeFileSystemAdapter;
 
         expect(await adapter.isSameFile('/a', '/a')).toBe(true);
