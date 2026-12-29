@@ -111,6 +111,9 @@ Design for the VSCode extension host:
   otherwise two servers lint the same folder.
 - Add everything that belongs to one client (file watchers, listeners) to its
   resources (`AglintClient.addResources`), and stop it with `release`.
+- File watchers cannot exclude directories, and VSCode does not exclude
+  `node_modules` by default. The `didChangeWatchedFile` middleware drops those
+  events, so patterns can match files in every directory.
 - React to events (document open/change/save, active editor change, workspace
   folder change, log-level change) asynchronously; never block the extension
   host.

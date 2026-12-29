@@ -83,8 +83,8 @@ export async function updateLintingStatus(
 }
 
 /**
- * Lint the document and send the diagnostics to VSCode. The result is dropped if it is outdated,
- * i.e. the document was changed or closed, or AGLint was disabled while the document was linted.
+ * Lint the document and send the diagnostics to VSCode. The result is dropped if it is outdated, i.e. the document
+ * was changed, closed or linted again (e.g. with a new config), or AGLint was disabled while the document was linted.
  *
  * @param textDocument Document to lint.
  * @param serverContext Server context.
@@ -103,8 +103,12 @@ export async function lintFile(
     // Changes update the same document object, so the version has to be saved
     const { uri, version } = textDocument;
 
+    const linting = Symbol(uri);
+    serverContext.latestLintings.set(textDocument, linting);
+
     const isOutdated = () => (
         !isDocumentOpen(textDocument, serverContext)
+        || serverContext.latestLintings.get(textDocument) !== linting
         || textDocument.version !== version
         || !serverContext.settings.enableAglint
     );
@@ -128,6 +132,11 @@ export async function lintFile(
         const config = await getLinterConfig(textDocument, serverContext);
         if (!config) {
             sendDiagnostics([]);
+            return;
+        }
+
+        // Do not lint the whole file if the result would be dropped
+        if (isOutdated()) {
             return;
         }
 
@@ -168,6 +177,7 @@ export async function lintFile(
         // Reset the diagnostics for the document
         sendDiagnostics([]);
     } finally {
+        // The close handler has already removed the error of a closed document, so nothing would remove a new one
         if (!isOutdated()) {
             await updateLintingStatus(uri, errorMessage, serverContext, connection);
         }

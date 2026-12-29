@@ -6,6 +6,8 @@ import {
     vi,
 } from 'vitest';
 
+import { CONFIG_FILE_NAMES, IGNORE_FILE_NAME } from '../src/constants';
+
 /**
  * Hoisted stateful mocks of the VSCode API and the language client.
  */
@@ -18,6 +20,7 @@ const h = vi.hoisted(() => {
         startError: undefined as Error | undefined,
         statusBarItem: undefined as any,
         outputChannels: [] as string[],
+        watchedPatterns: [] as string[],
         disposedWatchers: 0,
         trustListeners: new Set<() => void>(),
         openListeners: new Set<(document: unknown) => void>(),
@@ -53,7 +56,9 @@ const h = vi.hoisted(() => {
 
     const vscode = {
         commands: { registerCommand: () => disposable },
-        RelativePattern: vi.fn(),
+        RelativePattern: vi.fn(function RelativePattern(this: any, base: unknown, pattern: string) {
+            Object.assign(this, { base, pattern });
+        }),
         StatusBarAlignment: { Left: 1, Right: 2 },
         ThemeColor: vi.fn(),
         LogLevel: { Trace: 1, Debug: 2, Info: 3 },
@@ -81,11 +86,14 @@ const h = vi.hoisted(() => {
                 return state.textDocuments;
             },
             getWorkspaceFolder: () => folder,
-            createFileSystemWatcher: () => ({
-                dispose: () => {
-                    state.disposedWatchers += 1;
-                },
-            }),
+            createFileSystemWatcher: ({ pattern }: { pattern: string }) => {
+                state.watchedPatterns.push(pattern);
+                return {
+                    dispose: () => {
+                        state.disposedWatchers += 1;
+                    },
+                };
+            },
             onDidChangeWorkspaceFolders: createEvent(() => state.folderListeners),
             onDidOpenTextDocument: createEvent(() => state.openListeners),
             onDidGrantWorkspaceTrust: createEvent(() => state.trustListeners),
@@ -113,6 +121,7 @@ const h = vi.hoisted(() => {
 
         Object.assign(this, {
             state: State.Stopped,
+            clientOptions,
             outputChannel: clientOptions.outputChannel,
             notificationHandlers: new Map(),
             onNotification: (method: string, handler: unknown) => this.notificationHandlers.set(method, handler),
@@ -291,6 +300,42 @@ describe.each([
             enableAglintDebug: true,
         });
         expect(h.state.disposedWatchers > 0).toBe(document === FILE_DOCUMENT);
+    });
+});
+
+describe('file watchers', () => {
+    it('should watch the config and ignore files in every directory', async () => {
+        await activateExtension(FILE_DOCUMENT);
+
+        const pattern = h.state.watchedPatterns.find((watchedPattern) => watchedPattern.includes('.aglintignore'));
+        expect(pattern).toMatch(/^\*\*\/\{.*\}$/);
+        expect(pattern?.slice('**/{'.length, -1).split(',')).toEqual([...CONFIG_FILE_NAMES, IGNORE_FILE_NAME]);
+    });
+
+    it.each([
+        ['file:///project/sub/sub/.aglintignore', true],
+        ['file:///project/node_modules', true],
+        ['file:///project/node_modules/package/.aglintrc.json', false],
+        ['file:///project/sub/node_modules/package/list.txt', false],
+    ])('should report the change of %s to the server: %s', async (uri, isReported) => {
+        await activateExtension(FILE_DOCUMENT);
+        const next = vi.fn(async () => {});
+
+        await h.state.clients[0].clientOptions.middleware.workspace.didChangeWatchedFile({ uri, type: 1 }, next);
+
+        expect(next).toHaveBeenCalledTimes(isReported ? 1 : 0);
+    });
+
+    it('should report the changes in a workspace folder that is in node_modules', async () => {
+        vi.spyOn(h.folder.uri, 'toString').mockReturnValue('file:///node_modules/project');
+        await activateExtension(FILE_DOCUMENT);
+        const next = vi.fn(async () => {});
+        const event = { uri: 'file:///node_modules/project/.aglintignore', type: 1 };
+
+        await h.state.clients[0].clientOptions.middleware.workspace.didChangeWatchedFile(event, next);
+
+        expect(next).toHaveBeenCalledExactlyOnceWith(event);
+        vi.restoreAllMocks();
     });
 });
 

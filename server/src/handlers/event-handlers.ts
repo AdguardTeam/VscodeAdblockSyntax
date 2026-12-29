@@ -24,8 +24,9 @@ import { createRetryAglintLoading, pullSettings } from './configuration';
 
 /**
  * Parts of the names of the config and ignore files. A change in them can change the diagnostics of every document.
+ * The config can also be in the `aglint` property of `package.json`.
  */
-const CONFIG_FILE_NAME_PARTS = ['.aglintrc', 'aglint.config', '.aglintignore'];
+const CONFIG_FILE_NAME_PARTS = ['.aglintrc', 'aglint.config', '.aglintignore', 'package.json'];
 
 /**
  * Register all event handlers for the language server.

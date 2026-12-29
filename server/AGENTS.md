@@ -133,6 +133,8 @@ Design for a long-lived LSP server process:
   when `package.json` / `node_modules` change. Never crash the server.
 - Debounce document linting (100 ms, separately for every document) to avoid
   thrashing; trigger an immediate full refresh on configuration changes.
+- Several lintings of a document can run at the same time. Only send the result
+  of the last one, and only if the document has not changed since.
 - Decouple AGLint from the LSP runtime through `adapters/fs.ts` — AGLint always
   goes through the adapter, which prefers in-memory LSP documents over disk.
   Extend the adapters of the loaded AGLint instead of implementing its interfaces

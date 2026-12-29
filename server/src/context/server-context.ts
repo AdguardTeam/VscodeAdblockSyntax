@@ -71,6 +71,11 @@ export class ServerContext {
     public readonly failedDocuments = new Set<string>();
 
     /**
+     * Last started linting of the open documents. Only its result is sent to the client.
+     */
+    public readonly latestLintings = new WeakMap<TextDocument, symbol>();
+
+    /**
      * Cache for linting results.
      */
     public lintingCache: LintingCache;

@@ -58,6 +58,22 @@ describe('registerEventHandlers', () => {
         });
     });
 
+    describe('onInitialized', () => {
+        it.each([
+            [true, 1],
+            [false, 0],
+        ])('should listen to the workspace folders once if the client supports it: %s', async (isSupported, count) => {
+            const { connection, context } = setup();
+            context.hasConfigurationCapability = false;
+            context.hasWorkspaceFolderCapability = isSupported;
+
+            const [[handler]] = connection.onInitialized.mock.calls;
+            await handler();
+
+            expect(connection.workspace.onDidChangeWorkspaceFolders).toHaveBeenCalledTimes(count);
+        });
+    });
+
     describe('log level notification', () => {
         it.each([true, false])('should store the debug mode %s until AGLint is loaded', (enableAglintDebug) => {
             const { connection, context } = setup();
@@ -120,6 +136,7 @@ describe('registerEventHandlers', () => {
             'aglint.config.json',
             '.aglintignore',
             'sub/.aglintignore',
+            'package.json',
         ])('should lint the open documents if %s changes', async (name) => {
             const connection = await changeFile(`file:///test/workspace/${name}`, FileChangeType.Changed);
 

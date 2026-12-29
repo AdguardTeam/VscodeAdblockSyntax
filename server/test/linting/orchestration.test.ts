@@ -184,12 +184,55 @@ describe('lintFile', () => {
             const aglintContext = createMockAglintContext();
             const context = createContext(documents, aglintContext);
             const onChange = vi.fn(() => change(documents, context));
+            const [{ uri }] = documents;
+            // An outdated linting must not remove the error of an earlier one either
+            context.failedDocuments.add(uri);
             end(aglintContext, onChange);
 
             await lintFile(documents[0], context, connection);
 
             expect(onChange).toHaveBeenCalledOnce();
             expect(connection.sendDiagnostics).not.toHaveBeenCalled();
+            expect(connection.sendNotification).not.toHaveBeenCalled();
+            expect([...context.failedDocuments]).toEqual([uri]);
+        });
+
+        it('should not be produced if the document changes before AGLint runs', async () => {
+            const document = createDocument('a.txt');
+            const aglintContext = createMockAglintContext();
+            aglintContext.linterTree.getResolvedConfig.mockImplementation(async () => {
+                TextDocument.update(document, [{ text: '||example.org^' }], 2);
+                return { platforms: [], rules: {} };
+            });
+
+            await lintFile(document, createContext([document], aglintContext), createMockConnection());
+
+            expect(aglintContext.aglint.linter.lint).not.toHaveBeenCalled();
+        });
+
+        it.each([
+            ['finds a problem', async () => ({ problems: [DIAGNOSTIC_PROBLEM] })],
+            ['fails', async () => { throw new Error('Rule cannot be loaded'); }],
+        ])('should not be sent if an older linting of the same document %s after the last one', async (_, end) => {
+            const connection = createMockConnection();
+            const document = createDocument('a.txt');
+            const aglintContext = createMockAglintContext();
+            const context = createContext([document], aglintContext);
+            let continueOlderLinting = () => {};
+            aglintContext.aglint.linter.lint.mockImplementationOnce(async () => {
+                await new Promise<void>((resolve) => { continueOlderLinting = resolve; });
+                return end();
+            });
+
+            const olderLinting = lintFile(document, context, connection);
+            await vi.waitFor(() => expect(aglintContext.aglint.linter.lint).toHaveBeenCalledOnce());
+            // E.g. the file is added to `.aglintignore`, which does not change the document
+            aglintContext.linterTree.isIgnored.mockResolvedValue(true);
+            await lintFile(document, context, connection);
+            continueOlderLinting();
+            await olderLinting;
+
+            expect(connection.sendDiagnostics).toHaveBeenCalledExactlyOnceWith({ uri: document.uri, diagnostics: [] });
             expect(connection.sendNotification).not.toHaveBeenCalled();
         });
     });
@@ -217,6 +260,24 @@ describe('lintFile', () => {
 
         it('should be used if the document is opened again with the same text', async () => {
             expect(await lintTwice(createDocument('a.txt').getText())).toHaveBeenCalledOnce();
+        });
+
+        it('should only be read and written if it is enabled', async () => {
+            const document = createDocument('a.txt');
+            const aglintContext = createMockAglintContext();
+            const context = createContext([document], aglintContext);
+            const lint = async (enableInMemoryAglintCache: boolean) => {
+                context.settings.enableInMemoryAglintCache = enableInMemoryAglintCache;
+                await lintFile(document, context, createMockConnection());
+                return aglintContext.aglint.linter.lint.mock.calls.length;
+            };
+
+            expect(await lint(false)).toBe(1);
+            // The first linting did not write the cache
+            expect(await lint(true)).toBe(2);
+            expect(await lint(true)).toBe(2);
+            // The cache has the result, but it is not read
+            expect(await lint(false)).toBe(3);
         });
 
         it('should not be used if the document is opened again with another text', async () => {

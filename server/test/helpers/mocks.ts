@@ -60,6 +60,7 @@ export function createMockServerContext(overrides?: Partial<ServerContext>): Ser
         aglintLoading: false,
         aglintLoadingFailed: false,
         failedDocuments: new Set(),
+        latestLintings: new WeakMap(),
         lintingCache: new Map(),
         // Add mutation methods
         updateSettings: vi.fn((settings) => {
