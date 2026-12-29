@@ -1,9 +1,15 @@
 import { join } from 'node:path';
 
-import { AGLINT_PACKAGE_NAME, FileScheme } from '@vscode-adblock-syntax/shared';
+import {
+    AGLINT_PACKAGE_NAME,
+    AGLINT_STATUS_NOTIFICATION,
+    FileScheme,
+    LOG_LEVEL_CHANGED_NOTIFICATION,
+} from '@vscode-adblock-syntax/shared';
 import {
     commands,
     type ExtensionContext,
+    type LogOutputChannel,
     RelativePattern,
     StatusBarAlignment,
     type StatusBarItem,
@@ -13,13 +19,9 @@ import {
     workspace as Workspace,
     type WorkspaceFolder,
 } from 'vscode';
-import {
-    LanguageClient,
-    type LanguageClientOptions,
-    type ServerOptions,
-    TransportKind,
-} from 'vscode-languageclient/node';
+import { type LanguageClientOptions } from 'vscode-languageclient/node';
 
+import { AglintClient } from './aglint-client';
 import {
     CLIENT_ID,
     CLIENT_NAME,
@@ -31,6 +33,7 @@ import {
     SUPPORTED_FILE_EXTENSIONS,
 } from './constants';
 import { shouldEnableAglintDebug } from './utils/log-level';
+import { createOutputChannel } from './utils/output-channel';
 import { type AglintStatus, parseStatusParams } from './utils/status-parser';
 import { fileInFolder, getOuterMostWorkspaceFolder } from './workspace-folders';
 
@@ -40,13 +43,13 @@ const SERVER_PATH = join('server', 'out', 'server.js');
  * Language client instance for the default workspace folder or untitled documents.
  * This is used when no specific workspace folder is available.
  */
-let defaultClient: LanguageClient | undefined;
+let defaultClient: AglintClient | undefined;
 
 /**
  * Map of language clients for each workspace folder.
  * This allows us to manage multiple clients for different folders in the workspace.
  */
-const clients = new Map<string, LanguageClient>();
+const clients = new Map<string, AglintClient>();
 
 /**
  * Status bar item to show the AGLint status.
@@ -76,7 +79,7 @@ function renderStatus(status: AglintStatus | undefined) {
         return;
     }
 
-    if (status.error) {
+    if (status.error !== undefined) {
         statusBarItem.backgroundColor = new ThemeColor('statusBarItem.warningBackground');
         statusBarItem.text = '$(warning) AGLint';
         return;
@@ -100,9 +103,8 @@ function renderStatus(status: AglintStatus | undefined) {
 function updateStatusBarForFolder(folder: WorkspaceFolder, params: unknown) {
     const status = parseStatusParams(params);
 
-    // Store last-known status for the OUTERMOST folder of this client
-    const outer = getOuterMostWorkspaceFolder(folder);
-    const key = outer.uri.toString();
+    // Clients are only created for OUTERMOST folders
+    const key = folder.uri.toString();
     folderStatus.set(key, status);
 
     // If active editor belongs to the same OUTERMOST folder, render immediately
@@ -126,79 +128,121 @@ function updateStatusBarForFolder(folder: WorkspaceFolder, params: unknown) {
 }
 
 /**
+ * Starts a language client.
+ *
+ * @param client Client to start.
+ */
+function startClient(client: AglintClient): void {
+    client.start().catch(() => {
+        // The client logs the error, shows it to the user, and usually tries it again.
+        // If it gives up, the next opened document gets a new client
+    });
+}
+
+/**
+ * Stops a language client that is not needed any more. Its output channel is kept, a new client can continue to use it.
+ *
+ * @param client Client to stop.
+ */
+function releaseClient(client: AglintClient | undefined): void {
+    client?.release().catch(() => {
+        // The client is not used any more, and it logs the error
+    });
+}
+
+/**
+ * Tells the server of a language client if the log level changes.
+ *
+ * @param client Language client.
+ * @param outputChannel Output channel of the client.
+ */
+function watchLogLevel(client: AglintClient, outputChannel: LogOutputChannel): void {
+    client.addResources(outputChannel.onDidChangeLogLevel((newLogLevel) => {
+        const enableAglintDebug = shouldEnableAglintDebug(newLogLevel);
+        client.sendNotification(LOG_LEVEL_CHANGED_NOTIFICATION, { enableAglintDebug }).catch(() => {
+            // Ignore errors - server might not be ready yet
+        });
+    }));
+}
+
+/**
  * Creates a language client for a specific workspace folder.
  *
  * @param folder The workspace folder for which the client is created.
  * @param serverModule The path to the server module.
+ * @param previousOutputChannel Output channel of the client that is replaced, if any.
  *
- * @returns A new instance of LanguageClient for the specified folder.
+ * @returns A new language client for the specified folder.
  */
-function createClientForFolder(folder: WorkspaceFolder, serverModule: string): LanguageClient {
-    const serverOptions: ServerOptions = {
-        run: { module: serverModule, transport: TransportKind.ipc },
-        debug: { module: serverModule, transport: TransportKind.ipc },
-    };
-
+function createClientForFolder(
+    folder: WorkspaceFolder,
+    serverModule: string,
+    previousOutputChannel?: LogOutputChannel,
+): AglintClient {
     const rootFs = folder.uri.fsPath;
 
     // Create output channel - this makes the extension appear in "Developer: Set Log Level"
-    const outputChannel = Window.createOutputChannel(`${CLIENT_NAME} (${folder.name})`, { log: true });
+    const outputChannel = previousOutputChannel
+        ?? createOutputChannel(`${CLIENT_NAME} (${folder.name})`);
+
+    // VSCode's createFileSystemWatcher respects 'files.watcherExclude' by default,
+    // but we also structure patterns to be explicit about what we want to watch.
+    // In node_modules, we only need the folders of AGLint, see the last watchers.
+    const fileWatchers = [
+        // Watch filter list files (but ignore changes, only watch create/delete)
+        // Pattern avoids node_modules by using VSCode's default exclusions
+        Workspace.createFileSystemWatcher(
+            new RelativePattern(
+                folder,
+                `**/*.{${Array.from(SUPPORTED_FILE_EXTENSIONS).join(',')}}`,
+            ),
+            false, // ignoreCreateEvents
+            true, // ignoreChangeEvents
+            false, // ignoreDeleteEvents
+        ),
+        // Watch AGLint config files at workspace root
+        ...Array.from(CONFIG_FILE_NAMES).map((configName) => Workspace.createFileSystemWatcher(
+            new RelativePattern(folder, configName),
+        )),
+        // Watch AGLint config files in subdirectories (VSCode excludes node_modules by default)
+        ...Array.from(CONFIG_FILE_NAMES).map((configName) => Workspace.createFileSystemWatcher(
+            new RelativePattern(folder, `*/${configName}`),
+        )),
+        // Watch .aglintignore file at workspace root
+        Workspace.createFileSystemWatcher(new RelativePattern(folder, IGNORE_FILE_NAME)),
+        // Watch .aglintignore in subdirectories
+        Workspace.createFileSystemWatcher(new RelativePattern(folder, `*/${IGNORE_FILE_NAME}`)),
+        // Watch package.json ONLY at workspace root for AGLint installation detection
+        Workspace.createFileSystemWatcher(new RelativePattern(folder, 'package.json')),
+        // Watch node_modules directory itself (creation/deletion) for package installation detection
+        Workspace.createFileSystemWatcher(
+            new RelativePattern(folder, 'node_modules'),
+            false, // ignoreCreateEvents
+            false, // ignoreChangeEvents
+            false, // ignoreDeleteEvents
+        ),
+        // If node_modules already exists, only its content changes when AGLint is installed,
+        // so watch the @adguard folder and the aglint folder in it.
+        // VSCode does not exclude node_modules if the pattern has no path separators.
+        ...AGLINT_PACKAGE_NAME.split('/').map((name, index, names) => Workspace.createFileSystemWatcher(
+            new RelativePattern(join(rootFs, 'node_modules', ...names.slice(0, index)), name),
+        )),
+    ];
 
     const clientOptions: LanguageClientOptions = {
         documentSelector: [{ scheme: DOCUMENT_SCHEME, language: LANGUAGE_ID }],
 
         workspaceFolder: folder,
-        initializationOptions: {
+        // The library calls this at every start of the server, and the log level may change between them
+        initializationOptions: () => ({
             workspaceFolder: { uri: folder.uri.toString(), name: folder.name },
             enableAglintDebug: shouldEnableAglintDebug(outputChannel.logLevel),
-        },
+        }),
 
         outputChannel,
 
         synchronize: {
-            // VSCode's createFileSystemWatcher respects 'files.watcherExclude' by default,
-            // but we also structure patterns to be explicit about what we want to watch.
-            // In node_modules, we only need the folders of AGLint, see the last watchers.
-            fileEvents: [
-                // Watch filter list files (but ignore changes, only watch create/delete)
-                // Pattern avoids node_modules by using VSCode's default exclusions
-                Workspace.createFileSystemWatcher(
-                    new RelativePattern(
-                        folder,
-                        `**/*.{${Array.from(SUPPORTED_FILE_EXTENSIONS).join(',')}}`,
-                    ),
-                    false, // ignoreCreateEvents
-                    true, // ignoreChangeEvents
-                    false, // ignoreDeleteEvents
-                ),
-                // Watch AGLint config files at workspace root
-                ...Array.from(CONFIG_FILE_NAMES).map((configName) => Workspace.createFileSystemWatcher(
-                    new RelativePattern(folder, configName),
-                )),
-                // Watch AGLint config files in subdirectories (VSCode excludes node_modules by default)
-                ...Array.from(CONFIG_FILE_NAMES).map((configName) => Workspace.createFileSystemWatcher(
-                    new RelativePattern(folder, `*/${configName}`),
-                )),
-                // Watch .aglintignore file at workspace root
-                Workspace.createFileSystemWatcher(new RelativePattern(folder, IGNORE_FILE_NAME)),
-                // Watch .aglintignore in subdirectories
-                Workspace.createFileSystemWatcher(new RelativePattern(folder, `*/${IGNORE_FILE_NAME}`)),
-                // Watch package.json ONLY at workspace root for AGLint installation detection
-                Workspace.createFileSystemWatcher(new RelativePattern(folder, 'package.json')),
-                // Watch node_modules directory itself (creation/deletion) for package installation detection
-                Workspace.createFileSystemWatcher(
-                    new RelativePattern(folder, 'node_modules'),
-                    false, // ignoreCreateEvents
-                    false, // ignoreChangeEvents
-                    false, // ignoreDeleteEvents
-                ),
-                // If node_modules already exists, only its content changes when AGLint is installed,
-                // so watch the @adguard folder and the aglint folder in it.
-                // VSCode does not exclude node_modules if the pattern has no path separators.
-                ...AGLINT_PACKAGE_NAME.split('/').map((name, index, names) => Workspace.createFileSystemWatcher(
-                    new RelativePattern(join(rootFs, 'node_modules', ...names.slice(0, index)), name),
-                )),
-            ],
+            fileEvents: fileWatchers,
         },
 
         middleware: {
@@ -251,20 +295,14 @@ function createClientForFolder(folder: WorkspaceFolder, serverModule: string): L
 
     const id = `${CLIENT_ID}:${folder.uri.toString()}`;
     const name = `${CLIENT_NAME} (${folder.name})`;
-    const client = new LanguageClient(id, name, serverOptions, clientOptions);
+    const client = new AglintClient(id, name, serverModule, clientOptions);
+    client.addResources(...fileWatchers);
 
-    client.onNotification('aglint/status', (params: unknown) => {
+    client.onNotification(AGLINT_STATUS_NOTIFICATION, (params: unknown) => {
         updateStatusBarForFolder(folder, params);
     });
 
-    // Listen for log level changes and notify the server
-    outputChannel.onDidChangeLogLevel((newLogLevel) => {
-        const enableDebug = shouldEnableAglintDebug(newLogLevel);
-        // Send notification to server about log level change
-        client.sendNotification('client/logLevelChanged', { enableAglintDebug: enableDebug }).catch(() => {
-            // Ignore errors - server might not be ready yet
-        });
-    });
+    watchLogLevel(client, outputChannel);
 
     return client;
 }
@@ -275,45 +313,35 @@ function createClientForFolder(folder: WorkspaceFolder, serverModule: string): L
  * @param serverModule The path to the server module.
  */
 function ensureDefaultClient(serverModule: string) {
-    if (defaultClient) {
+    if (defaultClient && !defaultClient.hasFailed()) {
         return;
     }
 
-    const serverOptions: ServerOptions = {
-        run: { module: serverModule, transport: TransportKind.ipc },
-        debug: { module: serverModule, transport: TransportKind.ipc },
-    };
+    releaseClient(defaultClient);
 
     // Create output channel - this makes the extension appear in "Developer: Set Log Level"
-    const outputChannel = Window.createOutputChannel(`${CLIENT_NAME} (untitled)`, { log: true });
+    const outputChannel = defaultClient?.outputChannel
+        ?? createOutputChannel(`${CLIENT_NAME} (untitled)`);
 
     const clientOptions: LanguageClientOptions = {
         documentSelector: [{ scheme: FileScheme.Untitled, language: LANGUAGE_ID }],
         progressOnInitialization: true,
         outputChannel,
-        initializationOptions: {
+        // The library calls this at every start of the server, and the log level may change between them
+        initializationOptions: () => ({
             enableAglintDebug: shouldEnableAglintDebug(outputChannel.logLevel),
-        },
+        }),
     };
 
     // Give the untitled client a unique ID too
-    defaultClient = new LanguageClient(
+    defaultClient = new AglintClient(
         `${CLIENT_ID}:untitled`,
         `${CLIENT_NAME} (untitled)`,
-        serverOptions,
+        serverModule,
         clientOptions,
     );
-
-    // Listen for log level changes and notify the server
-    outputChannel.onDidChangeLogLevel((newLogLevel) => {
-        const enableDebug = shouldEnableAglintDebug(newLogLevel);
-        // Send notification to server about log level change
-        defaultClient?.sendNotification('client/logLevelChanged', { enableAglintDebug: enableDebug }).catch(() => {
-            // Ignore errors - server might not be ready yet
-        });
-    });
-
-    defaultClient.start();
+    watchLogLevel(defaultClient, outputChannel);
+    startClient(defaultClient);
 }
 
 /**
@@ -346,10 +374,13 @@ function didOpenTextDocument(document: TextDocument, serverModule: string): void
     const mostOuterWorkspaceFolder = getOuterMostWorkspaceFolder(workspaceFolder);
     const key = mostOuterWorkspaceFolder.uri.toString();
 
-    if (!clients.has(key)) {
-        const client = createClientForFolder(mostOuterWorkspaceFolder, serverModule);
-        client.start();
+    const existingClient = clients.get(key);
+
+    if (!existingClient || existingClient.hasFailed()) {
+        releaseClient(existingClient);
+        const client = createClientForFolder(mostOuterWorkspaceFolder, serverModule, existingClient?.outputChannel);
         clients.set(key, client);
+        startClient(client);
     }
 }
 
@@ -357,23 +388,27 @@ function didOpenTextDocument(document: TextDocument, serverModule: string): void
  * Attaches listeners to workspace folder changes to manage clients.
  *
  * @param context Extension context.
+ * @param serverModule The path to the server module.
  */
-function attachWorkspaceFolderListeners(context: ExtensionContext) {
-    // Remove clients AND their stored status when folders are removed
+function attachWorkspaceFolderListeners(context: ExtensionContext, serverModule: string) {
     context.subscriptions.push(
-        Workspace.onDidChangeWorkspaceFolders((event) => {
-            for (const folder of event.removed) {
-                const outer = getOuterMostWorkspaceFolder(folder);
-                const outerKey = outer.uri.toString();
-                folderStatus.delete(outerKey);
+        Workspace.onDidChangeWorkspaceFolders(() => {
+            const outerKeys = new Set(Workspace.workspaceFolders?.map((folder) => {
+                return getOuterMostWorkspaceFolder(folder).uri.toString();
+            }));
 
-                const key = folder.uri.toString();
-                const client = clients.get(key);
-                if (client) {
+            // Remove clients AND their stored status if their folder is removed, or if it is inside a new folder
+            for (const [key, client] of clients) {
+                if (!outerKeys.has(key)) {
                     clients.delete(key);
-                    client.stop();
+                    folderStatus.delete(key);
+                    releaseClient(client);
+                    client.outputChannel.dispose();
                 }
             }
+
+            // The OUTERMOST folder of the open documents may be another one now
+            Workspace.textDocuments.forEach((doc) => didOpenTextDocument(doc, serverModule));
         }),
 
         // On editor change, render the last-known status of that folder (don’t reset blindly)
@@ -398,22 +433,11 @@ function attachWorkspaceFolderListeners(context: ExtensionContext) {
 }
 
 /**
- * Activates the extension.
+ * Activates the AGLint integration: the status bar, the commands and the language clients.
  *
  * @param context The extension context.
  */
-export function activate(context: ExtensionContext) {
-    const isVirtualWorkspace = Workspace.workspaceFolders
-        && Workspace.workspaceFolders.every((f) => f.uri.scheme !== FileScheme.File);
-
-    if (isVirtualWorkspace) {
-        Window.showWarningMessage(
-            // eslint-disable-next-line max-len
-            'AGLint does not support virtual workspaces, since it requires access to the filesystem via Node.js FS API. Only syntax highlighting will be available here.',
-        );
-        return;
-    }
-
+function activateAglint(context: ExtensionContext) {
     const serverModule = context.asAbsolutePath(join(SERVER_PATH));
 
     // Status bar
@@ -456,7 +480,7 @@ export function activate(context: ExtensionContext) {
     );
 
     // Handle workspace changes and editor changes
-    attachWorkspaceFolderListeners(context);
+    attachWorkspaceFolderListeners(context, serverModule);
 
     // Info (with the first available client)
     const anyClient = defaultClient ?? [...clients.values()][0];
@@ -464,20 +488,45 @@ export function activate(context: ExtensionContext) {
 }
 
 /**
+ * Activates the extension.
+ *
+ * @param context The extension context.
+ */
+export function activate(context: ExtensionContext) {
+    const isVirtualWorkspace = Workspace.workspaceFolders
+        && Workspace.workspaceFolders.every((f) => f.uri.scheme !== FileScheme.File);
+
+    if (isVirtualWorkspace) {
+        Window.showWarningMessage(
+            // eslint-disable-next-line max-len
+            'AGLint does not support virtual workspaces, since it requires access to the filesystem via Node.js FS API. Only syntax highlighting will be available here.',
+        );
+        return;
+    }
+
+    // The server loads AGLint and its config from the workspace, i.e. it runs code from there.
+    // VSCode activates the extension in Restricted Mode too, so we have to wait for the trust of the user.
+    if (!Workspace.isTrusted) {
+        context.subscriptions.push(
+            Workspace.onDidGrantWorkspaceTrust(() => activateAglint(context)),
+        );
+        return;
+    }
+
+    activateAglint(context);
+}
+
+/**
  * Function called when the extension is deactivated.
  *
- * @returns An array of promises that resolves when all clients are stopped.
+ * @returns A promise that resolves when every client is stopped, or could not be stopped.
  */
-export function deactivate(): Thenable<void> | undefined {
-    const promises: Thenable<void>[] = [];
+export async function deactivate(): Promise<void> {
+    const allClients = [...clients.values()];
 
     if (defaultClient) {
-        promises.push(defaultClient.stop());
+        allClients.push(defaultClient);
     }
 
-    for (const client of clients.values()) {
-        promises.push(client.stop());
-    }
-
-    return Promise.all(promises).then(() => undefined);
+    await Promise.allSettled(allClients.map((client) => client.release()));
 }

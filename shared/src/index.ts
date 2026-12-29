@@ -3,3 +3,4 @@
 
 export { AGLINT_PACKAGE_NAME } from './aglint-package';
 export { FileScheme } from './file-scheme';
+export { AGLINT_STATUS_NOTIFICATION, LOG_LEVEL_CHANGED_NOTIFICATION } from './notifications';

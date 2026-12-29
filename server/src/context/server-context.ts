@@ -5,6 +5,7 @@
 import type { Connection, TextDocuments } from 'vscode-languageserver/node';
 import type { TextDocument } from 'vscode-languageserver-textdocument';
 
+import { OpenDocuments } from '../adapters/open-documents';
 import { LintingCache } from '../linting/cache';
 import type { ExtensionSettings } from '../settings';
 import { defaultSettings } from '../settings';
@@ -24,6 +25,11 @@ export class ServerContext {
      * Text document manager.
      */
     public documents: TextDocuments<TextDocument>;
+
+    /**
+     * Open documents by their path.
+     */
+    public readonly openDocuments: OpenDocuments;
 
     /**
      * Whether the client supports workspace/configuration request.
@@ -66,6 +72,16 @@ export class ServerContext {
     public aglintLoading = false;
 
     /**
+     * URIs of the open documents whose last linting failed.
+     */
+    public readonly failedDocuments = new Set<string>();
+
+    /**
+     * Last started linting of the open documents. Only its result is sent to the client.
+     */
+    public readonly latestLintings = new WeakMap<TextDocument, symbol>();
+
+    /**
      * Flag to track if the user was told that AGLint is not installed.
      */
     public missingAglintReported = false;
@@ -84,6 +100,7 @@ export class ServerContext {
     constructor(connection: Connection, documents: TextDocuments<TextDocument>) {
         this.connection = connection;
         this.documents = documents;
+        this.openDocuments = new OpenDocuments(documents);
         this.lintingCache = new LintingCache();
     }
 
