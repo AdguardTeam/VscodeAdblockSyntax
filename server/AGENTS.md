@@ -92,7 +92,7 @@ server/
 │       ├── module-resolver.ts          # resolveModulePath (local/global packages)
 │       ├── package-managers.ts         # npm/yarn/pnpm/bun global root discovery
 │       └── import.ts                   # Dynamic import wrapper
-└── test/                               # Vitest tests mirroring src/ (+ helpers/mocks.ts)
+└── test/                               # Vitest tests mirroring src/ (+ helpers/ with mocks and the real AGLint)
 ```
 
 ## Contribution Instructions
