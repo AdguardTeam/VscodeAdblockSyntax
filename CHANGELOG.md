@@ -15,6 +15,8 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 
 ### Changed
 
+- Raised the lowest supported version of VSCode to 1.91, because linting does not start in older versions.
+
 ### Deprecated
 
 ### Removed
@@ -44,6 +46,7 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 - Output channel of a workspace folder remaining after the folder is removed,
   and its language server too, if it was still starting.
 - Language server not starting until the window is reloaded after it stopped five times within three minutes.
+- Language server stopped responding while it waited for a package manager that hangs.
 - Open files being linted by two language servers or by none if one workspace folder is inside another one,
   and one of them is added or removed.
 - Debug messages of AGLint missing after the language server is started again.
