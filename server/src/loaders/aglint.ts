@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -6,23 +6,33 @@ import { pathToFileURL } from 'node:url';
 import type * as AGLint from '@adguard/aglint';
 import type * as AGLintCliModule from '@adguard/aglint/cli';
 import type * as AGLintLinterModule from '@adguard/aglint/linter';
-import preferredPM from 'preferred-pm';
+import { AGLINT_PACKAGE_NAME } from '@vscode-adblock-syntax/shared';
 import * as resolve from 'resolve';
 import { satisfies } from 'semver';
 import { type Connection } from 'vscode-languageserver';
 
-import { AGLINT_PACKAGE_NAME } from '../common/constants';
 import { getErrorMessage } from '../utils/error';
 import { fileExists } from '../utils/file-exists';
-import { importModule } from '../utils/import';
-import { resolveModulePath } from '../utils/module-resolver';
-import { findGlobalPathForPackageManager, NPM, type PackageManager } from '../utils/package-managers';
+import { findImportError, importModule } from '../utils/import';
+import { findInPackage, resolveModulePath } from '../utils/module-resolver';
+import { getFolderAndParents, readPackageJson } from '../utils/package-json';
+import {
+    detectPackageManager,
+    findGlobalPathForPackageManager,
+    getDependencyInstallCommand,
+    type PackageManager,
+} from '../utils/package-managers';
 
 /**
  * Minimum version of the external AGLint module that is supported by the VSCode extension.
  * If the version is lower than this, the extension cannot use the external AGLint module.
  */
 const MIN_AGLINT_VERSION = '4.0.0-beta.1';
+
+/**
+ * Fields of package.json that can list AGLint as a dependency.
+ */
+const DEPENDENCY_FIELDS = ['dependencies', 'devDependencies', 'optionalDependencies', 'peerDependencies'];
 
 /**
  * Try to resolve AGLint package.json using the resolve package.
@@ -365,6 +375,86 @@ async function loadAglintSubmodules(
 }
 
 /**
+ * AGLint that is listed in a package.json, but not installed.
+ */
+interface MissingAglint {
+    /**
+     * Path of the folder of the package.json: the workspace root or a folder above it.
+     */
+    folder: string;
+
+    /**
+     * Command that installs AGLint in that folder.
+     */
+    installCommand: string;
+}
+
+/**
+ * Find out if the workspace depends on AGLint, but it is not installed there, e.g. because the user has just cloned
+ * the repository.
+ *
+ * @param dir Workspace root path.
+ *
+ * @returns The missing AGLint, or undefined if AGLint is installed or it is not listed in any package.json.
+ */
+export async function findMissingAglint(dir: string): Promise<MissingAglint | undefined> {
+    // In a monorepo, AGLint is often only listed in the root
+    const folders = getFolderAndParents(dir);
+
+    // With Yarn Plug'n'Play packages are not in node_modules, so we do not know if AGLint is installed.
+    // The extension could not load it anyway
+    if (tryResolveAglintPackage(dir) || folders.some((folder) => existsSync(join(folder, '.pnp.cjs')))) {
+        return undefined;
+    }
+
+    const listingFolder = folders.find((folder) => {
+        const packageJson = readPackageJson(folder);
+
+        return DEPENDENCY_FIELDS.some((field) => packageJson?.[field]?.[AGLINT_PACKAGE_NAME] !== undefined);
+    });
+
+    return listingFolder
+        ? { folder: listingFolder, installCommand: await getDependencyInstallCommand(listingFolder) }
+        : undefined;
+}
+
+/**
+ * Check if AGLint is in node_modules, and its version is supported.
+ *
+ * @param dir Workspace root path.
+ *
+ * @returns True if a supported version is there, even if its installation is not complete.
+ */
+export function hasSupportedAglint(dir: string): boolean {
+    const packageDir = findInPackage(dir, AGLINT_PACKAGE_NAME);
+
+    return packageDir !== undefined && satisfies(readPackageJson(packageDir)?.version, `>=${MIN_AGLINT_VERSION}`);
+}
+
+/**
+ * Find out why the AGLint in node_modules cannot be loaded, e.g. because its installation is still in progress.
+ * This process does not load anything from AGLint, so it can load AGLint later.
+ *
+ * @param dir Workspace root path.
+ *
+ * @returns Description of the problem. It is undefined if AGLint can be loaded, if it is not in node_modules,
+ * or if its version is not supported.
+ */
+export async function findInstallationProblem(dir: string): Promise<string | undefined> {
+    const packageDir = findInPackage(dir, AGLINT_PACKAGE_NAME);
+    if (packageDir && !readPackageJson(packageDir)) {
+        return 'its package.json is missing or invalid';
+    }
+
+    // Waiting does not help if the version is not supported, and the loader logs it
+    if (!hasSupportedAglint(dir)) {
+        return undefined;
+    }
+
+    return findImportError(dir, [AGLINT_PACKAGE_NAME, `${AGLINT_PACKAGE_NAME}/linter`, `${AGLINT_PACKAGE_NAME}/cli`]);
+}
+
+/**
  * Load the installed AGLint module.
  *
  * @param connection Language server connection.
@@ -376,16 +466,7 @@ export async function loadAglintModule(
     connection: Connection,
     dir: string,
 ): Promise<LoadedAglint | undefined> {
-    // Detect package manager
-    let preferredPackageManager = await preferredPM(dir);
-    if (!preferredPackageManager) {
-        preferredPackageManager = {
-            name: NPM,
-            version: 'unknown',
-        };
-    }
-
-    const packageManager = preferredPackageManager.name as PackageManager;
+    const packageManager = await detectPackageManager(dir);
 
     // Try to resolve the main AGLint module
     const aglintPath = await resolveModulePath(
