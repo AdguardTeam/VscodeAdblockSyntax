@@ -133,6 +133,7 @@ Layers:
 | Layer | Responsibility | Example |
 | --- | --- | --- |
 | Activation/lifecycle | Create, start, dispose clients | [src/extension.ts](src/extension.ts) |
+| Commands | Fix every auto-fixable problem of the active file | [src/fix-all.ts](src/fix-all.ts) |
 | Workspace logic | Outermost folder, file containment | [src/workspace-folders.ts](src/workspace-folders.ts) |
 | Pure utilities | Log level, status parsing | [src/utils/status-parser.ts](src/utils/status-parser.ts) |
 
@@ -141,8 +142,11 @@ Dependency flow:
 ```mermaid
 flowchart LR
     extension["extension.ts (VSCode API + LSP client)"] --> workspace["workspace-folders.ts (pure)"]
+    extension --> fixAll["fix-all.ts (VSCode API)"]
     extension --> utils["utils/* (pure)"]
     extension --> shared["@vscode-adblock-syntax/shared (FileScheme, types)"]
+    fixAll --> utils
+    fixAll --> shared
 ```
 
 ### Code Quality

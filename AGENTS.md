@@ -41,7 +41,7 @@ The extension provides:
 - Real-time linting, auto-fixing, and platform compatibility checks powered by
   [AGLint](https://github.com/AdguardTeam/AGLint), integrated through the
   Language Server Protocol (LSP).
-- Quick fixes and code actions (apply fix, apply suggestion, disable rule).
+- Quick fixes and code actions (apply fix, fix all, apply suggestion, disable rule).
 - Auto-discovery of AGLint installed locally or globally in the workspace.
 
 It is published to the VSCode Marketplace and Open VSX as `adguard.adblock`.

@@ -108,6 +108,8 @@ AGLint can fix some of the problems automatically:
     }
     ```
 
+    In VSCode versions older than 1.83, use `true` instead of `"explicit"`.
+
 ### Logging
 
 **💡 Tip**: Control AGLint logging via VSCode's built-in log level:

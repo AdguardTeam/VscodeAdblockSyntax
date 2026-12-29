@@ -41,6 +41,10 @@ async function createFixAllEdit(uri: string, context: ServerContext): Promise<Wo
     const snapshot = TextDocument.create(uri, languageId, version, textDocument.getText());
 
     try {
+        if (context.settings.enableAglint && context.aglintLoadingFailed) {
+            throw new Error('AGLint could not be loaded');
+        }
+
         const fixedText = await getFixedText(snapshot, context);
 
         // Do not overwrite what the user typed in the meantime
@@ -55,7 +59,12 @@ async function createFixAllEdit(uri: string, context: ServerContext): Promise<Wo
 
         return { documentChanges: [TextDocumentEdit.create({ uri, version }, edits)] };
     } catch (error: unknown) {
-        context.connection.console.error(`[lsp] AGLint failed to fix the document: ${uri}, ${getErrorMessage(error)}`);
+        const message = getErrorMessage(error);
+        context.connection.console.error(`[lsp] AGLint failed to fix the document: ${uri}, ${message}`);
+
+        // Notify the client, otherwise it would look like there is nothing to fix
+        await context.connection.sendNotification('aglint/status', { error: message });
+
         return undefined;
     }
 }

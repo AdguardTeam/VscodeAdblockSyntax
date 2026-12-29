@@ -1,5 +1,5 @@
 /**
- * @file Code action handler - provides quick fixes for AGLint diagnostics.
+ * @file Code action handler - provides quick fixes for AGLint diagnostics and the source action that fixes everything.
  */
 
 import { FIX_ALL_ACTION_KIND } from '@vscode-adblock-syntax/shared';
@@ -45,6 +45,7 @@ function isKindRequested(requestedKinds: CodeActionKind[], kind: CodeActionKind)
  */
 function createQuickFixes(textDocument: TextDocument, diagnostics: Diagnostic[], context: ServerContext): CodeAction[] {
     const actions: CodeAction[] = [];
+    let hasFix = false;
 
     for (const diagnostic of diagnostics) {
         const { code, range } = diagnostic;
@@ -62,6 +63,7 @@ function createQuickFixes(textDocument: TextDocument, diagnostics: Diagnostic[],
             const fixAction = createFixAction(textDocument, code, diagnostic.data.fix, context);
             if (fixAction) {
                 actions.push(fixAction);
+                hasFix = true;
             }
         }
 
@@ -81,7 +83,7 @@ function createQuickFixes(textDocument: TextDocument, diagnostics: Diagnostic[],
     }
 
     // If any of the problems is fixable, also offer to fix the whole document
-    if (diagnostics.some(({ code, data }) => code && data?.fix)) {
+    if (hasFix) {
         actions.push(createFixAllQuickFix(textDocument));
     }
 

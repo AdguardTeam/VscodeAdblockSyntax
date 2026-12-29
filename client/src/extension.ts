@@ -9,6 +9,7 @@ import {
     type StatusBarItem,
     type TextDocument,
     ThemeColor,
+    type Uri,
     window as Window,
     workspace as Workspace,
     type WorkspaceFolder,
@@ -87,6 +88,18 @@ function renderStatus(status: AglintStatus | undefined) {
     statusBarItem.text = status.aglintEnabled === false
         ? '$(debug-pause) AGLint'
         : 'AGLint';
+}
+
+/**
+ * Get the last-known AGLint status for a file.
+ *
+ * @param uri URI of the file.
+ *
+ * @returns Status of the OUTERMOST folder of the file, or undefined if there is none.
+ */
+function getStatus(uri: Uri): AglintStatus | undefined {
+    const folder = Workspace.getWorkspaceFolder(uri);
+    return folder && folderStatus.get(getOuterMostWorkspaceFolder(folder).uri.toString());
 }
 
 /**
@@ -373,21 +386,7 @@ function attachWorkspaceFolderListeners(context: ExtensionContext) {
 
         // On editor change, render the last-known status of that folder (don’t reset blindly)
         Window.onDidChangeActiveTextEditor((editor) => {
-            if (!editor) {
-                renderStatus(undefined);
-                return;
-            }
-
-            const folder = Workspace.getWorkspaceFolder(editor.document.uri);
-            if (!folder) {
-                renderStatus(undefined);
-                return;
-            }
-
-            const outer = getOuterMostWorkspaceFolder(folder);
-            const key = outer.uri.toString();
-
-            renderStatus(folderStatus.get(key));
+            renderStatus(editor && getStatus(editor.document.uri));
         }),
     );
 }
@@ -423,7 +422,7 @@ export function activate(context: ExtensionContext) {
 
     context.subscriptions.push(
         statusBarItem,
-        registerFixAllCommand(),
+        registerFixAllCommand(getStatus),
         commands.registerCommand('aglint.showOutputChannel', () => {
             const activeUri = Window.activeTextEditor?.document?.uri;
             if (activeUri) {

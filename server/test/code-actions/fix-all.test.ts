@@ -140,17 +140,55 @@ describe('fix all code actions', () => {
         expect(fix).not.toHaveBeenCalled();
     });
 
-    it('should return no source action if AGLint is not loaded', async () => {
+    it('should return no source action if AGLint is not loaded yet', async () => {
         context.aglintContext = undefined;
 
         expect(await requestActions(['source.fixAll.aglint'])).toEqual([]);
+        expect(context.connection.sendNotification).not.toHaveBeenCalled();
     });
 
-    it('should return no source action and log the error if AGLint fails', async () => {
+    it('should report the error if AGLint could not be loaded', async () => {
+        context.aglintContext = undefined;
+        context.aglintLoadingFailed = true;
+
+        expect(await requestActions(['source.fixAll.aglint'])).toEqual([]);
+        expect(context.connection.sendNotification).toHaveBeenCalledExactlyOnceWith(
+            'aglint/status',
+            { error: 'AGLint could not be loaded' },
+        );
+    });
+
+    it('should not report an error if AGLint is disabled', async () => {
+        context.aglintContext = undefined;
+        context.aglintLoadingFailed = true;
+        context.settings.enableAglint = false;
+
+        expect(await requestActions(['source.fixAll.aglint'])).toEqual([]);
+        expect(context.connection.sendNotification).not.toHaveBeenCalled();
+    });
+
+    it('should return no source action and report the error if AGLint fails', async () => {
         fix.mockRejectedValue(new Error('Invalid fix range'));
 
         expect(await requestActions(['source.fixAll.aglint'])).toEqual([]);
         expect(context.connection.console.error).toHaveBeenCalledWith(expect.stringContaining('Invalid fix range'));
+        expect(context.connection.sendNotification).toHaveBeenCalledExactlyOnceWith(
+            'aglint/status',
+            { error: 'Invalid fix range' },
+        );
+    });
+
+    it('should report the error if AGLint fails after the user selects the quick fix', async () => {
+        fix.mockRejectedValue(new Error('Invalid fix range'));
+        const actions = await requestActions(undefined, [FIXABLE_DIAGNOSTIC]);
+
+        const resolvedAction = await handleCodeActionResolve(actions.at(-1)!, context);
+
+        expect(resolvedAction.edit).toBeUndefined();
+        expect(context.connection.sendNotification).toHaveBeenCalledExactlyOnceWith(
+            'aglint/status',
+            { error: 'Invalid fix range' },
+        );
     });
 
     it('should return no source action if the document changes in the meantime', async () => {
@@ -184,8 +222,11 @@ describe('fix all code actions', () => {
         expect(applyAction(resolvedAction)).toBe(FIXED);
     });
 
-    it('should not offer the quick fix if none of the problems is fixable', async () => {
-        const actions = await requestActions(undefined, [{ ...FIXABLE_DIAGNOSTIC, data: {} }]);
+    it.each([
+        ['none of the problems is fixable', {}],
+        ['the fix is not valid', { fix: { range: 'invalid' } }],
+    ])('should not offer the quick fix if %s', async (_, data) => {
+        const actions = await requestActions(undefined, [{ ...FIXABLE_DIAGNOSTIC, data }]);
 
         expect(actions.map(({ title }) => title)).toEqual([`Disable AGLint rule '${RULE}' for this line`]);
     });
