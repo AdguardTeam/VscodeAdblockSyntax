@@ -29,6 +29,9 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 - Warning in the status bar remaining after the linting works again,
   and missing when AGLint cannot be loaded.
 - Language server not starting until the window is reloaded after it stopped five times within three minutes.
+- Open files being linted by two language servers or by none if one workspace folder is inside another one,
+  and one of them is added or removed.
+- Debug messages of AGLint missing after the language server is started again.
 - Unsaved configuration files being ignored if their path has special characters, e.g. a space,
   and an LSP client opens them on the server (VSCode does not).
 

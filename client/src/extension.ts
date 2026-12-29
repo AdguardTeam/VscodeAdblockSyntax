@@ -97,9 +97,8 @@ function renderStatus(status: AglintStatus | undefined) {
 function updateStatusBarForFolder(folder: WorkspaceFolder, params: unknown) {
     const status = parseStatusParams(params);
 
-    // Store last-known status for the OUTERMOST folder of this client
-    const outer = getOuterMostWorkspaceFolder(folder);
-    const key = outer.uri.toString();
+    // Clients are only created for OUTERMOST folders
+    const key = folder.uri.toString();
     folderStatus.set(key, status);
 
     // If active editor belongs to the same OUTERMOST folder, render immediately
@@ -141,7 +140,8 @@ function startClient(client: AglintClient): void {
  */
 function releaseClient(client: AglintClient | undefined): void {
     client?.release().catch(() => {
-        // The client is not used any more, and it logs the error if the server does not stop
+        // The client is not used any more. It logs the error if a running server does not stop,
+        // but not if the server is still starting. The library terminates its process in both cases
     });
 }
 
@@ -222,10 +222,11 @@ function createClientForFolder(
         documentSelector: [{ scheme: DOCUMENT_SCHEME, language: LANGUAGE_ID }],
 
         workspaceFolder: folder,
-        initializationOptions: {
+        // The library calls this at every start of the server, and the log level may change between them
+        initializationOptions: () => ({
             workspaceFolder: { uri: folder.uri.toString(), name: folder.name },
             enableAglintDebug: shouldEnableAglintDebug(outputChannel.logLevel),
-        },
+        }),
 
         outputChannel,
 
@@ -315,9 +316,10 @@ function ensureDefaultClient(serverModule: string) {
         documentSelector: [{ scheme: FileScheme.Untitled, language: LANGUAGE_ID }],
         progressOnInitialization: true,
         outputChannel,
-        initializationOptions: {
+        // The library calls this at every start of the server, and the log level may change between them
+        initializationOptions: () => ({
             enableAglintDebug: shouldEnableAglintDebug(outputChannel.logLevel),
-        },
+        }),
     };
 
     // Give the untitled client a unique ID too
@@ -375,23 +377,26 @@ function didOpenTextDocument(document: TextDocument, serverModule: string): void
  * Attaches listeners to workspace folder changes to manage clients.
  *
  * @param context Extension context.
+ * @param serverModule The path to the server module.
  */
-function attachWorkspaceFolderListeners(context: ExtensionContext) {
-    // Remove clients AND their stored status when folders are removed
+function attachWorkspaceFolderListeners(context: ExtensionContext, serverModule: string) {
     context.subscriptions.push(
-        Workspace.onDidChangeWorkspaceFolders((event) => {
-            for (const folder of event.removed) {
-                const outer = getOuterMostWorkspaceFolder(folder);
-                const outerKey = outer.uri.toString();
-                folderStatus.delete(outerKey);
+        Workspace.onDidChangeWorkspaceFolders(() => {
+            const outerKeys = new Set(Workspace.workspaceFolders?.map((folder) => {
+                return getOuterMostWorkspaceFolder(folder).uri.toString();
+            }));
 
-                const key = folder.uri.toString();
-                const client = clients.get(key);
-                if (client) {
+            // Remove clients AND their stored status if their folder is removed, or if it is inside a new folder
+            for (const [key, client] of clients) {
+                if (!outerKeys.has(key)) {
                     clients.delete(key);
+                    folderStatus.delete(key);
                     releaseClient(client);
                 }
             }
+
+            // The OUTERMOST folder of the open documents may be another one now
+            Workspace.textDocuments.forEach((doc) => didOpenTextDocument(doc, serverModule));
         }),
 
         // On editor change, render the last-known status of that folder (don’t reset blindly)
@@ -463,7 +468,7 @@ function activateAglint(context: ExtensionContext) {
     );
 
     // Handle workspace changes and editor changes
-    attachWorkspaceFolderListeners(context);
+    attachWorkspaceFolderListeners(context, serverModule);
 
     // Info (with the first available client)
     const anyClient = defaultClient ?? [...clients.values()][0];
