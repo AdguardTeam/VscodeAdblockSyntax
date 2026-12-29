@@ -102,6 +102,9 @@ describe('quick fixes', () => {
             TextDocument.update(documents.get(URI)!, [{ text: '||example.net^\n||example.com^' }], 2);
         }],
         ['is closed', (documents: Map<string, TextDocument>) => documents.clear()],
+        ['is closed and opened again with the same version', (documents: Map<string, TextDocument>) => {
+            documents.set(URI, TextDocument.create(URI, 'adblock', 1, '||example.net^\n||example.com^'));
+        }],
     ])('should not be offered if the document %s while its config is loading', async (_, change) => {
         const documents = new Map([[URI, TextDocument.create(URI, 'adblock', 1, '||example.com^')]]);
         const getResolvedConfig = vi.fn(async () => {

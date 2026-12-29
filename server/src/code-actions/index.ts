@@ -63,7 +63,8 @@ async function createQuickFixes(
     const { uri, version } = textDocument;
     const canDisable = await isInlineConfigAllowed(textDocument, context);
 
-    if (context.documents.get(uri)?.version !== version) {
+    // If it was closed and opened again, it is another document, which can have the same version
+    if (context.documents.get(uri) !== textDocument || textDocument.version !== version) {
         return [];
     }
 
