@@ -103,6 +103,10 @@ Command Palette → **Developer: Set Log Level** → **AGLint**
 
 AGLint requires a configuration file to enable linting.
 The extension will automatically detect AGLint in your workspace.
+If AGLint is listed in your `package.json` but not installed, a message shows the command that installs it,
+and linting starts after the installation without reloading the window.
+Reload the window if AGLint is installed in a folder above the workspace, e.g. in the root of a monorepo,
+or if you update AGLint 2 or 3 to 4 while the window is open.
 
 ### Quick Setup
 

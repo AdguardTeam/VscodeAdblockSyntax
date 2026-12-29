@@ -11,6 +11,8 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 
 ### Added
 
+- Message that tells how to install AGLint if it is listed in `package.json`, but it is not installed [#157].
+
 ### Changed
 
 - Raised the lowest supported version of VSCode to 1.91, because linting does not start in older versions.
@@ -21,9 +23,15 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 
 ### Fixed
 
+- Linting not starting after AGLint is installed if `node_modules` already exists, if the installation is slow,
+  or if the window is opened during the installation.
+- AGLint not being loaded again when `adblock.enableAglint` is turned off and on,
+  e.g. after AGLint was installed globally.
 - Language server stopped responding while it waited for a package manager that hangs.
 
 ### Security
+
+[#157]: https://github.com/AdguardTeam/VscodeAdblockSyntax/issues/157
 
 ## [2.1.9] - 2026-12-18
 

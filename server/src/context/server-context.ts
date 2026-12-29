@@ -66,6 +66,11 @@ export class ServerContext {
     public aglintLoading = false;
 
     /**
+     * Flag to track if the user was told that AGLint is not installed.
+     */
+    public missingAglintReported = false;
+
+    /**
      * Cache for linting results.
      */
     public lintingCache: LintingCache;
@@ -125,6 +130,15 @@ export class ServerContext {
      */
     public setAglintLoadingFailed(failed: boolean): void {
         this.aglintLoadingFailed = failed;
+    }
+
+    /**
+     * Set whether the user was told that AGLint is not installed.
+     *
+     * @param reported Whether the user was told.
+     */
+    public setMissingAglintReported(reported: boolean): void {
+        this.missingAglintReported = reported;
     }
 
     /**
