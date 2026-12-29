@@ -19,6 +19,8 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 
 ### Fixed
 
+- Quick fixes that disable AGLint or one of its rules put a comment between a hint and its filter rule.
+
 ### Security
 
 ## [2.1.9] - 2026-12-18
