@@ -50,7 +50,7 @@ Install the following before you start:
 - [pnpm](https://pnpm.io/installation): v12.26.0 (the repo requires
     `>=12.26.0 <13` in `engines.pnpm`).
 - [VSCode](https://code.visualstudio.com/): the extension host targets
-    VSCode `^1.74.0`.
+    VSCode `^1.91.0`.
 - [Git](https://git-scm.com/).
 
 ## Getting Started

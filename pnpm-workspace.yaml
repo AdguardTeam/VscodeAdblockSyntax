@@ -17,7 +17,8 @@ catalog:
   "@types/plist": ^3.0.5
   "@types/resolve": ^1.20.6
   "@types/semver": ^7.7.1
-  "@types/vscode": ^1.74.0
+  # Same as the lowest supported version in engines.vscode, so newer APIs are not used by mistake
+  "@types/vscode": ~1.91.0
   "@typescript-eslint/eslint-plugin": ^7.5.0
   "@typescript-eslint/parser": ^7.5.0
   "@vitest/coverage-v8": ^4.0.15

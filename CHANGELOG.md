@@ -13,6 +13,8 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 
 ### Changed
 
+- Lowest supported version of VSCode is 1.91, because linting does not start in older versions.
+
 ### Deprecated
 
 ### Removed
