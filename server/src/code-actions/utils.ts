@@ -95,54 +95,141 @@ export function getPreviousLineText(textDocument: TextDocument, line: number): s
 }
 
 /**
+ * Number of added and removed lines in one place, after which we do not look for the next unchanged line.
+ * A changed line counts as one removed and one added line.
+ * Fixes change, split or remove single rules, so the next unchanged line is usually very close.
+ */
+const MAX_CHANGED_LINES = 1000;
+
+/**
+ * Find the closest lines after a difference that are the same in both texts.
+ *
+ * @param oldLines Lines of the old text.
+ * @param newLines Lines of the new text.
+ * @param oldStart First different line of the old text.
+ * @param newStart First different line of the new text.
+ *
+ * @returns Indexes of the same line in the old and in the new text. If there is no such line nearby,
+ * the first lines of the common end of both texts.
+ */
+function findNextCommonLine(
+    oldLines: string[],
+    newLines: string[],
+    oldStart: number,
+    newStart: number,
+): [number, number] {
+    const maxDistance = Math.min(MAX_CHANGED_LINES, oldLines.length - oldStart + newLines.length - newStart);
+
+    for (let distance = 1; distance <= maxDistance; distance += 1) {
+        for (let removed = 0; removed <= distance; removed += 1) {
+            const oldLine = oldStart + removed;
+            const newLine = newStart + distance - removed;
+
+            if (
+                oldLine < oldLines.length
+                && newLine < newLines.length
+                && oldLines[oldLine] === newLines[newLine]
+            ) {
+                return [oldLine, newLine];
+            }
+        }
+    }
+
+    let oldEnd = oldLines.length;
+    let newEnd = newLines.length;
+    while (oldEnd > oldStart && newEnd > newStart && oldLines[oldEnd - 1] === newLines[newEnd - 1]) {
+        oldEnd -= 1;
+        newEnd -= 1;
+    }
+
+    return [oldEnd, newEnd];
+}
+
+/**
+ * Get the length of a line without the CR of the CRLF line ending. The position after a CR cannot be edited.
+ *
+ * @param line Line without its LF.
+ *
+ * @returns Length of the line.
+ */
+function getLineLength(line: string): number {
+    return line.replace(/\r$/, EMPTY).length;
+}
+
+/**
  * Create the text edits that change the text of the document to the new text. Unchanged lines are not edited,
- * so the editor keeps the cursor and the folded regions there.
+ * so the editor keeps the cursor and the folded regions there. The only exception is if very many lines are different
+ * in one place, see {@link MAX_CHANGED_LINES}, and the number of lines changes there or below it: then everything
+ * from there up to the common end of both texts is replaced.
  *
  * @param textDocument Text document.
  * @param newText New text of the document.
  *
- * @returns Text edits, one for every changed line if the number of lines is the same, otherwise only one.
+ * @returns Text edits, at least one for every place that is different.
  */
 export function createTextEdits(textDocument: TextDocument, newText: string): TextEdit[] {
     const oldLines = textDocument.getText().split(LF);
     const newLines = newText.split(LF);
+    const edits: TextEdit[] = [];
 
-    if (oldLines.length === newLines.length) {
-        return newLines.flatMap((newLine, line) => {
-            if (newLine === oldLines[line]) {
-                return [];
+    /**
+     * Replace the content of some lines. It keeps the ending of the last line.
+     *
+     * @param oldStart First line to replace.
+     * @param oldEnd Line after the last line to replace.
+     * @param lines New lines.
+     */
+    const replaceLines = (oldStart: number, oldEnd: number, lines: string[]): void => {
+        edits.push(TextEdit.replace(
+            Range.create(oldStart, 0, oldEnd - 1, getLineLength(oldLines[oldEnd - 1])),
+            lines.join(LF).replace(/\r$/, EMPTY),
+        ));
+    };
+
+    let oldStart = 0;
+    let newStart = 0;
+
+    while (oldStart < oldLines.length || newStart < newLines.length) {
+        if (oldLines[oldStart] === newLines[newStart]) {
+            oldStart += 1;
+            newStart += 1;
+            continue;
+        }
+
+        const [oldEnd, newEnd] = findNextCommonLine(oldLines, newLines, oldStart, newStart);
+        const lines = newLines.slice(newStart, newEnd);
+
+        if (oldEnd - oldStart === lines.length) {
+            // The same number of lines is changed, so edit them one by one
+            for (let i = 0; i < lines.length; i += 1) {
+                if (lines[i] !== oldLines[oldStart + i]) {
+                    replaceLines(oldStart + i, oldStart + i + 1, [lines[i]]);
+                }
             }
+        } else if (oldStart < oldEnd && lines.length > 0) {
+            replaceLines(oldStart, oldEnd, lines);
+        } else if (oldEnd < oldLines.length) {
+            // Whole lines are only added or only removed
+            edits.push(TextEdit.replace(
+                Range.create(oldStart, 0, oldEnd, 0),
+                lines.map((line) => `${line}${LF}`).join(EMPTY),
+            ));
+        } else {
+            // The last line has no line ending, so add or remove the one before the lines
+            edits.push(TextEdit.replace(
+                Range.create(
+                    oldStart - 1,
+                    getLineLength(oldLines[oldStart - 1]),
+                    oldEnd - 1,
+                    getLineLength(oldLines[oldEnd - 1]),
+                ),
+                lines.map((line) => `${LF}${line}`).join(EMPTY),
+            ));
+        }
 
-            // The position after a CR cannot be edited, so leave the CR of the CRLF line endings in the document
-            return TextEdit.replace(
-                Range.create(line, 0, line, oldLines[line].replace(/\r$/, EMPTY).length),
-                newLine.replace(/\r$/, EMPTY),
-            );
-        });
+        oldStart = oldEnd;
+        newStart = newEnd;
     }
 
-    const minLength = Math.min(oldLines.length, newLines.length);
-
-    let start = 0;
-    while (start < minLength - 1 && oldLines[start] === newLines[start]) {
-        start += 1;
-    }
-
-    let end = 0;
-    while (end < minLength - start && oldLines.at(-1 - end) === newLines.at(-1 - end)) {
-        end += 1;
-    }
-
-    // The last line has no line ending
-    if (end === 0) {
-        return [TextEdit.replace(
-            Range.create(Position.create(start, 0), textDocument.positionAt(textDocument.getText().length)),
-            newLines.slice(start).join(LF),
-        )];
-    }
-
-    return [TextEdit.replace(
-        Range.create(start, 0, oldLines.length - end, 0),
-        newLines.slice(start, newLines.length - end).map((line) => `${line}${LF}`).join(EMPTY),
-    )];
+    return edits;
 }

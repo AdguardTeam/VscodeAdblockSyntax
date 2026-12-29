@@ -1,6 +1,6 @@
 import { join } from 'node:path';
 
-import { FileScheme } from '@vscode-adblock-syntax/shared';
+import { AGLINT_PACKAGE_NAME, FileScheme } from '@vscode-adblock-syntax/shared';
 import {
     commands,
     type ExtensionContext,
@@ -9,6 +9,7 @@ import {
     type StatusBarItem,
     type TextDocument,
     ThemeColor,
+    type Uri,
     window as Window,
     workspace as Workspace,
     type WorkspaceFolder,
@@ -27,6 +28,7 @@ import {
     DOCUMENT_SCHEME,
     IGNORE_FILE_NAME,
     LANGUAGE_ID,
+    SHOW_OUTPUT_COMMAND,
     STATUS_BAR_PRIORITY,
     SUPPORTED_FILE_EXTENSIONS,
 } from './constants';
@@ -87,6 +89,18 @@ function renderStatus(status: AglintStatus | undefined) {
     statusBarItem.text = status.aglintEnabled === false
         ? '$(debug-pause) AGLint'
         : 'AGLint';
+}
+
+/**
+ * Get the last-known AGLint status for a file.
+ *
+ * @param uri URI of the file.
+ *
+ * @returns Status of the OUTERMOST folder of the file, or undefined if there is none.
+ */
+function getStatus(uri: Uri): AglintStatus | undefined {
+    const folder = Workspace.getWorkspaceFolder(uri);
+    return folder && folderStatus.get(getOuterMostWorkspaceFolder(folder).uri.toString());
 }
 
 /**
@@ -157,9 +171,9 @@ function createClientForFolder(folder: WorkspaceFolder, serverModule: string): L
         outputChannel,
 
         synchronize: {
-            // File watchers are configured to explicitly avoid node_modules.
             // VSCode's createFileSystemWatcher respects 'files.watcherExclude' by default,
             // but we also structure patterns to be explicit about what we want to watch.
+            // In node_modules, we only need the folders of AGLint, see the last watchers.
             fileEvents: [
                 // Watch filter list files (but ignore changes, only watch create/delete)
                 // Pattern avoids node_modules by using VSCode's default exclusions
@@ -193,6 +207,12 @@ function createClientForFolder(folder: WorkspaceFolder, serverModule: string): L
                     false, // ignoreChangeEvents
                     false, // ignoreDeleteEvents
                 ),
+                // If node_modules already exists, only its content changes when AGLint is installed,
+                // so watch the @adguard folder and the aglint folder in it.
+                // VSCode does not exclude node_modules if the pattern has no path separators.
+                ...AGLINT_PACKAGE_NAME.split('/').map((name, index, names) => Workspace.createFileSystemWatcher(
+                    new RelativePattern(join(rootFs, 'node_modules', ...names.slice(0, index)), name),
+                )),
             ],
         },
 
@@ -373,21 +393,7 @@ function attachWorkspaceFolderListeners(context: ExtensionContext) {
 
         // On editor change, render the last-known status of that folder (don’t reset blindly)
         Window.onDidChangeActiveTextEditor((editor) => {
-            if (!editor) {
-                renderStatus(undefined);
-                return;
-            }
-
-            const folder = Workspace.getWorkspaceFolder(editor.document.uri);
-            if (!folder) {
-                renderStatus(undefined);
-                return;
-            }
-
-            const outer = getOuterMostWorkspaceFolder(folder);
-            const key = outer.uri.toString();
-
-            renderStatus(folderStatus.get(key));
+            renderStatus(editor && getStatus(editor.document.uri));
         }),
     );
 }
@@ -418,16 +424,17 @@ export function activate(context: ExtensionContext) {
     statusBarItem.tooltip = 'Show AGLint output channel to see more information';
 
     // Add command to show AGLint debug console
-    statusBarItem.command = { title: 'Open AGLint Output', command: 'aglint.showOutputChannel' };
+    statusBarItem.command = { title: 'Open AGLint Output', command: SHOW_OUTPUT_COMMAND };
     statusBarItem.show();
 
     context.subscriptions.push(
         statusBarItem,
-        registerFixAllCommand(),
-        commands.registerCommand('aglint.showOutputChannel', () => {
-            const activeUri = Window.activeTextEditor?.document?.uri;
-            if (activeUri) {
-                const folder = Workspace.getWorkspaceFolder(activeUri);
+        registerFixAllCommand(getStatus),
+        // Without a URI, it shows the output for the active document
+        commands.registerCommand(SHOW_OUTPUT_COMMAND, (documentUri?: Uri) => {
+            const uri = documentUri ?? Window.activeTextEditor?.document?.uri;
+            if (uri) {
+                const folder = Workspace.getWorkspaceFolder(uri);
                 if (folder) {
                     const outer = getOuterMostWorkspaceFolder(folder);
                     const key = outer.uri.toString();

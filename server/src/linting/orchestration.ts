@@ -81,6 +81,34 @@ export async function isInlineConfigAllowed(
 }
 
 /**
+ * Notify the client if AGLint failed to lint or fix a document, or if it works again for every open document.
+ *
+ * @param uri URI of the document.
+ * @param error Error message of the last run, or undefined if there was no error or the document was closed.
+ * @param serverContext Server context.
+ * @param connection Language server connection.
+ */
+export async function updateLintingStatus(
+    uri: string,
+    error: string | undefined,
+    serverContext: ServerContext,
+    connection: Connection,
+): Promise<void> {
+    const { failedDocuments, documents, settings } = serverContext;
+
+    // The document may be closed while AGLint runs. Nothing would remove its error after that
+    if (error !== undefined && documents.get(uri)) {
+        failedDocuments.add(uri);
+        await connection.sendNotification('aglint/status', { error });
+        return;
+    }
+
+    if (failedDocuments.delete(uri) && failedDocuments.size === 0) {
+        await connection.sendNotification('aglint/status', { aglintEnabled: settings.enableAglint });
+    }
+}
+
+/**
  * Lint the document and send the diagnostics to VSCode.
  *
  * @param textDocument Document to lint.
@@ -92,13 +120,15 @@ export async function lintFile(
     serverContext: ServerContext,
     connection: Connection,
 ): Promise<void> {
-    // Check if document should be linted
-    if (!(await shouldLintDocument(textDocument, serverContext))) {
-        connection.sendDiagnostics({ uri: textDocument.uri, diagnostics: [] });
-        return;
-    }
+    let errorMessage: string | undefined;
 
     try {
+        // Check if document should be linted
+        if (!(await shouldLintDocument(textDocument, serverContext))) {
+            connection.sendDiagnostics({ uri: textDocument.uri, diagnostics: [] });
+            return;
+        }
+
         // Get linter config
         const config = await getLinterConfig(textDocument, serverContext);
         if (!config) {
@@ -132,7 +162,9 @@ export async function lintFile(
 
         connection.sendDiagnostics({ uri: textDocument.uri, diagnostics });
     } catch (error: unknown) {
-        let message = `AGLint failed to lint the document: ${textDocument.uri}, got error: ${getErrorMessage(error)}`;
+        errorMessage = getErrorMessage(error);
+
+        let message = `AGLint failed to lint the document: ${textDocument.uri}, got error: ${errorMessage}`;
         const stack = getErrorStack(error);
         if (stack) {
             message += `, ${stack}`;
@@ -141,9 +173,8 @@ export async function lintFile(
 
         // Reset the diagnostics for the document
         connection.sendDiagnostics({ uri: textDocument.uri, diagnostics: [] });
-
-        // Notify the client that the linting failed
-        await connection.sendNotification('aglint/status', { error });
+    } finally {
+        await updateLintingStatus(textDocument.uri, errorMessage, serverContext, connection);
     }
 }
 

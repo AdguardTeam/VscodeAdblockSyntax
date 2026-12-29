@@ -66,6 +66,7 @@ client/
 └── tests/
     ├── __mocks__/vscode.ts       # Mock VSCode API for tests
     ├── fix-all.test.ts
+    ├── fix-all-status.test.ts    # Fix-all command with the status that the server sent
     ├── workspace-folders.test.ts
     └── utils/                    # Unit tests mirroring src/utils
 ```
@@ -120,9 +121,11 @@ The client is a thin VSCode integration layer. Principles:
 - **Dependency Direction** — depend only on `vscode`, `vscode-languageclient`,
   and `@vscode-adblock-syntax/shared`; never import from `server`.
 - **Explicit Boundaries** — the only channel to the server is LSP; the only
-  channel to the user is the VSCode API (status bar, output channels).
+  channel to the user is the VSCode API (status bar, output channels, messages
+  of the fix-all command).
 - **Data Flow Clarity** — document events → middleware filter (file-in-folder)
-  → server; `aglint/status` notifications → status bar.
+  → server; `aglint/status` notifications → status bar and the messages of the
+  fix-all command.
 - **Make Invalid States Impossible** — validate notification payloads
   (`parseStatusParams`) before using them.
 - **Observability Built-in** — each client gets a VSCode `LogOutputChannel`,
@@ -133,6 +136,7 @@ Layers:
 | Layer | Responsibility | Example |
 | --- | --- | --- |
 | Activation/lifecycle | Create, start, dispose clients | [src/extension.ts](src/extension.ts) |
+| Commands | Fix every auto-fixable problem of the active file | [src/fix-all.ts](src/fix-all.ts) |
 | Workspace logic | Outermost folder, file containment | [src/workspace-folders.ts](src/workspace-folders.ts) |
 | Pure utilities | Log level, status parsing | [src/utils/status-parser.ts](src/utils/status-parser.ts) |
 
@@ -141,8 +145,11 @@ Dependency flow:
 ```mermaid
 flowchart LR
     extension["extension.ts (VSCode API + LSP client)"] --> workspace["workspace-folders.ts (pure)"]
+    extension --> fixAll["fix-all.ts (VSCode API)"]
     extension --> utils["utils/* (pure)"]
     extension --> shared["@vscode-adblock-syntax/shared (FileScheme, types)"]
+    fixAll --> utils
+    fixAll --> shared
 ```
 
 ### Code Quality
