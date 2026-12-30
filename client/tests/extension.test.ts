@@ -25,6 +25,7 @@ const h = vi.hoisted(() => {
         logLevel: 3,
         statusBarItem: undefined as any,
         outputChannels: [] as string[],
+        watchedPatterns: [] as string[],
         disposedOutputChannels: [] as string[],
         disposedWatchers: 0,
         folders: [] as unknown[],
@@ -64,7 +65,9 @@ const h = vi.hoisted(() => {
 
     const vscode = {
         commands: { registerCommand: () => disposable },
-        RelativePattern: vi.fn(),
+        RelativePattern: vi.fn(function RelativePattern(this: any, base: unknown, pattern: string) {
+            Object.assign(this, { base, pattern });
+        }),
         StatusBarAlignment: { Left: 1, Right: 2 },
         ThemeColor: vi.fn(),
         LogLevel: { Trace: 1, Debug: 2, Info: 3 },
@@ -103,11 +106,14 @@ const h = vi.hoisted(() => {
             getWorkspaceFolder: ({ fsPath }: { fsPath: string }) => (state.folders as typeof folder[])
                 .filter(({ uri }) => fsPath.startsWith(`${uri.fsPath}/`))
                 .sort((a, b) => b.uri.fsPath.length - a.uri.fsPath.length)[0],
-            createFileSystemWatcher: () => ({
-                dispose: () => {
-                    state.disposedWatchers += 1;
-                },
-            }),
+            createFileSystemWatcher: ({ pattern }: { pattern: string }) => {
+                state.watchedPatterns.push(pattern);
+                return {
+                    dispose: () => {
+                        state.disposedWatchers += 1;
+                    },
+                };
+            },
             onDidChangeWorkspaceFolders: createEvent(() => state.folderListeners),
             onDidOpenTextDocument: createEvent(() => state.openListeners),
             onDidGrantWorkspaceTrust: createEvent(() => state.trustListeners),
@@ -464,6 +470,64 @@ describe.each([
             enableAglintDebug: true,
         });
         expect(h.state.disposedWatchers > 0).toBe(document === FILE_DOCUMENT);
+    });
+});
+
+describe('file watchers', () => {
+    it('should watch the lists and the config files in every directory, and the folders of AGLint', async () => {
+        await activateExtension(FILE_DOCUMENT);
+
+        const configFiles = [
+            'aglint.config.json',
+            'aglint.config.yaml',
+            'aglint.config.yml',
+            '.aglintrc',
+            '.aglintrc.json',
+            '.aglintrc.yaml',
+            '.aglintrc.yml',
+            '.aglintignore',
+            'package.json',
+        ];
+        expect(h.state.watchedPatterns).toEqual([
+            '**/*.{txt,adblock,ublock,adguard}',
+            `**/{${configFiles.join(',')}}`,
+            'node_modules',
+            '@adguard',
+            'aglint',
+        ]);
+    });
+
+    it.each([
+        ['file:///project/sub/sub/.aglintignore', true],
+        ['file:///project/sub/package.json', true],
+        ['file:///project/my_node_modules/list.txt', true],
+        ['file:///project/node_modules', true],
+        // VSCode encodes the @
+        ['file:///project/node_modules/%40adguard', true],
+        ['file:///project/node_modules/%40adguard/aglint', true],
+        ['file:///project/node_modules/%40adguard/aglint/package.json', false],
+        ['file:///project/node_modules/%40adguard/agtree', false],
+        ['file:///project/sub/node_modules/%40adguard/aglint', false],
+        ['file:///project/node_modules/package/.aglintrc.json', false],
+        ['file:///project/sub/node_modules/package/list.txt', false],
+    ])('should report the change of %s to the server: %s', async (uri, isReported) => {
+        await activateExtension(FILE_DOCUMENT);
+        const next = vi.fn(async () => {});
+
+        await h.state.clients[0].clientOptions.middleware.workspace.didChangeWatchedFile({ uri, type: 1 }, next);
+
+        expect(next).toHaveBeenCalledTimes(isReported ? 1 : 0);
+    });
+
+    it('should report the changes in a workspace folder that is in node_modules', async () => {
+        h.state.folders = [h.createFolder('/node_modules/project')];
+        await activateExtension(h.createDocument('/node_modules/project/a.txt'));
+        const next = vi.fn(async () => {});
+        const event = { uri: 'file:///node_modules/project/.aglintignore', type: 1 };
+
+        await h.state.clients[0].clientOptions.middleware.workspace.didChangeWatchedFile(event, next);
+
+        expect(next).toHaveBeenCalledExactlyOnceWith(event);
     });
 });
 

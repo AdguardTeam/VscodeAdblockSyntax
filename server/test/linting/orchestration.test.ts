@@ -277,6 +277,72 @@ describe('lintFile', () => {
             expect(connection.sendNotification).not.toHaveBeenCalled();
         });
     });
+
+    describe('cache', () => {
+        /**
+         * Lints a document, then lints another one with the same URI and version.
+         *
+         * @param nextText Text of the second document.
+         *
+         * @returns Mock lint function.
+         */
+        const lintTwice = async (nextText: string) => {
+            const documents = [createDocument('a.txt')];
+            const aglintContext = createMockAglintContext();
+            const context = createContext(documents, aglintContext);
+            context.settings.enableInMemoryAglintCache = true;
+
+            await lintFile(documents[0], context, createMockConnection());
+            documents[0] = TextDocument.create(documents[0].uri, 'adblock', 1, nextText);
+            await lintFile(documents[0], context, createMockConnection());
+
+            return aglintContext.aglint.linter.lint;
+        };
+
+        it('should be used if the document is opened again with the same text', async () => {
+            expect(await lintTwice(createDocument('a.txt').getText())).toHaveBeenCalledOnce();
+        });
+
+        it('should only be read and written if it is enabled', async () => {
+            const document = createDocument('a.txt');
+            const aglintContext = createMockAglintContext();
+            const context = createContext([document], aglintContext);
+            const lint = async (enableInMemoryAglintCache: boolean) => {
+                context.settings.enableInMemoryAglintCache = enableInMemoryAglintCache;
+                await lintFile(document, context, createMockConnection());
+                return aglintContext.aglint.linter.lint.mock.calls.length;
+            };
+
+            expect(await lint(false)).toBe(1);
+            // The first linting did not write the cache
+            expect(await lint(true)).toBe(2);
+            expect(await lint(true)).toBe(2);
+            // The cache has the result, but it is not read
+            expect(await lint(false)).toBe(3);
+        });
+
+        it('should not be used if the document is opened again with another text', async () => {
+            expect(await lintTwice('||example.org^')).toHaveBeenCalledTimes(2);
+        });
+
+        it('should not store the problems of the old text for the edited document', async () => {
+            const connection = createMockConnection();
+            const document = createDocument('a.txt');
+            const aglintContext = createMockAglintContext();
+            const context = createContext([document], aglintContext);
+            context.settings.enableInMemoryAglintCache = true;
+            aglintContext.aglint.linter.lint.mockImplementationOnce(async () => {
+                TextDocument.update(document, [{ text: '||example.org^' }], 2);
+                return { problems: [DIAGNOSTIC_PROBLEM] };
+            });
+            aglintContext.aglint.linter.lint.mockResolvedValueOnce({ problems: [] });
+
+            await lintFile(document, context, connection);
+            await lintFile(document, context, connection);
+
+            expect(connection.sendDiagnostics).toHaveBeenCalledExactlyOnceWith({ uri: document.uri, diagnostics: [] });
+        });
+    });
 });
 
 describe('status of the linting', () => {

@@ -45,18 +45,39 @@ export async function getLinterConfig(
 }
 
 /**
- * Convert the resolved config of a file to the config of the linter.
+ * Convert the resolved config of a file to the config of the linter. It keeps every option,
+ * because the installed AGLint may have more of them than the version that we know.
  *
  * @param config Resolved config of the file.
  *
  * @returns Linter config.
  */
 function normalizeLinterConfig(config: LinterConfigFile): LinterConfig {
-    return {
-        platforms: config.platforms,
-        rules: config.rules ?? {},
-        allowInlineConfig: true,
-    };
+    return { ...config, rules: config.rules ?? {} };
+}
+
+/**
+ * Check if inline config comments, such as `aglint-disable-next-line`, have an effect in the document.
+ *
+ * @param textDocument Document to check.
+ * @param serverContext Server context.
+ *
+ * @returns False if the config of the document turns them off, true otherwise.
+ */
+export async function isInlineConfigAllowed(
+    textDocument: TextDocument,
+    serverContext: ServerContext,
+): Promise<boolean> {
+    try {
+        const config = await getLinterConfig(textDocument, serverContext);
+
+        return !config || normalizeLinterConfig(config).allowInlineConfig !== false;
+    } catch (error: unknown) {
+        serverContext.connection.console.error(
+            `[lsp] Failed to get the config of the document: ${textDocument.uri}, ${getErrorMessage(error)}`,
+        );
+        return true;
+    }
 }
 
 /**
@@ -224,15 +245,23 @@ export function createDebouncedLintFile(
 }
 
 /**
+ * Remove all diagnostics of a document.
+ *
+ * @param uri URI of the document.
+ * @param connection Language server connection.
+ */
+export function removeDiagnostics(uri: string, connection: Connection): void {
+    connection.sendDiagnostics({ uri, diagnostics: [] });
+}
+
+/**
  * Remove all diagnostics from all open text documents.
  *
  * @param documents Text document manager.
  * @param connection Language server connection.
  */
 export function removeAllDiagnostics(documents: TextDocuments<TextDocument>, connection: Connection): void {
-    documents.all().forEach((document) => {
-        connection.sendDiagnostics({ uri: document.uri, diagnostics: [] });
-    });
+    documents.all().forEach(({ uri }) => removeDiagnostics(uri, connection));
 }
 
 /**

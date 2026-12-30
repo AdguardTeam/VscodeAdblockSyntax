@@ -57,7 +57,7 @@ it('should watch the folders that are created when AGLint is installed', () => {
     const [, , , clientOptions] = h.LanguageClient.mock.calls[0] as any[];
     const patterns = clientOptions.synchronize.fileEvents.map(({ pattern }: any) => pattern);
     expect(patterns).toEqual(expect.arrayContaining([
-        { base: h.folder, pattern: 'package.json' },
+        { base: h.folder, pattern: expect.stringContaining('package.json') },
         { base: h.folder, pattern: 'node_modules' },
         // Only these change if node_modules already exists
         { base: '/project/node_modules', pattern: '@adguard' },

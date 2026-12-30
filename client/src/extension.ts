@@ -24,6 +24,7 @@ import { type LanguageClientOptions } from 'vscode-languageclient/node';
 
 import { AglintClient } from './aglint-client';
 import {
+    AGLINT_DIRECTORIES,
     CLIENT_ID,
     CLIENT_NAME,
     CONFIG_FILE_NAMES,
@@ -200,12 +201,10 @@ function createClientForFolder(
     const outputChannel = previousOutputChannel
         ?? createOutputChannel(`${CLIENT_NAME} (${folder.name})`);
 
-    // VSCode's createFileSystemWatcher respects 'files.watcherExclude' by default,
-    // but we also structure patterns to be explicit about what we want to watch.
-    // In node_modules, we only need the folders of AGLint, see the last watchers.
+    // The patterns also match files in node_modules, but the middleware below drops their events.
+    // There we only need the folders of AGLint, see the last watchers.
     const fileWatchers = [
         // Watch filter list files (but ignore changes, only watch create/delete)
-        // Pattern avoids node_modules by using VSCode's default exclusions
         Workspace.createFileSystemWatcher(
             new RelativePattern(
                 folder,
@@ -215,20 +214,11 @@ function createClientForFolder(
             true, // ignoreChangeEvents
             false, // ignoreDeleteEvents
         ),
-        // Watch AGLint config files at workspace root
-        ...Array.from(CONFIG_FILE_NAMES).map((configName) => Workspace.createFileSystemWatcher(
-            new RelativePattern(folder, configName),
-        )),
-        // Watch AGLint config files in subdirectories (VSCode excludes node_modules by default)
-        ...Array.from(CONFIG_FILE_NAMES).map((configName) => Workspace.createFileSystemWatcher(
-            new RelativePattern(folder, `*/${configName}`),
-        )),
-        // Watch .aglintignore file at workspace root
-        Workspace.createFileSystemWatcher(new RelativePattern(folder, IGNORE_FILE_NAME)),
-        // Watch .aglintignore in subdirectories
-        Workspace.createFileSystemWatcher(new RelativePattern(folder, `*/${IGNORE_FILE_NAME}`)),
-        // Watch package.json ONLY at workspace root for AGLint installation detection
-        Workspace.createFileSystemWatcher(new RelativePattern(folder, 'package.json')),
+        // Watch AGLint config and ignore files in every directory. A package.json can contain the AGLint config too,
+        // and the main one also changes when AGLint is installed
+        Workspace.createFileSystemWatcher(
+            new RelativePattern(folder, `**/{${[...CONFIG_FILE_NAMES, IGNORE_FILE_NAME, 'package.json'].join(',')}}`),
+        ),
         // Watch node_modules directory itself (creation/deletion) for package installation detection
         Workspace.createFileSystemWatcher(
             new RelativePattern(folder, 'node_modules'),
@@ -261,6 +251,18 @@ function createClientForFolder(
         },
 
         middleware: {
+            workspace: {
+                didChangeWatchedFile: async (event, next) => {
+                    // The workspace folder may be in another node_modules directory.
+                    // VSCode encodes some characters in the URI, e.g. the @
+                    const path = decodeURIComponent(event.uri.slice(folder.uri.toString().length));
+
+                    // The node_modules directory itself is watched, but not its content, except for AGLint
+                    if (!path.includes('/node_modules/') || AGLINT_DIRECTORIES.has(path)) {
+                        await next(event);
+                    }
+                },
+            },
             didOpen: (doc, next) => {
                 if (fileInFolder(doc.uri.fsPath, rootFs)) {
                     return next(doc);

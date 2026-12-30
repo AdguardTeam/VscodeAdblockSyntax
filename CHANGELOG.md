@@ -29,10 +29,16 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   or if the window is opened during the installation.
 - AGLint not being loaded again when `adblock.enableAglint` is turned off and on,
   e.g. after AGLint was installed globally.
+- Options of newer AGLint v4 versions being ignored in the editor, e.g. `respectHints` and `allowInlineConfig`.
 - Crash of the language server when an open file is deleted from the disk.
 - Crash of the language server with newer AGLint v4 versions
   when the letter case of a file path differs from the workspace path.
 - Missing diagnostics when several files change at the same time.
+- Diagnostics remaining in the Problems panel after a file is closed.
+- Outdated diagnostics when a file or its configuration is changed, or AGLint is disabled while the file is linted.
+- Outdated diagnostics from the in-memory cache when a closed file is changed by another program.
+- Diagnostics of open files not updating when `.aglintignore`, the `aglint` property of a `package.json`,
+  or a configuration file more than one directory below the workspace folder changes.
 - AGLint being disabled when an LSP client sends only some of the settings.
 - Diagnostics of an open file remaining after the file is deleted from the disk,
   unless its whole folder is deleted.
