@@ -76,7 +76,7 @@ server/
 │   │   ├── orchestration.ts            # Public APIs: lintFile, getFixedText, refreshLinter, debounce, config, status
 │   │   ├── helpers.ts                  # shouldLintDocument, performLinting, cache lookup
 │   │   ├── diagnostics.ts              # AGLint result → VSCode diagnostic conversion
-│   │   └── cache.ts                    # LRU diagnostics cache (version/config-keyed)
+│   │   └── cache.ts                    # LRU diagnostics cache (text/config-keyed)
 │   ├── code-actions/                   # Quick fixes, suggestions and the fix-all source action
 │   │   ├── index.ts                    # Code action request entry/router
 │   │   ├── fix-actions.ts              # Fix + suggestion code actions
@@ -147,6 +147,8 @@ Design for a long-lived LSP server process:
   check them before showing them as a command.
 - Debounce document linting (100 ms, separately for every document) to avoid
   thrashing; trigger an immediate full refresh on configuration changes.
+- Several lintings of a document can run at the same time. Only send the result
+  of the last one, and only if the document has not changed since.
 - Decouple AGLint from the LSP runtime through `adapters/fs.ts` — AGLint always
   goes through the adapter, which prefers in-memory LSP documents over disk.
   Extend the adapters of the loaded AGLint instead of implementing its interfaces

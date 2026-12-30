@@ -12,55 +12,49 @@ import {
 import { createLintCacheKey, LintingCache } from '../../src/linting/cache';
 
 describe('createLintCacheKey', () => {
-    it('should create a unique key from uri, version, document version, and config hash', () => {
-        const key = createLintCacheKey(
-            'file:///path/to/file.txt',
-            '1.0.0',
-            5,
-            'abc123',
-        );
+    it('should create the same key for the same values', () => {
+        const values = ['file:///path/to/file.txt', '1.0.0', '||example.com^', 'abc123'] as const;
 
-        expect(key).toBe('file:///path/to/file.txt:1.0.0:5:abc123');
+        expect(createLintCacheKey(...values)).toBe(createLintCacheKey(...values));
     });
 
     it('should create different keys for different URIs', () => {
-        const key1 = createLintCacheKey('file:///path/file1.txt', '1.0.0', 1, 'hash');
-        const key2 = createLintCacheKey('file:///path/file2.txt', '1.0.0', 1, 'hash');
+        const key1 = createLintCacheKey('file:///path/file1.txt', '1.0.0', 'text', 'hash');
+        const key2 = createLintCacheKey('file:///path/file2.txt', '1.0.0', 'text', 'hash');
 
         expect(key1).not.toBe(key2);
     });
 
     it('should create different keys for different AGLint versions', () => {
-        const key1 = createLintCacheKey('file:///file.txt', '1.0.0', 1, 'hash');
-        const key2 = createLintCacheKey('file:///file.txt', '1.0.1', 1, 'hash');
+        const key1 = createLintCacheKey('file:///file.txt', '1.0.0', 'text', 'hash');
+        const key2 = createLintCacheKey('file:///file.txt', '1.0.1', 'text', 'hash');
 
         expect(key1).not.toBe(key2);
     });
 
-    it('should create different keys for different document versions', () => {
-        const key1 = createLintCacheKey('file:///file.txt', '1.0.0', 1, 'hash');
-        const key2 = createLintCacheKey('file:///file.txt', '1.0.0', 2, 'hash');
+    it('should create different keys for different texts', () => {
+        const key1 = createLintCacheKey('file:///file.txt', '1.0.0', '||example.com^', 'hash');
+        const key2 = createLintCacheKey('file:///file.txt', '1.0.0', '||example.org^', 'hash');
 
         expect(key1).not.toBe(key2);
     });
 
     it('should create different keys for different config hashes', () => {
-        const key1 = createLintCacheKey('file:///file.txt', '1.0.0', 1, 'hash1');
-        const key2 = createLintCacheKey('file:///file.txt', '1.0.0', 1, 'hash2');
+        const key1 = createLintCacheKey('file:///file.txt', '1.0.0', 'text', 'hash1');
+        const key2 = createLintCacheKey('file:///file.txt', '1.0.0', 'text', 'hash2');
 
         expect(key1).not.toBe(key2);
     });
 
     it('should handle empty strings', () => {
-        const key = createLintCacheKey('', '', 0, '');
-        expect(key).toBe('::0:');
+        expect(createLintCacheKey('', '', '', '')).toMatch(/^::[\da-f]{64}:$/);
     });
 
     it('should handle special characters in URIs', () => {
         const key = createLintCacheKey(
             'file:///path/with spaces/file.txt',
             '1.0.0',
-            1,
+            'text',
             'hash',
         );
 

@@ -2,6 +2,8 @@
  * @file Linting cache management.
  */
 
+import { createHash } from 'node:crypto';
+
 import { type Diagnostic, LRUCache } from 'vscode-languageserver/node';
 
 /**
@@ -10,11 +12,12 @@ import { type Diagnostic, LRUCache } from 'vscode-languageserver/node';
 const CACHE_MAX_ENTRIES = 100;
 
 /**
- * Create a cache key for linting results.
+ * Create a cache key for linting results. It uses the text of the document instead of its version,
+ * because the version starts again when the document is opened again.
  *
  * @param uri Document URI.
  * @param aglintVersion AGLint version.
- * @param documentVersion Document version (incremented on each change).
+ * @param text Text of the document that is linted.
  * @param configHash Hash of the linter config.
  *
  * @returns Cache key.
@@ -22,10 +25,12 @@ const CACHE_MAX_ENTRIES = 100;
 export function createLintCacheKey(
     uri: string,
     aglintVersion: string,
-    documentVersion: number,
+    text: string,
     configHash: string,
 ): string {
-    return `${uri}:${aglintVersion}:${documentVersion}:${configHash}`;
+    const textHash = createHash('sha256').update(text).digest('hex');
+
+    return `${uri}:${aglintVersion}:${textHash}:${configHash}`;
 }
 
 /**

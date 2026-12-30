@@ -16,6 +16,7 @@ export function createMockConnection() {
     return {
         workspace: {
             getConfiguration: vi.fn(),
+            onDidChangeWorkspaceFolders: vi.fn(),
         },
         console: {
             debug: vi.fn(),
@@ -24,12 +25,16 @@ export function createMockConnection() {
             warn: vi.fn(),
             log: vi.fn(),
         },
+        client: { register: vi.fn() },
         sendNotification: vi.fn(),
         sendDiagnostics: vi.fn(),
         onNotification: vi.fn(),
         onRequest: vi.fn(),
         onCodeAction: vi.fn(),
         onCodeActionResolve: vi.fn(),
+        onDidChangeConfiguration: vi.fn(),
+        onDidChangeWatchedFiles: vi.fn(),
+        onInitialized: vi.fn(),
     } as any;
 }
 

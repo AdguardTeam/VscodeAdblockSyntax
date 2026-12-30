@@ -224,15 +224,23 @@ export function createDebouncedLintFile(
 }
 
 /**
+ * Remove all diagnostics of a document.
+ *
+ * @param uri URI of the document.
+ * @param connection Language server connection.
+ */
+export function removeDiagnostics(uri: string, connection: Connection): void {
+    connection.sendDiagnostics({ uri, diagnostics: [] });
+}
+
+/**
  * Remove all diagnostics from all open text documents.
  *
  * @param documents Text document manager.
  * @param connection Language server connection.
  */
 export function removeAllDiagnostics(documents: TextDocuments<TextDocument>, connection: Connection): void {
-    documents.all().forEach((document) => {
-        connection.sendDiagnostics({ uri: document.uri, diagnostics: [] });
-    });
+    documents.all().forEach(({ uri }) => removeDiagnostics(uri, connection));
 }
 
 /**
