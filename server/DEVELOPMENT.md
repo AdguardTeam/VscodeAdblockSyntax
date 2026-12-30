@@ -31,9 +31,9 @@ The server runs as a separate Node.js process (one per outermost workspace
 folder) and speaks LSP to the [client](../client/DEVELOPMENT.md). It dynamically
 locates and loads AGLint from the user's workspace (local or global install),
 lints filter-list documents, converts AGLint problems into VSCode diagnostics,
-and offers code actions (apply fix, apply suggestion, disable a rule). All state
-is in memory and the server degrades gracefully if AGLint cannot be loaded. It
-is built with Rspack (with code splitting) to `out/server.js`.
+and offers code actions (apply fix, fix all, apply suggestion, disable a rule).
+All state is in memory and the server degrades gracefully if AGLint cannot be
+loaded. It is built with Rspack (with code splitting) to `out/server.js`.
 
 ## Prerequisites
 

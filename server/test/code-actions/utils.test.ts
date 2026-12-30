@@ -8,6 +8,7 @@ import { TextDocument } from 'vscode-languageserver-textdocument';
 import {
     convertAglintFixToVscodeTextEdit,
     convertAglintOffsetRangeToVscodeRange,
+    createTextEdits,
     getLineText,
     getPreviousLineText,
     parseConfigCommentTolerant,
@@ -250,5 +251,160 @@ describe('getPreviousLineText', () => {
         const previousLine = getPreviousLineText(document, 1);
 
         expect(previousLine).toBe('\t\tindented line');
+    });
+});
+
+describe('createTextEdits', () => {
+    it.each([
+        ['nothing', 'a\nb\nc', 'a\nb\nc', 0],
+        ['some lines', 'a\nb\nc\nd', 'x\nb\ny\nd', 2],
+        ['lines with CRLF', 'a\r\nb\r\nc', 'x\r\nb\r\ny', 2],
+        ['a removed line', 'a\nb\nc', 'a\nc', 1],
+        ['a removed line with CRLF', 'a\r\nb\r\nc', 'a\r\nc', 1],
+        ['a removed first line', 'a\nb', 'b', 1],
+        ['a removed last line', 'a\nb', 'a', 1],
+        ['a removed final newline', 'a\n', 'a', 1],
+        ['an added line', 'a\nb', 'a\nx\nb', 1],
+        ['an added last line', 'a\nb', 'a\nb\nc', 1],
+        ['a repeated line', 'a\na\na', 'a\na', 1],
+        ['everything', 'a\nb', '', 1],
+        ['an empty document', '', 'a\nb', 1],
+    ])('should create the edits for %s', (_, oldText, newText, expectedCount) => {
+        const document = TextDocument.create('file:///test.txt', 'adblock', 1, oldText);
+
+        const edits = createTextEdits(document, newText);
+
+        expect(edits).toHaveLength(expectedCount);
+        expect(TextDocument.applyEdits(document, edits)).toBe(newText);
+    });
+
+    it('should only edit the changed lines', () => {
+        const document = TextDocument.create('file:///test.txt', 'adblock', 1, 'aa\r\nbb\r\ncc');
+
+        expect(createTextEdits(document, 'aa\r\nx\r\ncc')).toEqual([
+            { range: { start: { line: 1, character: 0 }, end: { line: 1, character: 2 } }, newText: 'x' },
+        ]);
+    });
+
+    it('should not edit the lines between two places where the number of lines changes', () => {
+        const rules = Array.from({ length: 1000 }, (_, i) => `||example${i}.com^`);
+        const oldText = ['example.com##.a, .b', ...rules, 'example.org##.c, .d'].join('\n');
+        const newText = ['example.com##.a', 'example.com##.b', ...rules, 'example.org##.c', 'example.org##.d']
+            .join('\n');
+        const document = TextDocument.create('file:///test.txt', 'adblock', 1, oldText);
+
+        const edits = createTextEdits(document, newText);
+
+        expect(edits.map(({ range }) => [range.start.line, range.end.line])).toEqual([[0, 0], [1001, 1001]]);
+        expect(TextDocument.applyEdits(document, edits)).toBe(newText);
+    });
+
+    it('should not edit the first line if the last one is removed', () => {
+        const document = TextDocument.create('file:///test.txt', 'adblock', 1, 'a\nb');
+
+        expect(createTextEdits(document, 'a')).toEqual([
+            { range: { start: { line: 0, character: 1 }, end: { line: 1, character: 1 } }, newText: '' },
+        ]);
+    });
+
+    describe('with many changed lines in one place', () => {
+        const SPLIT_RULE = 'example.com##.a, .b';
+        const RULES = Array.from({ length: 2000 }, (_, i) => `||example${i}.com^`);
+
+        /**
+         * Create the edits between two texts, and check that they result in the new text.
+         *
+         * @param oldLines Lines of the old text.
+         * @param newLines Lines of the new text.
+         *
+         * @returns First and last edited line of every edit, and the number of lines in the new text of the edit.
+         */
+        const getEditedLines = (oldLines: string[], newLines: string[]): number[][] => {
+            const document = TextDocument.create('file:///test.txt', 'adblock', 1, oldLines.join('\n'));
+            const edits = createTextEdits(document, newLines.join('\n'));
+
+            expect(TextDocument.applyEdits(document, edits)).toBe(newLines.join('\n'));
+
+            return edits.map(({ range, newText }) => [
+                range.start.line,
+                range.end.line,
+                newText.split('\n').length,
+            ]);
+        };
+
+        /**
+         * Change some of the rules.
+         *
+         * @param isChanged Function that tells from the index of a rule if it is changed.
+         *
+         * @returns Rules with the changes.
+         */
+        const changeRules = (isChanged: (index: number) => boolean): string[] => {
+            return RULES.map((rule, i) => (isChanged(i) ? `${rule}$third-party` : rule));
+        };
+
+        it.each([
+            [2],
+            [500],
+        ])('should edit %i changed lines one by one, and not the lines below them', (count) => {
+            const oldLines = [...RULES, SPLIT_RULE, 'last'];
+            const newLines = [...changeRules((i) => i < count), 'example.com##.a', 'example.com##.b', 'last'];
+
+            expect(getEditedLines(oldLines, newLines)).toEqual([
+                ...Array.from({ length: count }, (_, i) => [i, i, 1]),
+                [RULES.length, RULES.length, 2],
+            ]);
+        });
+
+        it('should only replace the lines up to the last change if too many lines are changed', () => {
+            const oldLines = ['first', ...RULES, SPLIT_RULE, ...RULES];
+            const newLines = [
+                'first',
+                ...changeRules((i) => i < 501),
+                'example.com##.a',
+                'example.com##.b',
+                ...RULES,
+            ];
+
+            expect(getEditedLines(oldLines, newLines)).toEqual([[1, RULES.length + 1, RULES.length + 2]]);
+        });
+
+        it('should not edit the lines around too many added or removed lines', () => {
+            const short = ['a', 'b', 'c'];
+            const long = ['a', ...RULES, 'b', 'c'];
+
+            // The line endings of the added and the removed lines belong to the edits
+            expect(getEditedLines(short, long)).toEqual([[1, 1, RULES.length + 1]]);
+            expect(getEditedLines(long, short)).toEqual([[1, RULES.length + 1, 1]]);
+        });
+
+        it('should not edit the unchanged lines between too many changed lines if no line is added or removed', () => {
+            const isChanged = (i: number) => i < 1500 && i !== 700;
+
+            expect(getEditedLines(RULES, changeRules(isChanged))).toEqual(
+                RULES.flatMap((_, i) => (isChanged(i) ? [[i, i, 1]] : [])),
+            );
+        });
+    });
+
+    it('should always create edits that result in the new text', () => {
+        // Every text with at most 4 lines that are 'a', 'b' or empty
+        const texts = [['a'], ['b'], ['']];
+        for (let i = 0; i < texts.length; i += 1) {
+            if (texts[i].length < 4) {
+                texts.push(...['a', 'b', ''].map((line) => [...texts[i], line]));
+            }
+        }
+
+        const failures = ['\n', '\r\n'].flatMap((lineEnding) => texts.flatMap((oldLines) => {
+            const document = TextDocument.create('file:///test.txt', 'adblock', 1, oldLines.join(lineEnding));
+
+            return texts
+                .map((newLines) => newLines.join(lineEnding))
+                .filter((newText) => TextDocument.applyEdits(document, createTextEdits(document, newText)) !== newText)
+                .map((newText) => [document.getText(), newText]);
+        }));
+
+        expect(failures).toEqual([]);
     });
 });
