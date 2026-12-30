@@ -56,6 +56,10 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 - Debug messages of AGLint missing after the language server is started again.
 - Unsaved configuration files being ignored if their path has special characters, e.g. a space,
   and an LSP client opens them on the server (VSCode does not).
+- Quick fixes that disable AGLint or one of its rules put a comment between a hint and its filter rule.
+- Quick fixes that disable AGLint or one of its rules added a second comment if the name of the existing one
+  was not in lower case, e.g. `! AGLINT-disable-next-line`.
+- Quick fix "Remove this rule" left the hints of the rule, so they applied to the next rule.
 
 ### Security
 
