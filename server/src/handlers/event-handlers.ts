@@ -10,7 +10,7 @@ import type { Connection, TextDocuments } from 'vscode-languageserver/node';
 import { DidChangeConfigurationNotification, FileChangeType } from 'vscode-languageserver/node';
 import type { TextDocument } from 'vscode-languageserver-textdocument';
 
-import { handleCodeAction } from '../code-actions';
+import { handleCodeAction, handleCodeActionResolve } from '../code-actions';
 import type { ServerContext } from '../context/server-context';
 import {
     createDebouncedLintFile,
@@ -50,8 +50,9 @@ export function registerEventHandlers(
     // Create retry AGLint loading function
     const retryAglintLoading = createRetryAglintLoading(serverContext, connection);
 
-    // Code action handler
+    // Code action handlers
     connection.onCodeAction((params) => handleCodeAction(params, serverContext));
+    connection.onCodeActionResolve((action) => handleCodeActionResolve(action, serverContext));
 
     /**
      * Pull the settings. If AGLint is incomplete, load it later, because no event tells the end of its installation.

@@ -15,6 +15,7 @@ import { getErrorMessage, getErrorStack } from '../utils/error';
 import { isFileUri } from '../utils/uri';
 
 import {
+    createLinterRunOptions,
     LINT_FILE_DEBOUNCE_DELAY,
     performLinting,
     shouldLintDocument,
@@ -44,6 +45,21 @@ export async function getLinterConfig(
 }
 
 /**
+ * Convert the resolved config of a file to the config of the linter.
+ *
+ * @param config Resolved config of the file.
+ *
+ * @returns Linter config.
+ */
+function normalizeLinterConfig(config: LinterConfigFile): LinterConfig {
+    return {
+        platforms: config.platforms,
+        rules: config.rules ?? {},
+        allowInlineConfig: true,
+    };
+}
+
+/**
  * Check if the document is still open. If it was closed and opened again, it is another document.
  *
  * @param textDocument Document to check.
@@ -56,10 +72,10 @@ function isDocumentOpen(textDocument: TextDocument, serverContext: ServerContext
 }
 
 /**
- * Notify the client if linting of a document failed, or if every open document can be linted again.
+ * Notify the client if AGLint failed to lint or fix a document, or if it works again for every open document.
  *
  * @param uri URI of the document.
- * @param error Error message of the last linting, or undefined if there was no error or the document was closed.
+ * @param error Error message of the last run, or undefined if there was no error or the document was closed.
  * @param serverContext Server context.
  * @param connection Language server connection.
  */
@@ -141,11 +157,7 @@ export async function lintFile(
         }
 
         // Normalize config for linting
-        const normalizedConfig: LinterConfig = {
-            platforms: config.platforms,
-            rules: config.rules ?? {},
-            allowInlineConfig: true,
-        };
+        const normalizedConfig = normalizeLinterConfig(config);
 
         // Try to get from cache first
         const cachedDiagnostics = tryGetCachedDiagnostics(
@@ -239,4 +251,32 @@ export async function refreshLinter(serverContext: ServerContext, connection: Co
     // Note: No need to clear cache here - cache keys include AGLint version,
     // so version changes are handled automatically
     serverContext.documents.all().forEach((doc) => lintFile(doc, serverContext, connection));
+}
+
+/**
+ * Get the text of the document with every automatic fix of AGLint applied. The document itself is not changed.
+ *
+ * @param textDocument Document to fix.
+ * @param serverContext Server context.
+ *
+ * @returns Fixed text or undefined if the document is not lintable.
+ */
+export async function getFixedText(
+    textDocument: TextDocument,
+    serverContext: ServerContext,
+): Promise<string | undefined> {
+    if (!(await shouldLintDocument(textDocument, serverContext))) {
+        return undefined;
+    }
+
+    const config = await getLinterConfig(textDocument, serverContext);
+    if (!config) {
+        return undefined;
+    }
+
+    const { fixedSource } = await serverContext.aglintContext!.aglint.linter.lintWithFixes(
+        createLinterRunOptions(textDocument, serverContext, normalizeLinterConfig(config)),
+    );
+
+    return fixedSource;
 }

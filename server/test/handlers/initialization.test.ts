@@ -24,7 +24,10 @@ describe('handleInitialize', () => {
             const result = handleInitialize(params, context);
 
             expect(result.capabilities).toEqual({
-                codeActionProvider: true,
+                codeActionProvider: {
+                    codeActionKinds: ['quickfix', 'source.fixAll.aglint'],
+                    resolveProvider: true,
+                },
                 textDocumentSync: {
                     openClose: true,
                     change: TextDocumentSyncKind.Incremental,
@@ -40,7 +43,7 @@ describe('handleInitialize', () => {
 
             const result = handleInitialize(params, context);
 
-            expect(result.capabilities.codeActionProvider).toBe(true);
+            expect(result.capabilities.codeActionProvider).toBeTruthy();
         });
 
         it('should always configure text document sync', () => {
@@ -292,7 +295,7 @@ describe('handleInitialize', () => {
             expect(context.workspaceRoot).toBe('/complete/workspace');
             expect(context.hasConfigurationCapability).toBe(true);
             expect(context.hasWorkspaceFolderCapability).toBe(true);
-            expect(result.capabilities.codeActionProvider).toBe(true);
+            expect(result.capabilities.codeActionProvider).toBeTruthy();
         });
 
         it('should handle minimal initialization', () => {

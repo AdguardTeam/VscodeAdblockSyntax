@@ -58,6 +58,7 @@ client/
 ├── src/
 │   ├── extension.ts              # Entry point: activate/deactivate, LSP client lifecycle
 │   ├── aglint-client.ts          # LSP client that knows if it has to be replaced, and disposes its resources
+│   ├── fix-all.ts                # Command that fixes every auto-fixable problem of the active file
 │   ├── constants.ts              # Client IDs, language ID, file extensions, status bar config
 │   ├── workspace-folders.ts      # Outermost-folder resolution, file-in-folder checks
 │   └── utils/
@@ -69,6 +70,8 @@ client/
     ├── aglint-installation.test.ts  # Checks that extension.ts watches what changes if AGLint is installed
     ├── build.test.ts             # Checks that the bundle and the package have the script that terminates the server
     ├── extension.test.ts
+    ├── fix-all.test.ts
+    ├── fix-all-status.test.ts    # Fix-all command with the status that the server sent
     ├── workspace-folders.test.ts
     ├── vscode-version.test.ts    # Lowest supported version of VSCode
     └── utils/                    # Unit tests mirroring src/utils
@@ -133,9 +136,11 @@ The client is a thin VSCode integration layer. Principles:
 - **Dependency Direction** — depend only on `vscode`, `vscode-languageclient`,
   and `@vscode-adblock-syntax/shared`; never import from `server`.
 - **Explicit Boundaries** — the only channel to the server is LSP; the only
-  channel to the user is the VSCode API (status bar, output channels).
+  channel to the user is the VSCode API (status bar, output channels, messages
+  of the fix-all command).
 - **Data Flow Clarity** — document events → middleware filter (file-in-folder)
-  → server; `aglint/status` notifications → status bar.
+  → server; `aglint/status` notifications → status bar and the messages of the
+  fix-all command.
 - **Make Invalid States Impossible** — validate notification payloads
   (`parseStatusParams`) before using them.
 - **Observability Built-in** — each client gets a VSCode `LogOutputChannel`,
@@ -147,6 +152,7 @@ Layers:
 | --- | --- | --- |
 | Activation/lifecycle | Create, start, dispose clients | [src/extension.ts](src/extension.ts) |
 | LSP client | Failed start detection, clean up | [src/aglint-client.ts](src/aglint-client.ts) |
+| Commands | Fix every auto-fixable problem of the active file | [src/fix-all.ts](src/fix-all.ts) |
 | Workspace logic | Outermost folder, file containment | [src/workspace-folders.ts](src/workspace-folders.ts) |
 | Pure utilities | Log level, status parsing | [src/utils/status-parser.ts](src/utils/status-parser.ts) |
 
@@ -156,8 +162,11 @@ Dependency flow:
 flowchart LR
     extension["extension.ts (VSCode API)"] --> workspace["workspace-folders.ts (pure)"]
     extension --> aglintClient["aglint-client.ts (LSP client)"]
+    extension --> fixAll["fix-all.ts (VSCode API)"]
     extension --> utils["utils/* (pure)"]
     extension --> shared["@vscode-adblock-syntax/shared (FileScheme, types)"]
+    fixAll --> utils
+    fixAll --> shared
 ```
 
 ### Code Quality

@@ -34,8 +34,9 @@ The server runs as a separate Node.js process, one per outermost workspace
 folder, and speaks LSP to the [client](../client/AGENTS.md). It dynamically
 locates and loads AGLint from the user's workspace (local or global install),
 lints filter-list documents, converts AGLint problems into VSCode diagnostics,
-and offers code actions (apply fix, apply suggestion, disable a rule). All state
-is held in memory and the server degrades gracefully if AGLint cannot be loaded.
+and offers code actions (apply fix, fix all, apply suggestion, disable a rule).
+All state is held in memory and the server degrades gracefully if AGLint cannot
+be loaded.
 
 ## Technical Context
 
@@ -72,13 +73,14 @@ server/
 │   │   ├── server-context.ts           # All mutable server state (connection, docs, cache, flags)
 │   │   └── aglint-context.ts           # AGLint module, debugger, fs adapter, linter tree
 │   ├── linting/                        # Linting orchestration and caching
-│   │   ├── orchestration.ts            # Public APIs: lintFile, refreshLinter, debounce, config, status
+│   │   ├── orchestration.ts            # Public APIs: lintFile, getFixedText, refreshLinter, debounce, config, status
 │   │   ├── helpers.ts                  # shouldLintDocument, performLinting, cache lookup
 │   │   ├── diagnostics.ts              # AGLint result → VSCode diagnostic conversion
 │   │   └── cache.ts                    # LRU diagnostics cache (version/config-keyed)
-│   ├── code-actions/                   # Quick fixes and suggestions
+│   ├── code-actions/                   # Quick fixes, suggestions and the fix-all source action
 │   │   ├── index.ts                    # Code action request entry/router
 │   │   ├── fix-actions.ts              # Fix + suggestion code actions
+│   │   ├── fix-all.ts                  # Fix-all quick fix and `source.fixAll.aglint` action
 │   │   ├── disable-rule.ts             # Disable-rule / disable-next-line actions
 │   │   └── utils.ts                    # Range/offset/fix conversion helpers
 │   ├── loaders/aglint.ts               # Dynamic AGLint resolution, version check, import
