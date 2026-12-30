@@ -72,7 +72,7 @@ export class ServerContext {
     public aglintLoading = false;
 
     /**
-     * URIs of the open documents whose last linting failed.
+     * URIs of the open documents whose last linting or fix failed.
      */
     public readonly failedDocuments = new Set<string>();
 
@@ -90,6 +90,11 @@ export class ServerContext {
      * Cache for linting results.
      */
     public lintingCache: LintingCache;
+
+    /**
+     * Functions that continue the requests that wait until AGLint is loaded.
+     */
+    private readonly loadingCallbacks: (() => void)[] = [];
 
     /**
      * Creates a new server context.
@@ -138,6 +143,21 @@ export class ServerContext {
      */
     public setAglintLoading(loading: boolean): void {
         this.aglintLoading = loading;
+
+        if (!loading) {
+            this.loadingCallbacks.splice(0).forEach((callback) => callback());
+        }
+    }
+
+    /**
+     * Wait until the current loading of AGLint succeeds or fails. It returns immediately if AGLint is not loading.
+     */
+    public async waitForAglintLoading(): Promise<void> {
+        if (this.aglintLoading) {
+            await new Promise<void>((resolve) => {
+                this.loadingCallbacks.push(resolve);
+            });
+        }
     }
 
     /**

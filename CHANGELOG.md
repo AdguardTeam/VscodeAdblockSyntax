@@ -12,6 +12,8 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 ### Added
 
 - Message that tells how to install AGLint if it is listed in `package.json`, but it is not installed [#157].
+- `AGLint: Fix all auto-fixable problems` command and quick fix, and the `source.fixAll.aglint` code action,
+  which can fix the problems when a file is saved [#154].
 
 ### Changed
 
@@ -57,6 +59,7 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 
 - AGLint is no longer loaded from the workspace in Restricted Mode.
 
+[#154]: https://github.com/AdguardTeam/VscodeAdblockSyntax/issues/154
 [#157]: https://github.com/AdguardTeam/VscodeAdblockSyntax/issues/157
 
 ## [2.1.9] - 2026-12-18

@@ -31,6 +31,7 @@ export function createMockConnection() {
         onNotification: vi.fn(),
         onRequest: vi.fn(),
         onCodeAction: vi.fn(),
+        onCodeActionResolve: vi.fn(),
         onDidChangeConfiguration: vi.fn(),
         onDidChangeWatchedFiles: vi.fn(),
         onInitialized: vi.fn(),
@@ -78,6 +79,7 @@ export function createMockServerContext(overrides?: Partial<ServerContext>): Ser
         setAglintLoading: vi.fn((loading) => {
             mockContext.aglintLoading = loading;
         }),
+        waitForAglintLoading: vi.fn(async () => {}),
         setAglintLoadingFailed: vi.fn((failed) => {
             mockContext.aglintLoadingFailed = failed;
         }),
