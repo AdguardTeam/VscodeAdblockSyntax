@@ -54,7 +54,7 @@ LSP. It holds **all** direct VSCode API access; linting logic lives in the
 ```text
 client/
 ├── package.json                  # Package manifest and scripts
-├── rspack.config.ts              # Bundler config (output to out/)
+├── rspack.config.ts              # Bundler config (output to out/), also copies the script that terminates the server
 ├── src/
 │   ├── extension.ts              # Entry point: activate/deactivate, LSP client lifecycle
 │   ├── aglint-client.ts          # LSP client that knows if it has to be replaced, and disposes its resources
@@ -67,6 +67,8 @@ client/
 │       └── status-parser.ts      # Parses aglint/status notification params
 └── tests/
     ├── __mocks__/vscode.ts       # Mock VSCode API for tests
+    ├── aglint-installation.test.ts  # Checks that extension.ts watches what changes if AGLint is installed
+    ├── build.test.ts             # Checks that the bundle and the package have the script that terminates the server
     ├── extension.test.ts
     ├── fix-all.test.ts
     ├── fix-all-status.test.ts    # Fix-all command with the status that the server sent
@@ -179,7 +181,11 @@ flowchart LR
 
 ### Testing
 
-- Vitest tests live in [tests/](tests) and mirror `src/`.
+- Vitest tests live in [tests/](tests) and mirror `src/`, except
+  [tests/build.test.ts](tests/build.test.ts), which checks the bundle and the
+  files of the packaged extension, and
+  [tests/vscode-version.test.ts](tests/vscode-version.test.ts), which checks the
+  lowest supported version of VSCode.
 - The VSCode API is mocked in [tests/\_\_mocks\_\_/vscode.ts](tests/__mocks__/vscode.ts);
   pure helpers are tested directly.
 - Add tests for new folder-resolution logic, status parsing, and log-level

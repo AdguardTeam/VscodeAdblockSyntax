@@ -43,6 +43,7 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 - Outdated diagnostics from the in-memory cache when a file is edited while it is linted.
 - Output channel of a workspace folder remaining after the folder is removed,
   and its language server too, if it was still starting.
+- Unresponsive language server not being terminated on macOS and Linux after its workspace folder is removed.
 - Language server not starting until the window is reloaded after it stopped five times within three minutes.
 - Language server stopped responding while it waited for a package manager that hangs.
 - Open files being linted by two language servers or by none if one workspace folder is inside another one,
