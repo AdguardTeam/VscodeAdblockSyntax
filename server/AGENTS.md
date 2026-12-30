@@ -97,7 +97,7 @@ server/
 │       ├── package-json.ts             # Reading package.json, folders above a folder
 │       ├── package-managers.ts         # npm/yarn/pnpm/bun detection, commands, global root discovery
 │       └── import.ts                   # Dynamic import wrapper, import check in a new process
-└── test/                               # Vitest tests mirroring src/ (+ helpers/mocks.ts)
+└── test/                               # Vitest tests mirroring src/ (+ helpers/ with mocks and the real AGLint)
 ```
 
 ## Contribution Instructions
@@ -153,6 +153,8 @@ Design for a long-lived LSP server process:
   goes through the adapter, which prefers in-memory LSP documents over disk.
   Extend the adapters of the loaded AGLint instead of implementing its interfaces
   from scratch: its version comes from the user and may require more methods.
+- Pass the whole resolved config to AGLint instead of picking its known options:
+  the version of AGLint comes from the user and may have more options.
 
 ### Architecture
 

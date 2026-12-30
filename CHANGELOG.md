@@ -29,6 +29,7 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   or if the window is opened during the installation.
 - AGLint not being loaded again when `adblock.enableAglint` is turned off and on,
   e.g. after AGLint was installed globally.
+- Options of newer AGLint v4 versions being ignored in the editor, e.g. `respectHints` and `allowInlineConfig`.
 - Crash of the language server when an open file is deleted from the disk.
 - Crash of the language server with newer AGLint v4 versions
   when the letter case of a file path differs from the workspace path.
