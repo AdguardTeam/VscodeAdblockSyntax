@@ -282,6 +282,9 @@ importers:
       '@types/vscode':
         specifier: 'catalog:'
         version: 1.91.0
+      '@vscode/vsce':
+        specifier: 'catalog:'
+        version: 4.1.1(supports-color@7.2.0)
       rimraf:
         specifier: 'catalog:'
         version: 6.1.2

@@ -1,9 +1,31 @@
 /* eslint-disable import/no-extraneous-dependencies */
-import { resolve } from 'node:path';
+import { copyFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
 
 import { defineConfig } from '@rspack/cli';
+import { type Compiler } from '@rspack/core';
 
 const isProduction = process.env.NODE_ENV === 'production';
+
+/**
+ * Folder of the bundled packages in the output, e.g. of the language client.
+ */
+const VENDORS_DIR = 'vendors';
+
+/**
+ * Copies the script that the language client runs on macOS and Linux to terminate a server that does not stop.
+ * The client looks for it next to its own code. `CopyRspackPlugin` would lose the permission to execute it.
+ *
+ * @param compiler Rspack compiler.
+ */
+const copyTerminateScript = (compiler: Compiler): void => {
+    const script = 'terminateProcess.sh';
+    const source = resolve(dirname(require.resolve('vscode-languageclient/node')), script);
+
+    compiler.hooks.afterEmit.tap('CopyTerminateScript', ({ outputOptions }) => {
+        copyFileSync(source, resolve(outputOptions.path!, VENDORS_DIR, script));
+    });
+};
 
 export default defineConfig({
     target: 'node',
@@ -17,8 +39,8 @@ export default defineConfig({
 
     output: {
         path: resolve(__dirname, 'out'),
-        filename: '[name].js', // -> extension.js
-        chunkFilename: '[name].[contenthash:8].js', // -> vendors.abc12345.js, agtree-compatibility.def67890.js
+        filename: '[name].js', // -> extension.js, vendors/vscode-languageclient.js
+        chunkFilename: '[name].[contenthash:8].js', // only for chunks that are loaded on demand, there are none now
         libraryTarget: 'commonjs2',
         clean: true,
     },
@@ -51,6 +73,8 @@ export default defineConfig({
         vscode: 'commonjs vscode',
     },
 
+    plugins: [copyTerminateScript],
+
     optimization: {
         minimize: isProduction,
         splitChunks: {
@@ -71,27 +95,18 @@ export default defineConfig({
                         const pnpmMatch = context.match(
                             /[\\/]\.pnpm[\\/](?:@?[^@/\\]+@[^/\\]+[\\/])?node_modules[\\/]((?:@[^/\\]+[\\/])?[^/\\]+)/,
                         );
-                        if (pnpmMatch) {
-                            const packageName = pnpmMatch[1]
-                                .replace('@', '')
-                                .replace(/\//g, '-');
-                            return `vendors/${packageName}`;
-                        }
 
                         // Standard node_modules structure (npm/yarn)
                         // - node_modules/<package>
                         // - node_modules/@scope/package
-                        const packageNameMatch = context.match(
+                        const match = pnpmMatch ?? context.match(
                             /[\\/]node_modules[\\/]((?:@[^/\\]+[\\/])?[^/\\]+)/,
                         );
-                        if (packageNameMatch) {
-                            const packageName = packageNameMatch[1]
-                                .replace('@', '')
-                                .replace(/\//g, '-');
-                            return `vendors/${packageName}`;
-                        }
+                        const packageName = match?.[1]
+                            .replace('@', '')
+                            .replace(/\//g, '-');
 
-                        return 'vendors/vendor';
+                        return `${VENDORS_DIR}/${packageName ?? 'vendor'}`;
                     },
                     chunks: 'all',
                     priority: 10,
