@@ -98,15 +98,18 @@ Uncovered parts in the changed lines of adblock.yaml-tmlanguage:
   118:27 !#fi
 ```
 
-The CI runs this command too. It fails if there are more uncovered parts in the
-grammar than the `thresholds` in [vitest.config.ts](vitest.config.ts). If it
-fails without a list, then a part in an unchanged line lost its test, e.g.
-because a new rule matches the text before an old one. To find this part,
-compare `coverage/index.html` with the same report of `origin/master`.
+The command fails if there are more uncovered parts in the grammar than the
+`thresholds` in [vitest.config.ts](vitest.config.ts). The CI runs it too, but
+only your computer shows the list, because the CI has no Git repository. If the
+command fails on your computer without a list, then a part in an unchanged line
+lost its test, e.g. because a new rule matches the text before an old one. To
+find this part, compare `coverage/index.html` with the same report of
+`origin/master`.
 
 If there are fewer uncovered parts after your change, then the command writes
-the lower numbers into `vitest.config.ts`. Commit them too. Raise the numbers
-only if the new part cannot be tested, and explain it in the pull request.
+the lower numbers into `vitest.config.ts`. Commit them too, or restore the old
+ones if you undo the change. Raise the numbers only if the new part cannot be
+tested, and explain it in the pull request.
 
 In the grammar, these are the measured parts:
 

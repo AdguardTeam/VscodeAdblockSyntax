@@ -1,7 +1,7 @@
 /**
  * @file Tests for the list of the uncovered parts in the changed lines.
  */
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -105,8 +105,7 @@ test('only the changed lines are listed', () => {
     expect(findChangedGaps(createCoverage(() => true), SOURCE, NEW_FILE)).toEqual([]);
 });
 
-// The Docker image of the CI may not have Git
-test.skipIf(spawnSync('git', ['--version']).error)('the diff has only the changes of the branch', async () => {
+test('the diff has only the changes of the branch', async () => {
     const folder = await mkdtemp(join(tmpdir(), 'grammar-'));
     const path = join(folder, 'grammar.yaml');
     const write = (name: string, lines: string): Promise<void> => writeFile(join(folder, name), lines);
@@ -119,8 +118,9 @@ test.skipIf(spawnSync('git', ['--version']).error)('the diff has only the change
         await rm(folder, { recursive: true });
     });
 
-    // The variables of a Git hook would change the repository, and the settings of the user could stop the commits
+    // The variables of a Git hook would change the repository, and the settings of the computer could stop the commits
     Object.keys(process.env).filter((name) => name.startsWith('GIT_')).forEach((name) => vi.stubEnv(name, undefined));
+    vi.stubEnv('GIT_CONFIG_NOSYSTEM', '1');
     vi.stubEnv('GIT_CONFIG_GLOBAL', join(folder, 'settings'));
     await write('settings', '[user]\nname = Test\nemail = test@example.org\n[diff]\ninterHunkContext = 9\n');
 

@@ -124,7 +124,7 @@ const addGrammar = (provider: CoverageProvider): CoverageProvider => {
             // It is undefined if the grammar has an error
             const coverage = coverageMap.data[ADBLOCK_GRAMMAR_PATH];
 
-            // Vitest updates the thresholds only if all tests ran. Without the grammar, the new ones would be wrong.
+            // Vitest updates the thresholds only if this is true. Without the grammar, the new ones would be wrong.
             await original.reportCoverage(coverageMap, { allTestsRun: allTestsRun && !!coverage });
 
             if (!coverage) {

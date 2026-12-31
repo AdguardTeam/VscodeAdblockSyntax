@@ -204,7 +204,7 @@ Run from the repository root with pnpm v12.26.0:
 3. Add or update tokenization tests under
     [syntaxes/test/adblock](syntaxes/test/adblock) and rebuild the grammar, then
     run `pnpm --filter @vscode-adblock-syntax/syntaxes test:coverage`. The CI
-    fails if the change leaves a new part of the grammar without a test.
+    fails if more parts of the grammar are without a test than before.
 4. Open the [test/static](test/static) folder in the Extension Development Host
     to check highlighting visually.
 
