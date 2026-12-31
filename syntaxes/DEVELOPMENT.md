@@ -90,6 +90,24 @@ It runs the tests, and shows which parts of the grammar and of the TypeScript
 files they use. To see the uncovered parts in the code, open
 `coverage/index.html`.
 
+If you changed the grammar, the command also lists the uncovered parts in the
+lines that are different in `origin/master`. Add tests for them:
+
+```text
+Uncovered parts in the changed lines of adblock.yaml-tmlanguage:
+  118:27 !#fi
+```
+
+The CI runs this command too. It fails if there are more uncovered parts in the
+grammar than the `thresholds` in [vitest.config.ts](vitest.config.ts). If it
+fails without a list, then a part in an unchanged line lost its test, e.g.
+because a new rule matches the text before an old one. To find this part,
+compare `coverage/index.html` with the same report of `origin/master`.
+
+If there are fewer uncovered parts after your change, then the command writes
+the lower numbers into `vitest.config.ts`. Commit them too. Raise the numbers
+only if the new part cannot be tested, and explain it in the pull request.
+
 In the grammar, these are the measured parts:
 
 - **Statement**: a regex, a further line of a regex, an entry of `captures`, or
@@ -137,8 +155,8 @@ pnpm --filter @vscode-adblock-syntax/syntaxes exec tsc --noEmit
 2. Add or modify example rules under [test/static/rules](../test/static/rules)
     (link related GitHub issues in the rule files).
 3. Rebuild the grammar, then add or update tokenization tests under
-    [test/adblock/](test/adblock) and run the test command above. The
-    [test coverage](#test-coverage) shows if the tests use the new parts.
+    [test/adblock/](test/adblock) and run the command in
+    [Test coverage](#test-coverage), because the CI checks the coverage too.
 4. Open the [test/static](../test/static) folder in the Extension Development
     Host to verify highlighting visually.
 

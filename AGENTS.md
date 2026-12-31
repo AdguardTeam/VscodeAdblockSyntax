@@ -117,7 +117,8 @@ Run from the repository root unless noted. The package manager is pnpm v12.26.0.
 - **Package extension**: `pnpm package` (produces `out/vscode-adblock.vsix`);
   `pnpm package:pre` for a pre-release build.
 - **CI in Docker**: `docker build --target test-output .` (typecheck, lint,
-  test, build); `docker build --target build-output --build-arg VERSION=… --output ./artifacts .`
+  test, grammar coverage, build);
+  `docker build --target build-output --build-arg VERSION=… --output ./artifacts .`
   for the `.vsix`. See [DEPLOYMENT.md](DEPLOYMENT.md).
 
 Root `package.json` has **no `version` field** — CI injects it from

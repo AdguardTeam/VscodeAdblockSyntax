@@ -41,7 +41,7 @@ COPY . /extension
 
 # ============================================================================
 # Stage: test-output
-# Runs typecheck, lint, tests, and production build.
+# Runs typecheck, lint, tests, coverage check of the grammar, and production build.
 # Used as the CI validation target: `docker build --target test-output .`
 # fails if any step fails.
 # ============================================================================
@@ -53,6 +53,7 @@ RUN --mount=type=cache,target=/pnpm-store,id=vscode-adblock-pnpm \
     pnpm lint:md && \
     pnpm lint:code && \
     pnpm test && \
+    pnpm --filter @vscode-adblock-syntax/syntaxes test:coverage && \
     pnpm build
 
 # ============================================================================
