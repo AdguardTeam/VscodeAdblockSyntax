@@ -42,8 +42,8 @@ the repository root.
 
 ## Getting Started
 
-Build the grammar so the compiled `out/adblock.plist` exists (the tokenization
-tests load it):
+Build the grammar so the compiled `out/adblock.plist` exists (the extension
+loads it, the tests do not need it):
 
 ```bash
 pnpm --filter @vscode-adblock-syntax/syntaxes build
@@ -76,8 +76,8 @@ pnpm --filter @vscode-adblock-syntax/syntaxes test    # Vitest tokenization test
 Tokenization tests live in [test/adblock/](test/adblock), grouped by rule
 category (comments, cosmetic, network). They tokenize sample rules with the real
 grammar and assert scopes via the custom `expect-tokenization` matcher in
-[test/setup/custom-matchers](test/setup/custom-matchers). Build the grammar
-before running tests.
+[test/setup/custom-matchers](test/setup/custom-matchers). They convert the YAML
+source in memory, so the grammar does not have to be built first.
 
 ### Lint
 
@@ -100,10 +100,10 @@ pnpm --filter @vscode-adblock-syntax/syntaxes exec tsc --noEmit
 1. Edit the grammar in [adblock.yaml-tmlanguage](adblock.yaml-tmlanguage).
 2. Add or modify example rules under [test/static/rules](../test/static/rules)
     (link related GitHub issues in the rule files).
-3. Rebuild the grammar, then add or update tokenization tests under
-    [test/adblock/](test/adblock) and run the test command above.
-4. Open the [test/static](../test/static) folder in the Extension Development
-    Host to verify highlighting visually.
+3. Add or update tokenization tests under [test/adblock/](test/adblock) and run
+    the test command above.
+4. Rebuild the grammar, and open the [test/static](../test/static) folder in the
+    Extension Development Host to verify highlighting visually.
 
 You can also experiment with the grammar on the
 [online TextMate test page](https://novalightshow.netlify.app/).
@@ -115,8 +115,9 @@ You can also experiment with the grammar on the
 
 ## Troubleshooting
 
-- **Tests fail to load the grammar**: run the build first; tests load the
-    compiled `out/adblock.plist`.
+- **Tests fail to load the grammar**: the YAML source or one of its regular
+    expressions is incorrect. The tests log the incorrect one ("Invalid
+    pattern"). They do not use the compiled `out/adblock.plist`.
 - **Build fails with a YAML error**: the build validates the source and reports a
     located error (e.g. `file:line:col`); fix the YAML at that position.
 - **Highlighting looks wrong in the host**: rebuild the grammar and reload the

@@ -169,6 +169,71 @@ describe('cosmetic rules modifiers', () => {
         });
     });
 
+    describe('regex patterns in the options', () => {
+        test.each([
+            '##banner',
+            '#?#banner',
+            '#$#banner { color: red; }',
+            '#$?#banner { color: red; }',
+            '$$banner',
+            '#%#window.ads = false;',
+            "#%#//scriptlet('name')",
+            "#@%#//scriptlet('name')",
+        ])('closing bracket of a pattern does not close the options before %s', (body) => {
+            const regexp = ['text.adblock', 'string.regexp.adblock'];
+            const characterClass = [...regexp, 'constant.other.character-class.regexp'];
+            const characterClassBorder = [...characterClass, 'punctuation.definition.character-class.regexp'];
+
+            expect(tokenizer(`[$path=/[a]b/]example.com${body}`).slice(0, 12)).toEqual([
+                { startIndex: 0, endIndex: 1, scopes: ['text.adblock', 'keyword.control.adblock'] },
+                { startIndex: 1, endIndex: 2, scopes: ['text.adblock', 'keyword.control.adblock'] },
+                { startIndex: 2, endIndex: 6, scopes: ['text.adblock', 'keyword.other.adblock'] },
+                { startIndex: 6, endIndex: 7, scopes: ['text.adblock', 'keyword.operator.adblock'] },
+                {
+                    startIndex: 7,
+                    endIndex: 8,
+                    scopes: ['text.adblock', 'punctuation.definition.string.begin.regexp.adblock'],
+                },
+                { startIndex: 8, endIndex: 9, scopes: characterClassBorder },
+                { startIndex: 9, endIndex: 10, scopes: characterClass },
+                { startIndex: 10, endIndex: 11, scopes: characterClassBorder },
+                { startIndex: 11, endIndex: 12, scopes: regexp },
+                {
+                    startIndex: 12,
+                    endIndex: 13,
+                    scopes: ['text.adblock', 'punctuation.definition.string.end.regexp.adblock'],
+                },
+                { startIndex: 13, endIndex: 14, scopes: ['text.adblock', 'keyword.control.adblock'] },
+                { startIndex: 14, endIndex: 25, scopes: ['text.adblock', 'string.unquoted.adblock'] },
+            ]);
+        });
+
+        // If the matching time doubles with each pattern, the regex engine gives up, and the line has no colors
+        test('options with many regex patterns', () => {
+            const patterns = Array.from({ length: 30 }, () => [
+                { fragment: '/', scopes: ['text.adblock', 'punctuation.definition.string.begin.regexp.adblock'] },
+                { fragment: 'ads', scopes: ['text.adblock', 'string.regexp.adblock', 'string.regexp.adblock'] },
+                { fragment: '/', scopes: ['text.adblock', 'punctuation.definition.string.end.regexp.adblock'] },
+                { fragment: '|', scopes: ['text.adblock', 'keyword.operator.adblock'] },
+            ]).flat();
+
+            expect(`[$domain=${'/ads/|'.repeat(30)}example.org]##banner`).toBeTokenizedProperly(
+                tokenizer,
+                [
+                    { fragment: '[', scopes: ['text.adblock', 'keyword.control.adblock'] },
+                    { fragment: '$', scopes: ['text.adblock', 'keyword.control.adblock'] },
+                    { fragment: 'domain', scopes: ['text.adblock', 'keyword.other.adblock'] },
+                    { fragment: '=', scopes: ['text.adblock', 'keyword.operator.adblock'] },
+                    ...patterns,
+                    { fragment: 'example.org', scopes: ['text.adblock', 'string.unquoted.adblock'] },
+                    { fragment: ']', scopes: ['text.adblock', 'keyword.control.adblock'] },
+                    { fragment: '##', scopes: ['text.adblock', 'keyword.control.adblock'] },
+                    { fragment: 'banner', scopes: ['text.adblock', 'entity.name.function.adblock'] },
+                ],
+            );
+        });
+    });
+
     describe('invalid', () => {
         test('invalid modifier', () => {
             const tokens = tokenizer('[$randommodifier=test]##banner');

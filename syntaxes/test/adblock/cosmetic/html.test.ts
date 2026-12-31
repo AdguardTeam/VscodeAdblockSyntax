@@ -567,6 +567,35 @@ describe('HTML filtering rules', () => {
                 ],
             },
             {
+                actual: '$$div:has(a:not(b:is(c:where(d)))) > p',
+                expected: [
+                    { fragment: '$$', scopes: SEPARATOR },
+                    { fragment: 'div', scopes: TYPE_SELECTOR },
+                    { fragment: ':', scopes: PSEUDO_CLASS_PREFIX },
+                    { fragment: 'has', scopes: PSEUDO_CLASS },
+                    { fragment: '(', scopes: PSEUDO_CLASS_OPEN },
+                    { fragment: 'a:not(b:is(c:where(d)))', scopes: PSEUDO_CLASS_UNQUOTED },
+                    { fragment: ')', scopes: PSEUDO_CLASS_CLOSE },
+                    { fragment: ' ', scopes: ROOT },
+                    { fragment: '>', scopes: COMBINATOR },
+                    { fragment: ' ', scopes: ROOT },
+                    { fragment: 'p', scopes: TYPE_SELECTOR },
+                ],
+            },
+            // The parentheses of a text do not have to be balanced
+            ...['contains', '-abp-contains', 'has-text'].map((name) => ({
+                actual: `$$script:${name}(document.addEventListener('click')`,
+                expected: [
+                    { fragment: '$$', scopes: SEPARATOR },
+                    { fragment: 'script', scopes: TYPE_SELECTOR },
+                    { fragment: ':', scopes: PSEUDO_CLASS_PREFIX },
+                    { fragment: name, scopes: PSEUDO_CLASS },
+                    { fragment: '(', scopes: PSEUDO_CLASS_OPEN },
+                    { fragment: "document.addEventListener('click'", scopes: PSEUDO_CLASS_UNQUOTED },
+                    { fragment: ')', scopes: PSEUDO_CLASS_CLOSE },
+                ],
+            })),
+            {
                 actual: '$$tag > tag + tag ~ tag tag, tag + tag',
                 expected: [
                     { fragment: '$$', scopes: SEPARATOR },
@@ -809,6 +838,16 @@ describe('HTML filtering rules', () => {
                     { fragment: ':', scopes: PSEUDO_CLASS_PREFIX },
                     { fragment: 'class', scopes: PSEUDO_CLASS },
                     { fragment: '("unclosed arg', scopes: INVALID },
+                ],
+            },
+            {
+                actual: '$$div:has(> article.advertisement:not(.sponsored-content)',
+                expected: [
+                    { fragment: '$$', scopes: SEPARATOR },
+                    { fragment: 'div', scopes: TYPE_SELECTOR },
+                    { fragment: ':', scopes: PSEUDO_CLASS_PREFIX },
+                    { fragment: 'has', scopes: PSEUDO_CLASS },
+                    { fragment: '(> article.advertisement:not(.sponsored-content)', scopes: INVALID },
                 ],
             },
         ])("should detect invalid HTML filtering rule '$actual'", ({ actual, expected }) => {

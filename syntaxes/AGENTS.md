@@ -60,14 +60,15 @@ syntaxes/
 │   └── build.ts                    # Compiles YAML grammar → out/adblock.plist (--watch supported)
 ├── utils/                          # Grammar + tokenizer helpers
 │   ├── grammar-converter.ts        # convertYamlToPlist
-│   ├── adblock-grammar-loader.ts   # Loads compiled grammar for tests
+│   ├── adblock-grammar-loader.ts   # Loads the YAML grammar for tests
 │   ├── get-adblock-tokenizer.ts    # Builds a tokenizer via vscode-textmate/oniguruma
 │   ├── constants.ts                # Scope names, paths
 │   ├── error.ts                    # getErrorMessage
 │   └── utils.ts                    # Misc helpers
 ├── test/                           # Tokenization tests
+│   ├── grammar.test.ts             # Structure of the grammar file (unused entries)
 │   ├── integration.ts              # Integration entry (downloads real-world filter lists)
-│   ├── adblock/                    # Scope assertions by rule category (comments, cosmetic, network)
+│   ├── adblock/                    # Scope assertions by rule category (comments, cosmetic, network, regexp)
 │   └── setup/custom-matchers/      # expect-tokenization matcher
 └── typings/                        # Vitest custom matcher type declarations
 ```
@@ -122,8 +123,9 @@ Design as a build/library package that produces a consumed artifact:
   modules do not depend on scripts or tests. No cross-package imports.
 - **Explicit Boundaries** — the build consumes one input (the YAML grammar) and
   produces one output (the PList).
-- **Data Flow Clarity** — YAML → `convertYamlToPlist` → PList; PList →
-  `adblock-grammar-loader` → `get-adblock-tokenizer` → scope assertions.
+- **Data Flow Clarity** — YAML → `convertYamlToPlist` → PList file for the
+  extension; in the tests, YAML → `adblock-grammar-loader` (converts it in
+  memory) → `get-adblock-tokenizer` → scope assertions.
 - **Make Invalid States Impossible** — invalid YAML is rejected at build time
   with a precise error.
 - **Keep It Boring** — standard TextMate grammar patterns and well-known
@@ -133,9 +135,9 @@ Dependency flow:
 
 ```mermaid
 flowchart LR
-    build["scripts/build.ts"] --> converter["utils/grammar-converter.ts"] --> plist["out/adblock.plist"]
-    tests["test/adblock/*"] --> loader["utils/adblock-grammar-loader.ts"]
-    loader --> tokenizer["utils/get-adblock-tokenizer.ts"]
+    build["scripts/build.ts"] --> converter["utils/grammar-converter.ts"]
+    tests["test/adblock/*"] --> tokenizer["utils/get-adblock-tokenizer.ts"]
+    tokenizer --> loader["utils/adblock-grammar-loader.ts"] --> converter
 ```
 
 ### Code Quality
@@ -147,6 +149,13 @@ flowchart LR
   grammar errors with file/line/column context.
 - Keep regular expressions in the grammar readable and documented; prefer named
   captures and clear scope names.
+- Do not let a repeated group match the same text in several ways, e.g.
+  `(?:[^()]+|\(…\))*`. The matching time doubles with each character, so the
+  regex engine gives up, and the line loses its colors. Use a possessive
+  quantifier (`[^()]++`), or make the alternatives exclusive, and add a test
+  with a long text that does not match.
+- Put specific rules before general ones. If several rules match at the same
+  position, the first one wins, so a rule after a more general one is never used.
 
 ### Testing
 
@@ -154,7 +163,8 @@ flowchart LR
   rule category (comments, cosmetic, network). They tokenize sample rules with
   the real grammar and assert scopes via the custom `expect-tokenization`
   matcher in [test/setup/custom-matchers](test/setup/custom-matchers).
-- The grammar must be built before tokenization tests can load it.
+- The tests convert the YAML source in memory, so they do not need a built
+  grammar.
 - Add or update tests whenever you change a grammar rule. All tests must pass
   before completing a task.
 

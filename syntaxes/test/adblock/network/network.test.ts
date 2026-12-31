@@ -383,6 +383,26 @@ describe('network rules', () => {
             );
         });
 
+        test.each([
+            '$header=via:1.1 google',
+            '$header=via:/google/',
+            '$header=via',
+            '$domain=example.com',
+            '$replace=/a/b/',
+            '$urlskip=?url -base64',
+            '$path=/ads',
+        ])("trailing whitespace is not a part of the value in '%s '", (rule) => {
+            const getTokens = (source: string) => tokenizer(source).map(({ startIndex, endIndex, scopes }) => ({
+                fragment: source.slice(startIndex, endIndex),
+                scopes,
+            }));
+
+            expect(getTokens(`${rule} `)).toEqual([
+                ...getTokens(rule),
+                { fragment: ' ', scopes: ['text.adblock'] },
+            ]);
+        });
+
         test('regular network rules with modifiers', () => {
             expect('||example.com^$script').toBeTokenizedProperly(
                 tokenizer,
@@ -527,6 +547,25 @@ describe('network rules', () => {
                 ],
             );
 
+            // another modifier after the replace modifier
+            expect('$replace=/a/b/,domain=example.org').toBeTokenizedProperly(
+                tokenizer,
+                [
+                    { fragment: '$', scopes: ['text.adblock', 'keyword.control.adblock'] },
+                    { fragment: 'replace', scopes: ['text.adblock', 'keyword.other.adblock'] },
+                    { fragment: '=', scopes: ['text.adblock', 'keyword.operator.adblock'] },
+                    { fragment: '/', scopes: ['text.adblock', 'keyword.operator.adblock'] },
+                    { fragment: 'a', scopes: ['text.adblock', 'string.regexp.adblock'] },
+                    { fragment: '/', scopes: ['text.adblock', 'keyword.operator.adblock'] },
+                    { fragment: 'b', scopes: ['text.adblock', 'string.unquoted.adblock'] },
+                    { fragment: '/', scopes: ['text.adblock', 'keyword.operator.adblock'] },
+                    { fragment: ',', scopes: ['text.adblock', 'keyword.operator.adblock'] },
+                    { fragment: 'domain', scopes: ['text.adblock', 'keyword.other.adblock'] },
+                    { fragment: '=', scopes: ['text.adblock', 'keyword.operator.adblock'] },
+                    { fragment: 'example.org', scopes: ['text.adblock', 'string.unquoted.adblock'] },
+                ],
+            );
+
             // replace modifier with $number references in replacement
             expect(String.raw`||example.org^$replace=/(test)/\$1/`).toBeTokenizedProperly(
                 tokenizer,
@@ -601,6 +640,21 @@ describe('network rules', () => {
                     { fragment: 'urlskip', scopes: ['text.adblock', 'keyword.other.adblock'] },
                     { fragment: '=', scopes: ['text.adblock', 'keyword.operator.adblock'] },
                     { fragment: '?url -base64', scopes: ['text.adblock', 'string.unquoted.adblock'] },
+                ],
+            );
+        });
+
+        // If the matching time doubles with each directive, the regex engine gives up, and the line has no colors
+        test.each([' ', '?url-base64 '])("incorrect urlskip modifier with many '%s'", (directive) => {
+            const value = `?url${directive.repeat(50)}!`;
+
+            expect(`$urlskip=${value}`).toBeTokenizedProperly(
+                tokenizer,
+                [
+                    { fragment: '$', scopes: ['text.adblock', 'keyword.control.adblock'] },
+                    { fragment: 'urlskip', scopes: ['text.adblock', 'keyword.other.adblock'] },
+                    { fragment: '=', scopes: ['text.adblock', 'keyword.operator.adblock'] },
+                    { fragment: value, scopes: ['text.adblock', 'string.unquoted.adblock'] },
                 ],
             );
         });

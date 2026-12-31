@@ -72,7 +72,7 @@ describe('test comments', () => {
                     return scopes.every((scope) => {
                         return !scope.startsWith('comment');
                     });
-                }));
+                })).toBe(true);
             },
         );
     });
