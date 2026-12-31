@@ -17,7 +17,6 @@ import { getErrorMessage } from './error';
  */
 export async function loadOnigLib(): Promise<IOnigLib> {
     // Load the wasm library for the oniguruma regex engine
-    // eslint-disable-next-line max-len
     await loadWASM(await readFile(join(__dirname, '../', 'node_modules/vscode-oniguruma/release/onig.wasm')));
 
     return {
