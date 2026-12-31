@@ -168,10 +168,13 @@ repository:
             (                                                # Group 1. Cosmetic rule options (optional)
               \[                                             #   Opening bracket
                 (?:                                          #   One or more of:
-                  \/(?:\\.|[^\/\\])*\/                       #     Regex pattern (handles ] inside regex like /[class]/)
-                  |(?!\/(?:\\[^\]]|[^\/\\\]])*\/)[^\]]       #     OR any character except closing bracket, but not a
-                                                             #     regex pattern that has no ]: matching it in two ways
-                                                             #     would double the time with each pattern
+                  (?<=[=|~\s])\/(?:\\.|[^\/\\])*\/           #     Regex pattern (handles ] inside regex like /[class]/),
+                  (?=[a-z]*\s*[|,\]])                        #     which is a whole value of the option
+                  |(?!                                       #     OR any character except closing bracket, but not the
+                    (?<=[=|~\s])\/(?:\\[^\]]|[^\/\\\]])*\/   #     beginning of a regex pattern that has no ]: matching it
+                    [a-z]*\s*[|,\]]                          #     in two ways would double the time with each pattern
+                  )
+                  [^\]]
                 )+
               \]                                             #   Closing bracket
             )?
@@ -212,10 +215,13 @@ repository:
             (                                                # Group 1. Cosmetic rule options (optional)
               \[                                             #   Opening bracket
                 (?:                                          #   One or more of:
-                  \/(?:\\.|[^\/\\])*\/                       #     Regex pattern (handles ] inside regex like /[class]/)
-                  |(?!\/(?:\\[^\]]|[^\/\\\]])*\/)[^\]]       #     OR any character except closing bracket, but not a
-                                                             #     regex pattern that has no ]: matching it in two ways
-                                                             #     would double the time with each pattern
+                  (?<=[=|~\s])\/(?:\\.|[^\/\\])*\/           #     Regex pattern (handles ] inside regex like /[class]/),
+                  (?=[a-z]*\s*[|,\]])                        #     which is a whole value of the option
+                  |(?!                                       #     OR any character except closing bracket, but not the
+                    (?<=[=|~\s])\/(?:\\[^\]]|[^\/\\\]])*\/   #     beginning of a regex pattern that has no ]: matching it
+                    [a-z]*\s*[|,\]]                          #     in two ways would double the time with each pattern
+                  )
+                  [^\]]
                 )+
               \]                                             #   Closing bracket
             )?
@@ -244,10 +250,13 @@ repository:
             (                                                # Group 1. Cosmetic rule options (optional)
               \[                                             #   Opening bracket
                 (?:                                          #   One or more of:
-                  \/(?:\\.|[^\/\\])*\/                       #     Regex pattern (handles ] inside regex like /[class]/)
-                  |(?!\/(?:\\[^\]]|[^\/\\\]])*\/)[^\]]       #     OR any character except closing bracket, but not a
-                                                             #     regex pattern that has no ]: matching it in two ways
-                                                             #     would double the time with each pattern
+                  (?<=[=|~\s])\/(?:\\.|[^\/\\])*\/           #     Regex pattern (handles ] inside regex like /[class]/),
+                  (?=[a-z]*\s*[|,\]])                        #     which is a whole value of the option
+                  |(?!                                       #     OR any character except closing bracket, but not the
+                    (?<=[=|~\s])\/(?:\\[^\]]|[^\/\\\]])*\/   #     beginning of a regex pattern that has no ]: matching it
+                    [a-z]*\s*[|,\]]                          #     in two ways would double the time with each pattern
+                  )
+                  [^\]]
                 )+
               \]                                             #   Closing bracket
             )?
@@ -281,10 +290,13 @@ repository:
             (                                                # Group 1. Cosmetic rule options (optional)
               \[                                             #   Opening bracket
                 (?:                                          #   One or more of:
-                  \/(?:\\.|[^\/\\])*\/                       #     Regex pattern (handles ] inside regex like /[class]/)
-                  |(?!\/(?:\\[^\]]|[^\/\\\]])*\/)[^\]]       #     OR any character except closing bracket, but not a
-                                                             #     regex pattern that has no ]: matching it in two ways
-                                                             #     would double the time with each pattern
+                  (?<=[=|~\s])\/(?:\\.|[^\/\\])*\/           #     Regex pattern (handles ] inside regex like /[class]/),
+                  (?=[a-z]*\s*[|,\]])                        #     which is a whole value of the option
+                  |(?!                                       #     OR any character except closing bracket, but not the
+                    (?<=[=|~\s])\/(?:\\[^\]]|[^\/\\\]])*\/   #     beginning of a regex pattern that has no ]: matching it
+                    [a-z]*\s*[|,\]]                          #     in two ways would double the time with each pattern
+                  )
+                  [^\]]
                 )+
               \]                                             #   Closing bracket
             )?
@@ -324,10 +336,13 @@ repository:
             (                                                # Group 1. Cosmetic rule options (optional)
               \[                                             #   Opening bracket
                 (?:                                          #   One or more of:
-                  \/(?:\\.|[^\/\\])*\/                       #     Regex pattern (handles ] inside regex like /[class]/)
-                  |(?!\/(?:\\[^\]]|[^\/\\\]])*\/)[^\]]       #     OR any character except closing bracket, but not a
-                                                             #     regex pattern that has no ]: matching it in two ways
-                                                             #     would double the time with each pattern
+                  (?<=[=|~\s])\/(?:\\.|[^\/\\])*\/           #     Regex pattern (handles ] inside regex like /[class]/),
+                  (?=[a-z]*\s*[|,\]])                        #     which is a whole value of the option
+                  |(?!                                       #     OR any character except closing bracket, but not the
+                    (?<=[=|~\s])\/(?:\\[^\]]|[^\/\\\]])*\/   #     beginning of a regex pattern that has no ]: matching it
+                    [a-z]*\s*[|,\]]                          #     in two ways would double the time with each pattern
+                  )
+                  [^\]]
                 )+
               \]                                             #   Closing bracket
             )?
@@ -392,10 +407,13 @@ repository:
             (                                                # Group 1. Cosmetic rule options (optional)
               \[                                             #   Opening bracket
                 (?:                                          #   One or more of:
-                  \/(?:\\.|[^\/\\])*\/                       #     Regex pattern (handles ] inside regex like /[class]/)
-                  |(?!\/(?:\\[^\]]|[^\/\\\]])*\/)[^\]]       #     OR any character except closing bracket, but not a
-                                                             #     regex pattern that has no ]: matching it in two ways
-                                                             #     would double the time with each pattern
+                  (?<=[=|~\s])\/(?:\\.|[^\/\\])*\/           #     Regex pattern (handles ] inside regex like /[class]/),
+                  (?=[a-z]*\s*[|,\]])                        #     which is a whole value of the option
+                  |(?!                                       #     OR any character except closing bracket, but not the
+                    (?<=[=|~\s])\/(?:\\[^\]]|[^\/\\\]])*\/   #     beginning of a regex pattern that has no ]: matching it
+                    [a-z]*\s*[|,\]]                          #     in two ways would double the time with each pattern
+                  )
+                  [^\]]
                 )+
               \]                                             #   Closing bracket
             )?
@@ -779,7 +797,7 @@ repository:
             (~?\s*urlskip)                        # Group 1. urlskip modifier name
             \s*                                   #   Optional whitespace before =
             (=)                                   #   Group 2. Assignment operator
-            \s*                                   #   Optional whitespace after =
+            \s*+                                  #   Optional whitespace after = (see the note about ++ below)
             (                                     #   Group 3. urlskip value (space-separated directives)
               (?:
                 \/(?:[^\/\\]|\\.)+\/              #     Regex directive: /pattern/
@@ -1107,7 +1125,7 @@ repository:
                     \)
                   )*
                   |(?<=:contains\(|:-abp-contains\(|:has-text\()
-                    .*                #       OR text, in which the parentheses do not have to be balanced
+                    .*                #       OR text, in which the parentheses do not have to be closed
                 )
               )
               (\))                    #   Group 14: Closing parenthesis

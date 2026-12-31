@@ -62,7 +62,7 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 - Quick fix "Remove this rule" left the hints of the rule, so they applied to the next rule.
 - Colors missing from a line if the options of a cosmetic rule have many regular expressions,
   a parenthesis is not closed in the selector of an HTML filtering rule, or the value of `$urlskip` is incorrect.
-- Highlighting of HTML filtering rules if the text of `:contains()` has a parenthesis without a pair.
+- Highlighting of HTML filtering rules if a parenthesis is not closed in the text of `:contains()`.
 - Highlighting of the options of CSS rules if a regular expression in them has a closing square bracket.
 - Highlighting of the comma after the value of `$replace`, and of the space after the value of `$header`.
 - Highlighting of lookbehinds, named groups, word boundaries, and back references in regular expressions.

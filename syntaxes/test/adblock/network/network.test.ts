@@ -645,15 +645,22 @@ describe('network rules', () => {
         });
 
         // If the matching time doubles with each directive, the regex engine gives up, and the line has no colors
-        test.each([' ', '?url-base64 '])("incorrect urlskip modifier with many '%s'", (directive) => {
-            const value = `?url${directive.repeat(50)}!`;
+        test.each([
+            `?url${' '.repeat(50)}!`,
+            `?url${'?url-base64 '.repeat(50)}!`,
+            `${' '.repeat(300)}!`,
+        ])("incorrect urlskip modifier '%s'", (text) => {
+            // The whitespace after the assignment operator is not a part of the value
+            const value = text.trimStart();
+            const spaces = text.slice(0, -value.length);
 
-            expect(`$urlskip=${value}`).toBeTokenizedProperly(
+            expect(`$urlskip=${text}`).toBeTokenizedProperly(
                 tokenizer,
                 [
                     { fragment: '$', scopes: ['text.adblock', 'keyword.control.adblock'] },
                     { fragment: 'urlskip', scopes: ['text.adblock', 'keyword.other.adblock'] },
                     { fragment: '=', scopes: ['text.adblock', 'keyword.operator.adblock'] },
+                    ...(spaces ? [{ fragment: spaces, scopes: ['text.adblock'] }] : []),
                     { fragment: value, scopes: ['text.adblock', 'string.unquoted.adblock'] },
                 ],
             );

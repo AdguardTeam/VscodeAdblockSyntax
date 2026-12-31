@@ -10,6 +10,20 @@ import {
 
 import { type AdblockTokenizer, getAdblockTokenizer } from '../../../utils/get-adblock-tokenizer';
 
+/**
+ * Bodies of the cosmetic rules that can have options, with every separator that has an own rule in the grammar.
+ */
+const BODIES = [
+    '##banner',
+    '#?#banner',
+    '#$#banner { color: red; }',
+    '#$?#banner { color: red; }',
+    '$$banner',
+    '#%#window.ads = false;',
+    "#%#//scriptlet('name')",
+    "#@%#//scriptlet('name')",
+];
+
 let tokenizer: AdblockTokenizer;
 
 beforeAll(async () => {
@@ -170,16 +184,7 @@ describe('cosmetic rules modifiers', () => {
     });
 
     describe('regex patterns in the options', () => {
-        test.each([
-            '##banner',
-            '#?#banner',
-            '#$#banner { color: red; }',
-            '#$?#banner { color: red; }',
-            '$$banner',
-            '#%#window.ads = false;',
-            "#%#//scriptlet('name')",
-            "#@%#//scriptlet('name')",
-        ])('closing bracket of a pattern does not close the options before %s', (body) => {
+        test.each(BODIES)('closing bracket of a pattern does not close the options before %s', (body) => {
             const regexp = ['text.adblock', 'string.regexp.adblock'];
             const characterClass = [...regexp, 'constant.other.character-class.regexp'];
             const characterClassBorder = [...characterClass, 'punctuation.definition.character-class.regexp'];
@@ -208,7 +213,35 @@ describe('cosmetic rules modifiers', () => {
             ]);
         });
 
+        test.each(BODIES)('slashes of a path and of a domain are not a pattern before %s', (body) => {
+            const domain = String.raw`/example[0-9]+\.com/`;
+
+            expect(tokenizer(`[$path=/page]${domain}${body}`).slice(0, 7)).toEqual([
+                { startIndex: 0, endIndex: 1, scopes: ['text.adblock', 'keyword.control.adblock'] },
+                { startIndex: 1, endIndex: 2, scopes: ['text.adblock', 'keyword.control.adblock'] },
+                { startIndex: 2, endIndex: 6, scopes: ['text.adblock', 'keyword.other.adblock'] },
+                { startIndex: 6, endIndex: 7, scopes: ['text.adblock', 'keyword.operator.adblock'] },
+                { startIndex: 7, endIndex: 12, scopes: ['text.adblock', 'string.unquoted.adblock'] },
+                { startIndex: 12, endIndex: 13, scopes: ['text.adblock', 'keyword.control.adblock'] },
+                { startIndex: 13, endIndex: 13 + domain.length, scopes: ['text.adblock', 'string.unquoted.adblock'] },
+            ]);
+        });
+
         // If the matching time doubles with each pattern, the regex engine gives up, and the line has no colors
+        test.each([
+            ...BODIES,
+            // The rule of the separator does not match these, so the engine tries every way to match the options
+            '##',
+            "#%#//scriptlet('name'",
+            "#@%#//scriptlet('name'",
+        ])('many patterns in the options before %s', (body) => {
+            ['/ads/', String.raw`/\/[a]/`].forEach((pattern) => {
+                const tokens = tokenizer(`[$domain=${Array(30).fill(pattern).join('|')}]${body}`);
+
+                expect(tokens.length).toBeGreaterThan(1);
+            });
+        });
+
         test('options with many regex patterns', () => {
             const patterns = Array.from({ length: 30 }, () => [
                 { fragment: '/', scopes: ['text.adblock', 'punctuation.definition.string.begin.regexp.adblock'] },

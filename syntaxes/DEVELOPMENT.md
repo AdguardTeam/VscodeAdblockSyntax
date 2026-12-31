@@ -74,10 +74,10 @@ pnpm --filter @vscode-adblock-syntax/syntaxes test    # Vitest tokenization test
 ```
 
 Tokenization tests live in [test/adblock/](test/adblock), grouped by rule
-category (comments, cosmetic, network). They tokenize sample rules with the real
-grammar and assert scopes via the custom `expect-tokenization` matcher in
-[test/setup/custom-matchers](test/setup/custom-matchers). They convert the YAML
-source in memory, so the grammar does not have to be built first.
+category (comments, cosmetic, network, regexp). They tokenize sample rules with
+the real grammar and assert scopes via the custom `expect-tokenization` matcher
+in [test/setup/custom-matchers](test/setup/custom-matchers). They convert the
+YAML source in memory, so the grammar does not have to be built first.
 
 ### Lint
 
