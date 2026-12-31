@@ -101,7 +101,7 @@ const measure = async (source: string, lines: string[], lib = onigLib) => {
         statements: Object.fromEntries(Object.entries(statementMap).map(([id, loc]) => [cut(loc), s[Number(id)]])),
         branches: Object.fromEntries(Object.entries(branchMap).map(([id, { loc }]) => [cut(loc), b[Number(id)]])),
         functions: Object.fromEntries(Object.entries(fnMap).map(([id, { name }]) => [name, f[Number(id)]])),
-        warnings: results.warnings,
+        warnings: [...model.warnings, ...results.warnings],
     };
 };
 

@@ -112,8 +112,9 @@ is not in the report either.
 
 If a regex has a syntax that the measuring does not support, e.g. a named group
 (`(?<name>a)`) or options that are not at its beginning (`a(?i)b`), then the
-command prints a warning with the number of its line, and the report does not
-have its branches.
+tests fail, and the command prints the number of its line. Use a numbered group
+(`(a)`) or options with a group (`a(?i:b)`) instead, or add the syntax to
+[regex-structure.ts](grammar-coverage/regex-structure.ts).
 
 ### Lint
 
