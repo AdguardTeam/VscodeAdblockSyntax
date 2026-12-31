@@ -46,7 +46,8 @@ tokenization test harness that loads the real grammar with `vscode-textmate` +
   `plist`, `yaml` (grammar conversion), `chokidar` (watch), `fast-glob`,
   `fs-extra`, `chalk`, `tar`, `valibot`.
 - **Storage**: None — reads the YAML grammar, writes a PList artifact to `out/`.
-- **Testing**: Vitest with a custom tokenization matcher.
+- **Testing**: Vitest with a custom tokenization matcher, and a custom coverage
+  provider that also measures the grammar.
 - **Build**: `tsx scripts/build.ts` (YAML → PList; supports `--watch`).
 - **Project Type**: monorepo package (grammar source + build/test tooling).
 
@@ -60,16 +61,22 @@ syntaxes/
 │   └── build.ts                    # Compiles YAML grammar → out/adblock.plist (--watch supported)
 ├── utils/                          # Grammar + tokenizer helpers
 │   ├── grammar-converter.ts        # convertYamlToPlist
+│   ├── onig-lib.ts                 # Loads the Oniguruma regex engine for tests
 │   ├── adblock-grammar-loader.ts   # Loads compiled grammar for tests
 │   ├── get-adblock-tokenizer.ts    # Builds a tokenizer via vscode-textmate/oniguruma
 │   ├── constants.ts                # Scope names, paths
 │   ├── error.ts                    # getErrorMessage
 │   └── utils.ts                    # Misc helpers
-├── grammar-coverage/               # Measures which parts of the grammar the tests use (not finished yet)
+├── grammar-coverage/               # Measures which parts of the grammar the tests use
+│   ├── index.ts                    # Entry point for the grammar loader and for the coverage provider
 │   ├── regex-structure.ts          # Groups, alternatives and quantifiers of a regex, with their places
 │   ├── regex-instrument.ts         # Branches of a regex, and a copy of the regex that shows which ones matched
 │   ├── character-positions.ts      # Place of each character of a YAML string in the file
-│   └── grammar-model.ts            # Parts of the grammar to measure, and tags that show where a regex comes from
+│   ├── grammar-model.ts            # Parts of the grammar to measure, and tags that show where a regex comes from
+│   ├── measuring-onig-lib.ts       # Regex engine that measures the matches
+│   ├── branch-finder.ts            # Finds the branches of a match with the copy of the regex
+│   ├── hit-counter.ts              # Counts the matches in the coverage data
+│   └── vitest-provider.ts          # Coverage provider: V8 for the TypeScript files, own counters for the grammar
 ├── test/                           # Tokenization tests
 │   ├── integration.ts              # Integration entry (downloads real-world filter lists)
 │   ├── adblock/                    # Scope assertions by rule category (comments, cosmetic, network)
@@ -125,13 +132,18 @@ Design as a build/library package that produces a consumed artifact:
 - **Single Responsibility** — conversion, loading, and tokenization each live in
   their own module.
 - **Dependency Direction** — `scripts/` and `test/` depend on `utils/`; `utils/`
-  modules do not depend on scripts or tests. No cross-package imports.
+  modules do not depend on scripts or tests. In `utils/`, only the grammar loader
+  depends on `grammar-coverage/`, which uses only `utils/error.ts` and
+  `utils/constants.ts`. No cross-package imports.
 - **Explicit Boundaries** — the build consumes one input (the YAML grammar) and
   produces one output (the PList).
 - **Data Flow Clarity** — YAML → `convertYamlToPlist` → PList; PList →
   `adblock-grammar-loader` → `get-adblock-tokenizer` → scope assertions.
 - **Make Invalid States Impossible** — invalid YAML is rejected at build time
   with a precise error.
+- **Measuring does not change the result** — the coverage of the grammar cannot
+  change the tokens. They always come from the original regexes, the instrumented
+  copies only show the branches.
 - **Keep It Boring** — standard TextMate grammar patterns and well-known
   tokenization libraries.
 
@@ -163,6 +175,11 @@ flowchart LR
 - The grammar must be built before tokenization tests can load it.
 - Add or update tests whenever you change a grammar rule. All tests must pass
   before completing a task.
+- After you change a grammar rule, run
+  `pnpm --filter @vscode-adblock-syntax/syntaxes test:coverage`, and check that
+  the tests cover its new regexes, captures, includes and regex branches. The
+  meaning of the numbers is in
+  [DEVELOPMENT.md](DEVELOPMENT.md#test-coverage).
 
 ### Dependency Management
 

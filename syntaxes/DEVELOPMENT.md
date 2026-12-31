@@ -18,6 +18,7 @@ architecture, see [AGENTS.md](AGENTS.md).
 - [Development Workflow](#development-workflow)
     - [Build](#build)
     - [Test](#test)
+    - [Test coverage](#test-coverage)
     - [Lint](#lint)
     - [Type check](#type-check)
 - [Common Tasks](#common-tasks)
@@ -79,6 +80,41 @@ grammar and assert scopes via the custom `expect-tokenization` matcher in
 [test/setup/custom-matchers](test/setup/custom-matchers). Build the grammar
 before running tests.
 
+### Test coverage
+
+```bash
+pnpm --filter @vscode-adblock-syntax/syntaxes test:coverage
+```
+
+It runs the tests, and shows which parts of the grammar and of the TypeScript
+files they use. To see the uncovered parts in the code, open
+`coverage/index.html`.
+
+In the grammar, these are the measured parts:
+
+- **Statement**: a regex, a further line of a regex, an entry of `captures`, or
+  an `include`. It is covered in these cases:
+    - regex: it matched (an empty match of a `match` regex does not count),
+    - further line: the branch where the line begins was a part of a match,
+    - entry of `captures`: its `name` or `patterns` were applied to some text,
+    - `include`: a regex behind it matched.
+- **Branch**: an alternative of a regex (`a|b`), or one of the two possibilities
+  of an optional part (`a?` is present or it is skipped). A repeated part (`a*`)
+  has only one branch, which is covered if the part is present. If only the `?`
+  is yellow in the report, then the tests never skipped the part before it.
+- **Function**: an entry of the `repository`. It is covered if a regex in it or
+  behind its includes matched.
+
+The branches and the further lines in these places cannot be measured, so the
+report does not have them: negative lookaheads, lookbehinds, and repeated groups
+that can match an empty text. An `include` of another grammar, e.g. `source.js`,
+is not in the report either.
+
+If a regex has a syntax that the measuring does not support, e.g. a named group
+(`(?<name>a)`) or options that are not at its beginning (`a(?i)b`), then the
+command prints a warning with the number of its line, and the report does not
+have its branches.
+
 ### Lint
 
 ```bash
@@ -101,7 +137,8 @@ pnpm --filter @vscode-adblock-syntax/syntaxes exec tsc --noEmit
 2. Add or modify example rules under [test/static/rules](../test/static/rules)
     (link related GitHub issues in the rule files).
 3. Rebuild the grammar, then add or update tokenization tests under
-    [test/adblock/](test/adblock) and run the test command above.
+    [test/adblock/](test/adblock) and run the test command above. The
+    [test coverage](#test-coverage) shows if the tests use the new parts.
 4. Open the [test/static](../test/static) folder in the Extension Development
     Host to verify highlighting visually.
 
