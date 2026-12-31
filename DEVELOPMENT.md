@@ -198,7 +198,8 @@ Run from the repository root with pnpm v12.26.0:
 ### Updating syntax highlighting
 
 1. Edit the grammar source in
-    [syntaxes/adblock.yaml-tmlanguage](syntaxes/adblock.yaml-tmlanguage).
+    [syntaxes/adblock.yaml-tmlanguage](syntaxes/adblock.yaml-tmlanguage), and
+    run `pnpm --filter @vscode-adblock-syntax/syntaxes format`.
 2. Add or modify example rules under [test/static/rules](test/static/rules) (link
     related GitHub issues in the rule files).
 3. Add or update tokenization tests under

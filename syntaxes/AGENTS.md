@@ -21,6 +21,7 @@ Markdown formatting, versioning, contribution rules) see the root
     - [System Design](#system-design)
     - [Architecture](#architecture)
     - [Code Quality](#code-quality)
+    - [Grammar Formatting](#grammar-formatting)
     - [Testing](#testing)
     - [Dependency Management](#dependency-management)
     - [Configuration \& Documentation](#configuration--documentation)
@@ -57,16 +58,20 @@ syntaxes/
 ├── package.json                    # Manifest and scripts
 ├── adblock.yaml-tmlanguage         # Source grammar (YAML TextMate)
 ├── scripts/
-│   └── build.ts                    # Compiles YAML grammar → out/adblock.plist (--watch supported)
+│   ├── build.ts                    # Compiles YAML grammar → out/adblock.plist (--watch supported)
+│   └── format.ts                   # Formats the YAML grammar
 ├── utils/                          # Grammar + tokenizer helpers
 │   ├── grammar-converter.ts        # convertYamlToPlist
+│   ├── grammar-formatter.ts        # formatGrammar (layout of the YAML and of the regexes)
+│   ├── onig-lib.ts                 # Loads the Oniguruma regex engine for tests
 │   ├── adblock-grammar-loader.ts   # Loads the YAML grammar for tests
 │   ├── get-adblock-tokenizer.ts    # Builds a tokenizer via vscode-textmate/oniguruma
 │   ├── constants.ts                # Scope names, paths
 │   ├── error.ts                    # getErrorMessage
 │   └── utils.ts                    # Misc helpers
 ├── test/                           # Tokenization tests
-│   ├── grammar.test.ts             # Structure of the grammar file (unused entries)
+│   ├── grammar.test.ts             # Structure, format and examples of the grammar file
+│   ├── utils/                      # Unit tests of the helpers
 │   ├── integration.ts              # Integration entry (downloads real-world filter lists)
 │   ├── adblock/                    # Scope assertions by rule category (comments, cosmetic, network, regexp)
 │   └── setup/custom-matchers/      # expect-tokenization matcher
@@ -83,9 +88,11 @@ After completing a task, you MUST do the following:
     - `pnpm --filter @vscode-adblock-syntax/syntaxes lint:code` (add `--fix`) for
       ESLint.
     - `pnpm --filter @vscode-adblock-syntax/syntaxes lint:md` for Markdown.
-- When you change the grammar, rebuild it and update or add tokenization tests
-  under [test/adblock/](test/adblock); add or modify example rules in
-  [test/static/rules](../test/static/rules) for visual verification.
+- When you change the grammar, format it with
+  `pnpm --filter @vscode-adblock-syntax/syntaxes format` (see
+  [Grammar Formatting](#grammar-formatting)), rebuild it, and update or add
+  tokenization tests under [test/adblock/](test/adblock); add or modify example
+  rules in [test/static/rules](../test/static/rules) for visual verification.
 - Run `pnpm --filter @vscode-adblock-syntax/syntaxes test` and ensure all tests
   pass.
 - When you change this package's structure, update the
@@ -147,8 +154,8 @@ flowchart LR
   inline type imports.
 - Use the local `getErrorMessage` helper to read `unknown` errors; report
   grammar errors with file/line/column context.
-- Keep regular expressions in the grammar readable and documented; prefer named
-  captures and clear scope names.
+- Keep regular expressions in the grammar readable and documented, see
+  [Grammar Formatting](#grammar-formatting). Use clear scope names.
 - Do not let a repeated group match the same text in several ways, e.g.
   `(?:[^()]+|\(…\))*`. The matching time doubles with each character, so the
   regex engine gives up, and the line loses its colors. Use a possessive
@@ -157,6 +164,57 @@ flowchart LR
 - Put specific rules before general ones. If several rules match at the same
   position, the first one wins, so a rule after a more general one is never used.
 
+### Grammar Formatting
+
+Run `pnpm --filter @vscode-adblock-syntax/syntaxes format` after every change of
+[adblock.yaml-tmlanguage](adblock.yaml-tmlanguage). It sets the indentation, the
+column of the comments, the numbers of the capture groups and the quotes, so do
+not do these by hand. It prints the problems that need a manual fix. The tests
+fail if the file is not formatted. This is what a rule looks like:
+
+```yaml
+# Network rules with a regex pattern
+# Example: /ads[0-9]+/
+# Example: /\/ads\//i$script,third-party
+- match: |-
+    (?x)
+      ^              # Start of the line
+      (              # Group 1. Regex pattern
+        \/           #   Opening slash
+        (?:          #   One or more of:
+            \\.      #     Escaped character
+          | [^\/\\]  #     Any character except a slash
+        )+
+        \/           #   Closing slash
+        [a-z]*       #   Flags
+      )
+      (?:            # Modifiers (optional)
+        (\$)         #   Group 2. Modifier separator
+        (.+)         #   Group 3. Modifier list
+      )?
+      $              # End of the line
+```
+
+- **Free-spacing mode**: a regex can be in one line only if it has at most 30
+  characters and at most one capture group, e.g. `match: \\[bB]`. Every other
+  regex must be in a `|-` block, and `(?x)` must be alone in its first line. In
+  this mode, the regex engine ignores the whitespace and the comments.
+- **One part in one line**: start a new line for each part that has its own
+  meaning, for the content of a group, and for each alternative. The `|` is at
+  the beginning of the line of its alternative.
+- **Comments**: write next to each part what it matches or why it is there, not
+  how the regex syntax works. Every capture group must have a comment. The
+  formatter writes the number of the group before it, which is the key in
+  `captures`. Capture groups cannot have names.
+- **Special characters**: write `\#` instead of `#`, and `\x20` instead of a
+  space, because their unescaped forms are ignored.
+- **Examples**: write at least one `# Example: …` line above the rule, right
+  before its first key. It is the whole text that the regex matches (with a
+  `begin` and an `end` regex, the text from the beginning to the end). The tests
+  check it. Notes and `TODO` comments are above the examples.
+- **Quotes**: YAML strings have no quotes if they are not necessary. The keys of
+  `captures` need them (`"1":`), because GitHub accepts only string keys.
+
 ### Testing
 
 - Vitest tokenization tests live in [test/adblock/](test/adblock), grouped by
@@ -164,8 +222,9 @@ flowchart LR
   rules with the real grammar and assert scopes via the custom
   `expect-tokenization` matcher in
   [test/setup/custom-matchers](test/setup/custom-matchers).
-- [test/grammar.test.ts](test/grammar.test.ts) checks the structure of the
-  grammar file, e.g. that every repository entry is used.
+- [test/grammar.test.ts](test/grammar.test.ts) checks the grammar file: every
+  repository entry is used, the file is formatted, and every regex matches the
+  examples in the comments above it.
 - The tests convert the YAML source in memory, so they do not need a built
   grammar.
 - Add or update tests whenever you change a grammar rule. All tests must pass
