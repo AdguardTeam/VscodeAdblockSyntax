@@ -40,6 +40,8 @@ captures:
     name: 'true'
   '2':
     name: '1.0'
+  3:
+    name: number
 `;
 
         expect(`\n${formatGrammar(source)}`).toBe(String.raw`
@@ -53,6 +55,8 @@ captures:
     name: "true"
   "2":
     name: "1.0"
+  "3":
+    name: number
 `);
     });
 
@@ -98,6 +102,23 @@ repository:
     # Rule without a list
     match: e
 `);
+    });
+
+    test('comments at the end of a rule and of an entry stay, without more empty lines', () => {
+        const source = `repository:
+  first:
+    patterns:
+      - match: a
+        # name: first
+
+      - match: b
+      # - match: c
+
+  second:
+    match: d
+`;
+
+        expect(formatGrammar(source)).toBe(source);
     });
 });
 
@@ -171,6 +192,12 @@ match: |-
         expect(formatGrammar(source)).toBe('match: |-\n  (?x)\n      a  # First\n    | b  # Second\n');
     });
 
+    test('an escaped space at the end of an alternative stays', () => {
+        const source = 'match: |-\n  (?x)\n  a\n  |b\\ \n  |\\ \n';
+
+        expect(formatGrammar(source)).toBe('match: |-\n  (?x)\n      a\n    | b\\ \n    | \\ \n');
+    });
+
     test('numbers of the capture groups are updated', () => {
         const source = String.raw`
 begin: |-
@@ -217,9 +244,11 @@ end: |-
 
     test('a comment can have several lines', () => {
         const source = String.raw`
-match: |-
+while: |-
   (?x)
-  (?:
+  # Before the regex
+  (?: # First line
+  # second line
   a # First line
   # second line
   )
@@ -227,14 +256,21 @@ match: |-
 `;
 
         expect(`\n${formatGrammar(source)}`).toBe(String.raw`
-match: |-
+while: |-
   (?x)
-    (?:
+         # Before the regex
+    (?:  # First line
+         # second line
       a  #   First line
          #   second line
     )
     b
 `);
+    });
+
+    test('a group can be closed in the line of its content', () => {
+        expect(formatGrammar('match: |-\n  (?x)\n  (?:\n  (?:\n  a\n  b)\n  c\n  )d\n'))
+            .toBe('match: |-\n  (?x)\n    (?:\n      (?:\n        a\n        b)\n      c\n    )d\n');
     });
 
     test('the formatted regex does not change if it is formatted again', () => {
@@ -249,6 +285,7 @@ describe('problems', () => {
         ['(?x)a\nb', 'Line 2: Only (?x) can be in the first line of the regex'],
         ['(?x)\n(?:a', 'Line 2: The parentheses of the regex are not balanced'],
         ['(?x)\na)', 'Line 2: The parentheses of the regex are not balanced'],
+        ['(?x)\na)\n|b', 'Line 2: The parentheses of the regex are not balanced'],
         ['(?x)\na\n(b)(c) # Letters', 'Line 4: Only one capture group can start in a line'],
         ['(?x)\na\n(b)', 'Line 4: Capture group 1 has no comment'],
         ['(?x)\n(a) # Group 1.', 'Line 3: Capture group 1 has no comment'],
@@ -260,18 +297,39 @@ describe('problems', () => {
         ['(?x)\n[a\nb]', 'Line 3: The character class is not closed in this line'],
         [
             '(?x)\n!\\#include (.*) # Path',
-            'Line 3: The regex engine ignores the whitespace in the regex, use \\x20 or \\s to match it',
+            'Line 3: The regex engine ignores this whitespace, remove it, or use \\x20 or \\s to match it',
         ],
+        ['(?x)\n#@?# # Separator', 'Line 3: The first # starts a comment, write \\# to match it'],
+        ['(?x)\n## # Separator', 'Line 3: The first # starts a comment, write \\# to match it'],
+        ['(?x)\na|\nb', 'Line 3: The | must be at the beginning of the line of its alternative'],
+        ['(?x)\na |\nb', 'Line 3: The | must be at the beginning of the line of its alternative'],
     ])('regex %j', (regex, message) => {
         const source = `match: |-\n${regex.replace(/^/gm, '  ')}\n`;
 
         expect(() => formatGrammar(source)).toThrow(new Error(message));
     });
 
+    test.each(['', '~', '>', '[.]'])('regex that needs quotes in YAML: %j', (regex) => {
+        expect(() => formatGrammar(`name: a\nmatch: ${regex}`))
+            .toThrow(new Error('Line 2: This regex is empty or not a string in YAML, write it between quotes'));
+    });
+
+    test.each(['(?x) (a) # Letter', '>-\n  (?x)\n  a'])('free-spacing mode without a |- block: %j', (regex) => {
+        expect(() => formatGrammar(`name: a\nmatch: ${regex}`))
+            .toThrow(new Error('Line 2: A regex in free-spacing mode must be in a |- block'));
+    });
+
+    test.each(['(?<name>a)', '(?P<name>a)'])('named group in one line: %s', (regex) => {
+        expect(() => formatGrammar(`match: ${regex}`))
+            .toThrow(new Error('Line 1: The group cannot have a name, because the captures refer to its number'));
+    });
+
     test.each([
         ['long regex', 'a'.repeat(31)],
         ['several capture groups', '(a)(b)'],
-    ])('%s in one line', (_, regex) => {
+        ['optional literals in the capture groups', '(\\s?)([ab]?)'],
+        ['several lines', '|-\n  a # Letter\n  b'],
+    ])('%s without free-spacing mode', (_, regex) => {
         expect(() => formatGrammar(`match: ${regex}`)).toThrow(new Error(
             'Line 1: This regex is long or it has several capture groups, '
             + 'write it with comments in free-spacing mode: (?x)',
@@ -281,6 +339,7 @@ describe('problems', () => {
     test.each([
         ['short regex with a capture group', '(a)'],
         ['parentheses that are not groups', '\\(a\\)[()]'],
+        ['groups without a capture', '\\(?<a>(?<=a)(?<!b)(?:c)'],
         ['longest regex', 'a'.repeat(30)],
     ])('%s can be in one line', (_, regex) => {
         expect(formatGrammar(`match: ${regex}\n`)).toBe(`match: ${regex}\n`);
@@ -290,7 +349,10 @@ describe('problems', () => {
         const comment = `# ${'a'.repeat(119)}`;
 
         expect(() => formatGrammar(`${comment}\nmatch: a`))
-            .toThrow(new Error(`Line 1 is too long after formatting: ${comment}`));
+            .toThrow(new Error(
+                'This line is too long after formatting, shorten its comment or the longest line of the regex: '
+                + `${comment}`,
+            ));
     });
 
     test('a long link is not a problem', () => {

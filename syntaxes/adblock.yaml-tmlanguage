@@ -251,11 +251,16 @@ repository:
               - name: keyword.control.characters
                 match: (\(|\)|,)
 
+      # Unknown or incorrect directive. A line that starts with !## is a normal comment, e.g. !### Ads ###
+      # Example: !#unknown
+      # Example: !#else something
       - match: ^!#(?!#).+$
         name: invalid.illegal.preprocessor
 
   comments:
     patterns:
+      # Comments that start with an exclamation mark
+      # Example: ! This is a comment
       - name: comment.line.exclamation-sign
         match: ^!.*
 
@@ -269,9 +274,9 @@ repository:
           (?x)
             ^              # Start of the line
             \#             # Hash mark
-            (?!            # The rest is not the end of a cosmetic rule separator:
+            (?!            # It is not followed by the rest of a cosmetic rule separator:
               (?:
-                @?         #     Exception marker, e.g. in #@#
+                @?         #     Exception marker (optional), e.g. in #@#
                 (?:        #     Type of the rule (optional)
                     \$?\?  #       Extended CSS, e.g. #?# or #$?#
                   | \$     #       CSS injection, e.g. #$#
@@ -284,7 +289,8 @@ repository:
 
   elemhideRules:
     patterns:
-      # Element hiding rules. The options are matched in the same way in all types of cosmetic rules.
+      # Element hiding rules. The options are matched in the same way in the CSS injection, HTML filtering, JS injection
+      # and //scriptlet rules. The rules for Adblock Plus snippets and uBlock Origin scriptlets do not match them.
       # Example: example.org##.ad
       # Example: [$path=/page]example.org,example.com#@#.ad
       # Example: [$path=/[a-z]+/]#?#.ad:has(> img)
@@ -326,13 +332,14 @@ repository:
   snippetRulesABP:
     patterns:
       # Snippet rules of Adblock Plus
+      # TODO: A snippet can have a { in its arguments too, e.g. /^.{3}$/, but the rule is handled as CSS injection then
       # Example: example.org#$#log 'Hello'
       - match: |-
           (?x)
             ^           # Start of the line
             (.*?)       # Group 1. Domain list
             (\#@?\$\#)  # Group 2. Cosmetic rule separator
-            ([^{]+)     # Group 3. List of the snippets (if it has a {, then it is a CSS injection rule)
+            ([^{]+)     # Group 3. List of the snippets (a rule with a { is handled as a CSS injection rule)
             $           # End of the line
         captures:
           "1":
@@ -617,7 +624,7 @@ repository:
             ^          # Start of the line
             (.*?)      # Group 1. Domain list
             (\#@?%\#)  # Group 2. Cosmetic rule separator
-            (.+)       # Group 3. Incorrect JS code
+            (.+)       # Group 3. Incorrect scriptlet call
             $          # End of the line
         captures:
           "1":
@@ -655,7 +662,7 @@ repository:
             ^             # Start of the line
             (             # Group 1. Regex pattern
               \/          #   Opening slash
-              [^\/\\]*    #   Characters without a special meaning
+              [^\/\\]*    #   Any characters except slashes and backslashes
               (?:         #   Any number of:
                 \\.       #     Escaped character,
                 [^\/\\]*  #     and the characters after it
@@ -794,6 +801,7 @@ repository:
                 \?<[=!]      #   Lookbehind: (?<= or (?<!
               | \?P?<[^>]+>  #   Named capture group: (?<name> or (?P<name>
               | \?[:=!<]     #   Non-capturing group: (?: or lookahead: (?= or (?!
+                             #   or the beginning of an incorrect named group: (?<
             )?
         beginCaptures:
           "1":
@@ -876,7 +884,7 @@ repository:
       - match: \\.
         name: constant.character.escape.adblock
 
-      # Number after escaped dollar (for $1, $2 etc.)
+      # Number, e.g. in the group references \$1 and \$2
       - match: \d+
         name: keyword.other.adblock
 
@@ -997,7 +1005,7 @@ repository:
             (?:                    # Value (optional)
               (:)                  #   Group 4. Colon
               (~?)                 #   Group 5. Negation (optional)
-              ([^,/]+?)            #   Group 6. Literal value, it does not start with a slash
+              ([^,/]+?)            #   Group 6. Literal value without slashes and commas
             )?
             (?:                    # End of the modifier:
                 \s*(?<!\\)(,)      #   Group 7. Comma that is not escaped
@@ -1094,9 +1102,9 @@ repository:
             \s*                              # Optional whitespace
             (                                # Group 3. Value: /pattern/replacement/flags
               (\/)                           #   Group 4. Opening slash
-              (?:[^\/\\]|\\.)*               #   Regex pattern
+              (?:[^\/\\]|\\.)*               #   Regex pattern, a / must be escaped in it
               (\/)                           #   Group 5. Middle slash
-              (?:[^\/\\]|\\.)*               #   Replacement
+              (?:[^\/\\]|\\.)*               #   Replacement, a / must be escaped in it
               (\/)                           #   Group 6. Closing slash
               ([a-z]*)                       #   Group 7. Flags
             )
@@ -1119,8 +1127,9 @@ repository:
 
       # Special case for urlskip modifier (allows regex with commas and multiple directives)
       # https://github.com/gorhill/uBlock/wiki/Static-filter-syntax#urlskip
-      # Note: ++ and *+ are important. If the value is incorrect, the engine tries every way to match it, and without
-      # them the number of the ways doubles with each character.
+      # Note: ++ and *+ are important. If the value is incorrect, the engine tries every way to match it. Without ++,
+      # ?a-base64 can also be ?a and -base64, so the number of the ways doubles with each name like this. Without *+,
+      # several parts of the regex can match the whitespace after =, so the time grows with the cube of its length.
       # Example: urlskip=?url -base64 +https
       # Example: urlskip=/[?&]url=([^&]+)/ -uricomponent
       # Example: urlskip=&1 #
@@ -1137,7 +1146,7 @@ repository:
                 | &\d+                  #     Number of a URL parameter, e.g. &1
                 | \#                    #     Hash of the URL
                 | \+https:?             #     Change of the protocol
-                | -(?:                  #     Conversion, e.g. -base64
+                | -(?:                  #     Decoding, e.g. -base64, or the -blocked option
                       base64
                     | safebase64
                     | uricomponent
@@ -1184,10 +1193,10 @@ repository:
                   )
                 | (                         #     Group 4. Regex: /pattern/flags or /pattern/replacement/flags
                     \/                      #       Opening slash
-                    (?:[^\/\\]|\\.)+        #       Regex pattern
+                    (?:[^\/\\]|\\.)+        #       Regex pattern, a / must be escaped in it
                     \/                      #       Closing slash
                     (?:                     #       Replacement (optional)
-                      (?:[^\/\\]|\\.)+      #         Text of the replacement
+                      (?:[^\/\\]|\\.)+      #         Text of the replacement, a / must be escaped in it
                       \/                    #         Closing slash
                     )?
                     [a-z]*                  #       Flags
@@ -1275,7 +1284,7 @@ repository:
 
   scriptletFunctionUBO:
     patterns:
-      # Argument without quotes
+      # Argument with or without quotes (a comma that is not escaped ends it, also between quotes)
       # Example: set-constant,
       # Example: a\,b
       - match: |-
@@ -1283,7 +1292,7 @@ repository:
             (              # Group 1. Argument
               (?:          #   Any number of:
                   [^\\,]+  #     Characters without a special meaning
-                | \\.?     #     Escaped character, e.g. \,
+                | \\.?     #     Backslash and the next character (if there is one), e.g. \,
               )*
             )
             (,|$)          # Group 2. Comma before the next argument, or the end of the arguments
@@ -1384,7 +1393,7 @@ repository:
       - match: \*
         name: entity.name.tag.wildcard.css
 
-      # Type selector (order is important here, it must come after ID and class selectors)
+      # Type selector
       # Example: div
       - match: |-
           (?x)
@@ -1525,7 +1534,7 @@ repository:
                     )
                     \s*                                              #       Optional whitespace
                   )
-                | (                                                  #     Group 13. Value without quotes
+                | (                                                  #     Group 13. Any other value
                       (?:                                            #       Any number of:
                           [^()]++                                    #         Characters except parentheses
                         | \(                                         #         Parentheses, level 1
@@ -1542,8 +1551,8 @@ repository:
                           )*
                           \)
                       )*
-                    | (?<=:contains\(|:-abp-contains\(|:has-text\()
-                      .*                                             #       Text, with any parentheses
+                    | (?<=:contains\(|:-abp-contains\(|:has-text\()  #       Only in these pseudo-classes:
+                      .*                                             #       Text, it can have unclosed parentheses
                   )
               )
               (\))                                                   #   Group 14. Closing parenthesis

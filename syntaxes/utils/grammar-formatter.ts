@@ -50,12 +50,22 @@ const LITERAL = String.raw`\\.|\[\^?\]?(?:\\.|\[:\w+:\]|[^\]\\])*\]`;
 const CAPTURE = String.raw`\((?!\?)`;
 
 /**
+ * Matches the beginning of a capture group that has a name.
+ */
+const NAMED_CAPTURE = String.raw`\(\?P?<\w+>`;
+
+/**
  * Matches one part of a line in a regex that is in free-spacing mode.
  */
 const REGEX_PART = new RegExp(
-    String.raw`(?<comment>#.*)|(?<space>\s+)|${LITERAL}|(?<capture>${CAPTURE})|(?<named>\(\?P?<\w+>)|.`,
+    String.raw`(?<comment>#.*)|(?<space>\s+)|${LITERAL}|(?<capture>${CAPTURE})|(?<named>${NAMED_CAPTURE})|.`,
     'gu',
 );
+
+/**
+ * Problem of a capture group that has a name.
+ */
+const NAMED_CAPTURE_PROBLEM = 'The group cannot have a name, because the captures refer to its number';
 
 /**
  * Group of a regex, or the whole regex.
@@ -96,16 +106,26 @@ interface RegexLine {
 type Report = (line: number, message: string) => void;
 
 /**
- * Tells if a regex is easy to read without free-spacing mode: it is short, and it has at most one capture group.
+ * Replaces the escaped characters and the character classes of a regex, so only its real groups have parentheses.
+ *
+ * @param regex Regex to change.
+ *
+ * @returns Regex with a `_` in the place of the literals. They cannot be removed, because then `(\s?)` would be `(?)`.
+ */
+const replaceLiterals = (regex: string): string => regex.replaceAll(new RegExp(LITERAL, 'gu'), '_');
+
+/**
+ * Tells if a regex is easy to read without free-spacing mode: it is one short line, and it has at most one capture
+ * group.
  *
  * @param regex Regex to check.
  *
  * @returns True if the regex can stay in one line.
  */
 const isSimpleRegex = (regex: string): boolean => {
-    const captures = regex.replaceAll(new RegExp(LITERAL, 'gu'), '').match(new RegExp(CAPTURE, 'gu')) ?? [];
+    const captures = replaceLiterals(regex).match(new RegExp(CAPTURE, 'gu')) ?? [];
 
-    return regex.length <= MAX_ONE_LINE_REGEX_LENGTH && captures.length <= 1;
+    return regex.length <= MAX_ONE_LINE_REGEX_LENGTH && !regex.includes('\n') && captures.length <= 1;
 };
 
 /**
@@ -125,11 +145,9 @@ const indentCode = (line: RegexLine): string => {
     const { code, groups } = line;
     const level = groups.reduce((sum, { hasAlternatives }) => sum + (hasAlternatives ? 2 : 1), 0);
 
-    if (code.startsWith('|')) {
-        return `${INDENT.repeat(level - 1)}| ${code.slice(1)}`.trimEnd();
-    }
-
-    return code && INDENT.repeat(level) + code;
+    return code.startsWith('|')
+        ? INDENT.repeat(level - 1) + code.replace(/^\|(?=.)/, '| ')
+        : INDENT.repeat(level) + code;
 };
 
 /**
@@ -162,6 +180,12 @@ const formatRegex = (regex: string, report: Report): string => {
         Array.from(text.matchAll(REGEX_PART)).forEach(({ 0: part, groups: type = {} }) => {
             if (type.comment) {
                 line.comment = part.slice(1).trim();
+
+                // E.g. #@?#  # Separator
+                if (/^#(?:\S.*\s|\s*)#(?!\S)/.test(part)) {
+                    reportLine('The first # starts a comment, write \\# to match it');
+                }
+
                 return;
             }
 
@@ -171,8 +195,8 @@ const formatRegex = (regex: string, report: Report): string => {
                 return;
             }
 
-            if (hasIgnoredSpace) {
-                reportLine('The regex engine ignores the whitespace in the regex, use \\x20 or \\s to match it');
+            if (hasIgnoredSpace && part !== '|') {
+                reportLine('The regex engine ignores this whitespace, remove it, or use \\x20 or \\s to match it');
                 hasIgnoredSpace = false;
             }
 
@@ -188,7 +212,7 @@ const formatRegex = (regex: string, report: Report): string => {
             }
 
             if (type.named) {
-                reportLine('The group cannot have a name, because the captures refer to its number');
+                reportLine(NAMED_CAPTURE_PROBLEM);
             } else if (part === '[') {
                 reportLine('The character class is not closed in this line');
             }
@@ -197,6 +221,10 @@ const formatRegex = (regex: string, report: Report): string => {
         });
 
         captureCount += newCaptureCount;
+
+        if (/[^\\]\|$/.test(line.code)) {
+            reportLine('The | must be at the beginning of the line of its alternative');
+        }
 
         const description = line.comment.replace(/^Group \d+[.:]?\s*/, '');
 
@@ -254,8 +282,20 @@ export const formatGrammar = (source: string): string => {
     }
 
     visit(document, {
+        Pair(_, { key, value }) {
+            const regex = isScalar(value) && value.value;
+
+            if (isScalar(key) && REGEX_KEYS.has(key.value) && (!regex || typeof regex !== 'string')) {
+                problems.push(
+                    `Line ${lineCounter.linePos(key.range![0]).line}: This regex is empty or not a string in YAML, `
+                    + 'write it between quotes',
+                );
+            }
+        },
+
         Scalar(key, node, path) {
-            const { value } = node;
+            // GitHub accepts only string keys, e.g. in the captures
+            const value = key === 'key' ? String(node.value) : node.value;
 
             if (typeof value !== 'string') {
                 return;
@@ -266,10 +306,19 @@ export const formatGrammar = (source: string): string => {
 
             if (key === 'value' && isPair(parent) && isScalar(parent.key) && REGEX_KEYS.has(parent.key.value)) {
                 if (value.startsWith(FREE_SPACING_FLAG)) {
+                    if (node.type !== 'BLOCK_LITERAL') {
+                        problems.push(`Line ${firstLine}: A regex in free-spacing mode must be in a |- block`);
+                        return;
+                    }
+
                     const report: Report = (line, message) => problems.push(`Line ${firstLine + line}: ${message}`);
 
-                    Object.assign(node, { type: 'BLOCK_LITERAL', value: formatRegex(value, report) });
+                    Object.assign(node, { value: formatRegex(value, report) });
                     return;
+                }
+
+                if (new RegExp(NAMED_CAPTURE, 'u').test(replaceLiterals(value))) {
+                    problems.push(`Line ${firstLine}: ${NAMED_CAPTURE_PROBLEM}`);
                 }
 
                 if (!isSimpleRegex(value)) {
@@ -284,7 +333,7 @@ export const formatGrammar = (source: string): string => {
             // Backslashes and double quotes do not have to be escaped between single quotes
             const quotedType = /["\\]/.test(value) ? 'QUOTE_SINGLE' : 'QUOTE_DOUBLE';
 
-            Object.assign(node, { type: isPlain ? 'PLAIN' : quotedType });
+            Object.assign(node, { type: isPlain ? 'PLAIN' : quotedType, value });
         },
     });
 
@@ -305,11 +354,15 @@ export const formatGrammar = (source: string): string => {
         });
     }
 
-    const result = document.toString({ lineWidth: 0 });
+    // The empty lines after a comment at the end of a rule belong to the comment, so each run would add one more
+    const result = document.toString({ lineWidth: 0 }).replace(/^( *#.*\n)\n{2,}/gm, '$1\n');
 
-    result.split('\n').forEach((line, index) => {
+    result.split('\n').forEach((line) => {
         if (line.length > MAX_LINE_LENGTH && !line.includes('://')) {
-            problems.push(`Line ${index + 1} is too long after formatting: ${line.trim()}`);
+            problems.push(
+                'This line is too long after formatting, shorten its comment or the longest line of the regex: '
+                + `${line.trim()}`,
+            );
         }
     });
 

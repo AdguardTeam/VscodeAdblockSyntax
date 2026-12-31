@@ -123,9 +123,10 @@ for the full architecture.
 
 Formatting and style are enforced by ESLint (airbnb-base + airbnb-typescript,
 JSDoc, import, boundaries) and markdownlint. There is no separate format
-command. Key rules: 4-space indentation, max line length 120, grouped and
-alphabetized imports, inline type imports, required JSDoc. Full rules live in
-[AGENTS.md](AGENTS.md#code-quality).
+command for the code, only for the grammar file
+(`pnpm --filter @vscode-adblock-syntax/syntaxes format`). Key rules: 4-space
+indentation, max line length 120, grouped and alphabetized imports, inline type
+imports, required JSDoc. Full rules live in [AGENTS.md](AGENTS.md#code-quality).
 
 ```bash
 pnpm lint        # all linters recursively (ESLint + markdownlint)

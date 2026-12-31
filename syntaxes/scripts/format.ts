@@ -21,7 +21,7 @@ async function format() {
 
         console.log(`[grammar] ${formatted === source ? 'already formatted' : 'formatted'}`);
     } catch (error: unknown) {
-        console.error(getErrorMessage(error));
+        console.error(`[error] adblock.yaml-tmlanguage\n${getErrorMessage(error)}`);
         process.exitCode = 1;
     }
 }

@@ -168,9 +168,10 @@ flowchart LR
 
 Run `pnpm --filter @vscode-adblock-syntax/syntaxes format` after every change of
 [adblock.yaml-tmlanguage](adblock.yaml-tmlanguage). It sets the indentation, the
-column of the comments, the numbers of the capture groups and the quotes, so do
-not do these by hand. It prints the problems that need a manual fix. The tests
-fail if the file is not formatted. This is what a rule looks like:
+column of the comments and the numbers of the capture groups in the comments,
+and it removes the needless quotes, so do not do these by hand. It prints the
+problems that need a manual fix. The tests fail if the file is not formatted.
+This is what a rule looks like:
 
 ```yaml
 # Network rules with a regex pattern
@@ -183,7 +184,7 @@ fail if the file is not formatted. This is what a rule looks like:
         \/           #   Opening slash
         (?:          #   One or more of:
             \\.      #     Escaped character
-          | [^\/\\]  #     Any character except a slash
+          | [^\/\\]  #     Any other character except a slash
         )+
         \/           #   Closing slash
         [a-z]*       #   Flags
@@ -204,16 +205,25 @@ fail if the file is not formatted. This is what a rule looks like:
   the beginning of the line of its alternative.
 - **Comments**: write next to each part what it matches or why it is there, not
   how the regex syntax works. Every capture group must have a comment. The
-  formatter writes the number of the group before it, which is the key in
-  `captures`. Capture groups cannot have names.
+  formatter writes the number of the group before it. Capture groups cannot have
+  names.
+- **Keys of the captures**: if you add or remove a capture group, the numbers of
+  the groups after it change. The formatter updates them only in the comments, so
+  change the keys of `captures` and the back references (e.g. `\2`) by hand.
 - **Special characters**: write `\#` instead of `#`, and `\x20` instead of a
   space, because their unescaped forms are ignored.
-- **Examples**: write at least one `# Example: …` line above the rule, right
-  before its first key. It is the whole text that the regex matches (with a
+- **Examples**: a regex in free-spacing mode needs at least one `# Example: …`
+  line above its rule, right before the first key. For a regex in one line, it
+  is optional. An example is the whole text that the regex matches (with a
   `begin` and an `end` regex, the text from the beginning to the end). The tests
   check it. Notes and `TODO` comments are above the examples.
-- **Quotes**: YAML strings have no quotes if they are not necessary. The keys of
-  `captures` need them (`"1":`), because GitHub accepts only string keys.
+- **Quotes**: YAML strings have no quotes if they are not necessary. If you are
+  not sure, write them, because the formatter removes the needless ones. Without
+  quotes, `[.]` is a list and `~` is null. The keys of `captures` need them
+  (`"1":`), because GitHub accepts only string keys.
+- **Line length**: a line can have at most 120 characters. The comments start
+  after the longest line of the regex, so if a comment does not fit, try to split
+  that line first.
 
 ### Testing
 
