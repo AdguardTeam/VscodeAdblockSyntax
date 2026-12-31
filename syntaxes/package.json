@@ -17,7 +17,6 @@
         "@types/fs-extra": "catalog:",
         "@types/node": "catalog:",
         "@types/plist": "catalog:",
-        "@vitest/expect": "catalog:",
         "chalk": "catalog:",
         "chokidar": "catalog:",
         "fast-glob": "catalog:",

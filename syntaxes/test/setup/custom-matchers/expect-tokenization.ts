@@ -1,6 +1,5 @@
-import { type SyncExpectationResult } from '@vitest/expect';
 import * as v from 'valibot';
-import { expect } from 'vitest';
+import { expect, type SyncMatcherResult } from 'vitest';
 
 import { getErrorMessage } from '../../../utils/error';
 import { type AdblockTokenizer } from '../../../utils/get-adblock-tokenizer';
@@ -32,7 +31,7 @@ const toBeTokenizedProperly = (
     received: unknown,
     tokenizer: AdblockTokenizer,
     expectedTokens: ExpectedTokenSchema,
-): SyncExpectationResult => {
+): SyncMatcherResult => {
     // Validate the received parameter
     let receivedParsed: ReceivedSchema;
 
