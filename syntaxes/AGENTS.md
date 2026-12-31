@@ -65,9 +65,13 @@ syntaxes/
 │   ├── constants.ts                # Scope names, paths
 │   ├── error.ts                    # getErrorMessage
 │   └── utils.ts                    # Misc helpers
+├── grammar-coverage/               # Measures which parts of the grammar the tests use (not finished yet)
+│   ├── regex-structure.ts          # Groups, alternatives and quantifiers of a regex, with their places
+│   └── regex-instrument.ts         # Branches of a regex, and a copy of the regex that shows which ones matched
 ├── test/                           # Tokenization tests
 │   ├── integration.ts              # Integration entry (downloads real-world filter lists)
 │   ├── adblock/                    # Scope assertions by rule category (comments, cosmetic, network)
+│   ├── grammar-coverage/           # Tests for the coverage measuring
 │   └── setup/custom-matchers/      # expect-tokenization matcher
 └── typings/                        # Vitest custom matcher type declarations
 ```

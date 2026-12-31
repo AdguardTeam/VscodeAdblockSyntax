@@ -5,6 +5,7 @@
     },
     "include": [
         "src/**/*.ts",
+        "grammar-coverage/**/*.ts",
         "test/**/*.ts",
         ".eslintrc.cjs",
         "vitest.config.ts",
