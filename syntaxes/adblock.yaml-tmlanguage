@@ -659,7 +659,7 @@ repository:
             (/)                                   #   Group 6. Opening slash
             (.+?)                                 #   Group 7. Regex content
             (?<!\\)(/)                            #   Group 8. Closing slash (not escaped)
-            ([a-z]*)                              #   Group 9. Flags
+            ([dgimsuy]*)                          #   Group 9. Flags (not [a-z], because /page/item is a path)
             (?:\s*(?<!\\)(,)\s*(?=~?\s*[\w-])|\s*$)  #   End: unescaped comma followed by modifier, or end
         captures:
           "1":
@@ -697,7 +697,7 @@ repository:
             (?:
               (:)                                 #   Group 4. Colon (optional)
               (~?)                                #   Group 5. Optional negation
-              ([^,/]+?)                           #   Group 6. Literal value (not starting with /)
+              ([^,/]*[^,/\s])?                    #   Group 6. Literal value (it has no /, and no space at its end)
             )?
             (?:\s*(?<!\\)(,)\s*(?=~?\s*[\w-])|\s*$)  #   End: unescaped comma followed by modifier, or end
         captures:
@@ -844,7 +844,8 @@ repository:
                     (?:[^\/\\]|\\.)+                           #         Replacement body (anything except unescaped /)
                     \/                                         #         Closing slash
                   )?
-                  [a-z]*                                       #       Optional flags (e.g., i, g, m)
+                  [dgimstuy]*                                  #       Optional flags (e.g., i, g, m), or the t option of hls
+                                                               #       (not [a-z], because /page/item is a path)
                 )
                 |((?:\\.|[^,\\]|,(?!\s*~?\s*[\w-]))+?)         #     Group 5. Unquoted list (allows escaped commas with \,)
               )

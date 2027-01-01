@@ -66,7 +66,7 @@ syntaxes/
 │   ├── error.ts                    # getErrorMessage
 │   └── utils.ts                    # Misc helpers
 ├── test/                           # Tokenization tests
-│   ├── grammar.test.ts             # Structure of the grammar file (unused entries)
+│   ├── grammar.test.ts             # Structure of the grammar file (unused entries, different copies)
 │   ├── integration.ts              # Integration entry (downloads real-world filter lists)
 │   ├── adblock/                    # Scope assertions by rule category (comments, cosmetic, network, regexp)
 │   └── setup/custom-matchers/      # expect-tokenization matcher
@@ -154,6 +154,11 @@ flowchart LR
   regex engine gives up, and the line loses its colors. Use a possessive
   quantifier (`[^()]++`), or make the alternatives exclusive, and add a test
   with a long text that does not match.
+- Do not write a lazy quantifier before `\s*`, e.g. `([^,]+?)\s*$`. The time
+  grows with the square of the number of spaces inside the value. If the spaces
+  at the end are not a part of the value, use `([^,]*[^,\s])\s*$`.
+- The regex for the options of cosmetic rules is in the grammar several times,
+  because TextMate has no variables. Change every copy in the same way.
 - Put specific rules before general ones. If several rules match at the same
   position, the first one wins, so a rule after a more general one is never used.
 
@@ -165,7 +170,8 @@ flowchart LR
   `expect-tokenization` matcher in
   [test/setup/custom-matchers](test/setup/custom-matchers).
 - [test/grammar.test.ts](test/grammar.test.ts) checks the structure of the
-  grammar file, e.g. that every repository entry is used.
+  grammar file: every repository entry is used, and the copies of the regex for
+  the options of cosmetic rules are the same.
 - The tests convert the YAML source in memory, so they do not need a built
   grammar.
 - Add or update tests whenever you change a grammar rule. All tests must pass

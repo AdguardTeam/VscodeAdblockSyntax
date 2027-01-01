@@ -579,6 +579,10 @@ pattern$modifier=other|a-third-party-b,aa3p_1p_-{,a
 example.org$$script:contains(document.addEventListener('click')
 example.org$$div:has(> article.advertisement:not(.sponsored-content)
 
+! path that is not a regular expression with flags, and a regular expression with an option
+[$path=/page/item]example.org##banner
+||example.org^$hls=/#AD-SEGMENT:.*\,ad/t
+
 ! modifier after the replace modifier, and whitespace after the header modifier
 ||example.org^$replace=/a/b/,domain=example.com
 ||example.org^$header=via:1.1 google 
