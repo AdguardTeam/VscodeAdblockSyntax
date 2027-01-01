@@ -73,8 +73,8 @@ export interface FileCoverageData {
     path: string;
 
     /**
-     * Places of the statements by their ids. A statement is a regex, a further line of a regex, an entry of `captures`
-     * or an `include`.
+     * Places of the statements by their ids. A statement is a regex, a further line of a regex, an `include`, or an
+     * entry of `captures`, `beginCaptures` etc.
      */
     statementMap: Record<number, Location>;
 
@@ -86,7 +86,7 @@ export interface FileCoverageData {
     /**
      * Measurable branch points of the regexes by their ids.
      */
-    branchMap: Record<number, { type: string; line: number; loc: Location; locations: Location[] }>;
+    branchMap: Record<number, { type: BranchPoint['kind']; line: number; loc: Location; locations: Location[] }>;
 
     /**
      * Number of the hits of each outcome of the branch points.
