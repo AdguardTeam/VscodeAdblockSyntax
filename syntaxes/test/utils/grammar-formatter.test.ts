@@ -381,7 +381,7 @@ describe('problems', () => {
 
     test.each([
         ['comment', `# ${'a'.repeat(119)}`],
-        ['comment with a link', `# https://example.org/ ${'a'.repeat(118)}`],
+        ['comment with a link', `# ${'a'.repeat(60)} https://example.org/ ${'a'.repeat(60)}`],
         ['regex with the characters of a link', `https://${'a'.repeat(109)}`],
         ['regex with a # and the characters of a link', `\\#https://${'a'.repeat(107)}`],
     ])('long line: %s', (_, text) => {
