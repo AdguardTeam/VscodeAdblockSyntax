@@ -141,7 +141,7 @@ tests fail, and the command prints the number of its line. Use a numbered group
 
 ```bash
 pnpm --filter @vscode-adblock-syntax/syntaxes lint        # ESLint + markdownlint
-pnpm --filter @vscode-adblock-syntax/syntaxes lint:code   # ESLint (add -- --fix)
+pnpm --filter @vscode-adblock-syntax/syntaxes lint:code   # ESLint (add --fix)
 pnpm --filter @vscode-adblock-syntax/syntaxes lint:md     # markdownlint
 ```
 

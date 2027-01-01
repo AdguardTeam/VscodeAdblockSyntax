@@ -86,14 +86,14 @@ diagnostic conversion, config-comment parsing) directly.
 Coverage uses `@vitest/coverage-v8`:
 
 ```bash
-pnpm --filter @vscode-adblock-syntax/server test -- --coverage
+pnpm --filter @vscode-adblock-syntax/server test --coverage
 ```
 
 ### Lint
 
 ```bash
 pnpm --filter @vscode-adblock-syntax/server lint        # ESLint + markdownlint
-pnpm --filter @vscode-adblock-syntax/server lint:code   # ESLint (add -- --fix)
+pnpm --filter @vscode-adblock-syntax/server lint:code   # ESLint (add --fix)
 pnpm --filter @vscode-adblock-syntax/server lint:md     # markdownlint
 ```
 
