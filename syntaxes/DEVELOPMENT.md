@@ -70,14 +70,15 @@ edit the YAML source and rebuild.
 ### Test
 
 ```bash
-pnpm --filter @vscode-adblock-syntax/syntaxes test    # Vitest tokenization tests
+pnpm --filter @vscode-adblock-syntax/syntaxes test    # Vitest tests
 ```
 
 Tokenization tests live in [test/adblock/](test/adblock), grouped by rule
 category (comments, cosmetic, network). They tokenize sample rules with the real
 grammar and assert scopes via the custom `expect-tokenization` matcher in
 [test/setup/custom-matchers](test/setup/custom-matchers). Build the grammar
-before running tests.
+before running tests. The tests of the coverage measuring live in
+[test/grammar-coverage/](test/grammar-coverage).
 
 ### Lint
 

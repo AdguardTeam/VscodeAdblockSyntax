@@ -68,7 +68,7 @@ syntaxes/
 ├── grammar-coverage/               # Measures which parts of the grammar the tests use (not finished yet)
 │   ├── regex-structure.ts          # Groups, alternatives and quantifiers of a regex, with their places
 │   └── regex-instrument.ts         # Branches of a regex, and a copy of the regex that shows which ones matched
-├── test/                           # Tokenization tests
+├── test/                           # Vitest tests
 │   ├── integration.ts              # Integration entry (downloads real-world filter lists)
 │   ├── adblock/                    # Scope assertions by rule category (comments, cosmetic, network)
 │   ├── grammar-coverage/           # Tests for the coverage measuring
@@ -149,8 +149,9 @@ flowchart LR
   inline type imports.
 - Use the local `getErrorMessage` helper to read `unknown` errors; report
   grammar errors with file/line/column context.
-- Keep regular expressions in the grammar readable and documented; prefer named
-  captures and clear scope names.
+- Keep regular expressions in the grammar readable and documented. Use clear
+  scope names, and numbered groups, because the coverage measuring does not
+  support named groups.
 
 ### Testing
 
@@ -158,6 +159,8 @@ flowchart LR
   rule category (comments, cosmetic, network). They tokenize sample rules with
   the real grammar and assert scopes via the custom `expect-tokenization`
   matcher in [test/setup/custom-matchers](test/setup/custom-matchers).
+- The tests of the coverage measuring live in
+  [test/grammar-coverage/](test/grammar-coverage).
 - The grammar must be built before tokenization tests can load it.
 - Add or update tests whenever you change a grammar rule. All tests must pass
   before completing a task.

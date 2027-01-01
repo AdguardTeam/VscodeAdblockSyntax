@@ -13,9 +13,12 @@ import {
 import { loadWASM, OnigScanner } from 'vscode-oniguruma';
 import { parse } from 'yaml';
 
-import { instrumentRegex } from '../../grammar-coverage/regex-instrument';
+import { type Branch, instrumentRegex } from '../../grammar-coverage/regex-instrument';
+import { type Range } from '../../grammar-coverage/regex-structure';
 
 const SYNTAXES_FOLDER = join(__dirname, '../..');
+
+const ANCHORS = ['^', '$', '\\A', '\\b', '\\B', '\\G', '\\K', '\\y', '\\Y', '\\z', '\\Z'];
 
 /**
  * Creates a function that finds the first match of a regex.
@@ -40,7 +43,7 @@ const createFinder = (regex: string): ((text: string) => (string | undefined)[] 
  * @param regex Text of the regex.
  *
  * @returns Function that gives the outcomes that are a part of the match, or null if there is no match. Each outcome is
- * a text from the regex, and `?` means that the optional part is skipped.
+ * a text from the regex, and the quantifier, for example `?`, means that the optional part is skipped.
  */
 const createOutcomeFinder = (regex: string): ((text: string) => string[] | null) => {
     const {
@@ -84,9 +87,12 @@ describe('instrumented copy', () => {
         ['a*+', '(?:a())*+'],
         ['a{0,3}', '(?:a()){0,3}'],
         ['(a|b)?c', '(?:(a()|b())()|())c'],
+        ['(a*)?', '(?:((?:a())*)()|())'],
+        ['[^$]*', '(?:[^$]())*'],
 
         // The numbers of the groups change
         [String.raw`(a)?(['"])\2\1`, String.raw`(?:(a)()|())(['"])\4\1`],
+        [String.raw`(?:\1b|(a))+`, String.raw`(?:\2b()|(a)())+`],
 
         // An `end` regex refers to its `begin` regex
         [String.raw`b?\1`, String.raw`(?:b()|())\1`],
@@ -102,10 +108,10 @@ describe('instrumented copy', () => {
     test.each([
         ['content of a negative lookaround', '(?!a|b?)(?<!c|d)'],
         ['content of a lookbehind', '(?<=a|b)'],
-        ['repeated part that can be empty', '(?:a?|b)*'],
-        ['repeated anchor', '(?:^|$)+'],
-        ['repeated lookaround', '(?:(?=a)|(?=b))+'],
-        ['repeated back reference', String.raw`(a)(?:\1|(?=b))+`],
+        ['repeated part that can be empty', '(?:a?|b)*(?:a?|b){2}'],
+        ['repeated anchor', ANCHORS.map((anchor) => `(?:${anchor}|a)+`).join('')],
+        ['repeated lookaround', '(?:(?=a)|b)+(?:(?!a)|b)+(?:(?<=a)|b)+(?:(?<!a)|b)+'],
+        ['repeated back reference', String.raw`(a)(?:\1|b)+`],
     ])('%s has no markers', (_, regex) => {
         const { copy, points, markers } = instrumentRegex(regex);
 
@@ -128,16 +134,36 @@ describe('outcomes of a match', () => {
         ['(?:a|a?b)c', 'abc', ['a', 'a?b']],
         ['(?=a|b).', 'b', ['b']],
         [String.raw`(['"]).*?\1`, 'x = "it\'s"', ['.']],
+        // The group is after its reference, so the reference can match only in a later repetition
+        [String.raw`(?:\1b|(a))+`, 'aab', [String.raw`\1b`, '(a)']],
+        [String.raw`(?:x|y)\1(a)`, 'xaa', null],
+        // The same, but the new number of the group has two digits
+        [String.raw`(?:\1b|a?a?a?a?(c))+`, 'ccb', [String.raw`\1b`, '?', '?', '?', '?', 'a?a?a?a?(c)']],
         ['a|b', 'c', null],
     ])('%j in the text %j', (regex, text, expected) => {
         expect(createOutcomeFinder(regex)(text)).toEqual(expected);
     });
 });
 
+test('branch points', () => {
+    const regex = 'a(bc|d|ef)?g{0,2}(?!h|i?)';
+    const cut = ({ start, end }: Range): string => regex.slice(start, end);
+
+    expect(instrumentRegex(regex).points.map((point) => (
+        [point.kind, cut(point), point.outcomes.map(cut), point.isMeasurable]
+    ))).toEqual([
+        ['optional', '(bc|d|ef)?', ['(bc|d|ef)', '?'], true],
+        ['alternation', 'bc|d|ef', ['bc', 'd', 'ef'], true],
+        ['repeat', 'g{0,2}', ['g'], true],
+        ['alternation', 'h|i?', ['h', 'i?'], false],
+        ['optional', 'i?', ['i', '?'], false],
+    ]);
+});
+
 test('branches of the items', () => {
     const regex = '(?!x)a(b|c(?:d)?e*)f';
     const { itemStarts, points } = instrumentRegex(regex);
-    const describeBranch = ([point, outcome]: [number, number]): string => {
+    const describeBranch = ([point, outcome]: Branch): string => {
         const { start, end } = points[point].outcomes[outcome];
 
         return regex.slice(start, end);
