@@ -4,7 +4,6 @@
  * @see https://vitest.dev/guide/extending-matchers#extending-matchers
  */
 
-// eslint-disable-next-line import/no-extraneous-dependencies
 import 'vitest';
 
 import { type ToBeTokenizedProperly } from '../test/setup/custom-matchers/expect-tokenization';
