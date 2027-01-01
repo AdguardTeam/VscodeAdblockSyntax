@@ -112,9 +112,8 @@ describe('instrumented copy', () => {
         ['content of a negative lookaround', '(?!a|b?)(?<!c|d)'],
         ['content of a lookbehind', '(?<=a|b)'],
         ['repeated part that can be empty', '(?:a?|b)*(?:a?|b){2}'],
-        // The engine accepts a repeated anchor or lookaround only in a group
-        ['repeated anchor', ANCHORS.map((anchor) => `(?:(${anchor})|a)+`).join('')],
-        ['repeated lookaround', '(?:((?=a))|b)+(?:((?!a))|b)+(?:((?<=a))|b)+(?:((?<!a))|b)+'],
+        ['repeated anchor', ANCHORS.map((anchor) => `(${anchor}|a)+`).join('')],
+        ['repeated lookaround', '((?=a)|b)+((?!a)|b)+((?<=a)|b)+((?<!a)|b)+'],
         ['repeated back reference', String.raw`(a)(?:\1|b)+`],
     ])('%s has no markers', (_, regex) => {
         const { copy, points, markers } = instrumentRegex(regex);
