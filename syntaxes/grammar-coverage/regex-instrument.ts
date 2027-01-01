@@ -3,7 +3,8 @@
  *
  * The copy has an empty capture group at the end of each measurable branch (see {@link BranchPoint.isMeasurable}), e.g.
  * `a()|b()` instead of `a|b`. If the group is a part of the match, then the whole branch matched. The copy matches the
- * same text as the original regex.
+ * same text as the original regex, except in rare cases: the regex engine does not find some matches of the original,
+ * e.g. of `(?<=:).*` in `a: b`, and it finds nothing with a copy that has more than 999 groups.
  */
 
 import {
@@ -34,7 +35,7 @@ export interface BranchPoint extends Range {
 
     /**
      * Tells if the instrumented copy shows the outcomes. It does not show them in negative lookarounds, in lookbehinds,
-     * and in repeated parts that can match an empty text.
+     * and in repeated parts that can match an empty text (a back reference always counts as a part that can be empty).
      */
     isMeasurable: boolean;
 }
@@ -158,7 +159,7 @@ class RegexInstrumenter {
     }
 
     /**
-     * Tells if an atom can match an empty text.
+     * Tells if an atom can match an empty text. A back reference always can, even if its group is never empty.
      *
      * @param item Item that contains the atom.
      *
@@ -178,7 +179,7 @@ class RegexInstrumenter {
 
     /**
      * Tells if the markers would be reliable inside an atom. They are not reliable in these cases:
-     * - negative lookaround: if its content matches, then the regex does not match,
+     * - negative lookaround: it matches only if its content does not match, so no marker in it is a part of the match,
      * - lookbehind: the markers would change the order in which the engine tries the alternatives,
      * - repeated part that can match an empty text: the markers would change the number of the repetitions.
      *
@@ -361,8 +362,9 @@ class RegexInstrumenter {
      * @returns Text of the reference.
      */
     private createReference(group: number): string {
-        // An `end` regex can refer to a group of its `begin` regex. There is nothing to do with it, because the text of
-        // that group will be here when the regex is used.
+        // An `end` or `while` regex can refer to a group of its `begin` regex. Then the number is missing here, or it
+        // belongs to another group. Both are harmless, because `vscode-textmate` writes the text of the group into the
+        // regex before it is used.
         const groupNumber = this.result.groupNumbers[group] ?? group;
 
         // The engine would read `\12` as the code of a character if the group 12 is after it

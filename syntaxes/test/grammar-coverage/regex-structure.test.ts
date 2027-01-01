@@ -30,7 +30,7 @@ describe('structure', () => {
         ['a.^$', 'a . ^ $'],
         ['\u{1F6AB}é+', '\u{1F6AB} é +'],
         [String.raw`\d\.\\\/\(`, String.raw`\d \. \\ \/ \(`],
-        [String.raw`\x41\x{1F6AB}\u0041\p{L}\P{^L}\0`, String.raw`\x41 \x{1F6AB} \u0041 \p{L} \P{^L} \0`],
+        [String.raw`\x7F4\x{1f6AB}\u00e9\p{L}\P{^L}\0`, String.raw`\x7F 4 \x{1f6AB} \u00e9 \p{L} \P{^L} \0`],
 
         // Character classes
         ['[a-z]+[^a|(]', '[a-z] + [^a|(]'],
@@ -47,7 +47,8 @@ describe('structure', () => {
         ['a{}{b}{,}', 'a { } { b } { , }'],
 
         // Groups
-        ['(a)(?:b)(?>c)(?i:d)', '<capture: a> <non-capture: b> <non-capture: c> <non-capture: d>'],
+        ['(a)(?:b)(?>c)', '<capture: a> <non-capture: b> <non-capture: c>'],
+        ['(?i:a)(?-i:b)(?m-i:c)', '<non-capture: a> <non-capture: b> <non-capture: c>'],
         ['(?=a)(?!b)', '<lookahead: a> <negative-lookahead: b>'],
         ['(?<=a)(?<!b)', '<lookbehind: a> <negative-lookbehind: b>'],
         ['((a)*b)+', '<capture: <capture: a> * b> +'],
@@ -63,8 +64,10 @@ describe('structure', () => {
         ['a(?#comment (|)b', 'a b'],
         [String.raw`a(?#\))b`, 'a b'],
         ['(?i)(?m)a |b', 'a   | b'],
+        ['(?i)(?mx)a b', 'a b'],
         ['a b#c', 'a   b # c'],
         ['(?x) a b # comment (|\n + | c # another one', 'a b + | c'],
+        ['(?x)a\t\f\rb\vc', 'a b \v c'],
         [String.raw`(?x)[ #]\#\ ( a )`, String.raw`[ #] \# \  <capture: a>`],
     ])('%j', (regex, expected) => {
         expect(describeStructure(regex)).toBe(expected);
@@ -86,6 +89,7 @@ describe('quantifiers', () => {
         ['a++', 1, Infinity, 'possessive'],
         ['a{2}', 2, 2, 'greedy'],
         ['a{2,}', 2, Infinity, 'greedy'],
+        ['a{10,20}', 10, 20, 'greedy'],
         ['a{,3}?', 0, 3, 'lazy'],
     ])('%s', (regex, min, max, kind) => {
         expect(parseRegex(regex)[0].items[0].quantifier).toEqual({
@@ -109,6 +113,7 @@ describe('syntax that is incorrect or not supported', () => {
         ['(a', 'Unsupported or unclosed group at position 2'],
         ['a)', 'Closing parenthesis without a pair at position 1'],
         ['[a', 'Unsupported or unclosed character class at position 2'],
+        [String.raw`[\c]]`, 'Unsupported or unclosed character class at position 1'],
         ['a\\', 'Unsupported or unclosed escape at position 1'],
         ['(?<name>a)(b)', 'Unsupported or unclosed group at position 0'],
         ['(?~a)', 'Unsupported or unclosed group at position 0'],
@@ -128,5 +133,11 @@ describe('syntax that is incorrect or not supported', () => {
         ['a{0}', 'Unusual quantifier at position 4'],
     ])('%j', (regex, message) => {
         expect(() => parseRegex(regex)).toThrow(new Error(message));
+    });
+
+    test.each([
+        'cA', 'C-a', 'M-a', 'o{101}', 'R', 'xZ', 'x7', 'xE3', 'u12', 'p{a-b}', 'P{a-b}',
+    ])(String.raw`\%s`, (escape) => {
+        expect(() => parseRegex(`\\${escape}`)).toThrow(new Error('Unsupported or unclosed escape at position 0'));
     });
 });
