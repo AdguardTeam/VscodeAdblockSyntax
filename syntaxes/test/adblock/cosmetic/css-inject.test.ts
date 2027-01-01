@@ -48,4 +48,18 @@ describe('CSS injection rules', () => {
             ],
         );
     });
+
+    // If the spaces can be matched in many ways, the regex engine gives up, and the line has no colors
+    test('incomplete media query with many spaces', () => {
+        const spaces = ' '.repeat(300);
+        const style = `@media${spaces}{${spaces}.banner`;
+
+        expect(`#$#${style}`).toBeTokenizedProperly(
+            tokenizer,
+            [
+                { fragment: '#$#', scopes: ['text.adblock', 'keyword.control.adblock'] },
+                { fragment: style, scopes: ['text.adblock', 'invalid.illegal.adblock'] },
+            ],
+        );
+    });
 });

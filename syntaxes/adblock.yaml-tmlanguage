@@ -649,7 +649,11 @@ repository:
       # https://github.com/gorhill/uBlock/wiki/Static-filter-syntax#header
       - match: |-
           (?x)
-            (~?\s*header)                         # Group 1. header modifier name
+            (                                     # Group 1. Modifier name
+              (?:~\s*|(?<!\s)\s*)?                #   Optional negation or whitespace, only from its first space
+                                                  #   (trying every space is slow)
+              header
+            )
             \s*                                   #   Optional whitespace before =
             (=)                                   #   Group 2. Assignment operator
             \s*                                   #   Optional whitespace after =
@@ -659,7 +663,8 @@ repository:
             (/)                                   #   Group 6. Opening slash
             (                                     #   Group 7. Regex content (a slash has to be escaped in it)
               (?:                                 #     One or more of:
-                [^\/\\,]                          #       Any character except a slash and a comma
+                \[(?:[^\]\\]|\\.)*+\]             #       Character class (a slash does not have to be escaped in it)
+                |[^\[\/\\,]                       #       Any character except an opening bracket, a slash and a comma
                 |\\.                              #       Escaped character
                 |,(?!\s*(?:~\s*)?[\w-]+\s*=)      #       Comma, but not before another modifier with a value
               )+
@@ -695,7 +700,11 @@ repository:
       # Special case for header modifier with literal value or no value
       - match: |-
           (?x)
-            (~?\s*header)                         # Group 1. header modifier name
+            (                                     # Group 1. Modifier name
+              (?:~\s*|(?<!\s)\s*)?                #   Optional negation or whitespace, only from its first space
+                                                  #   (trying every space is slow)
+              header
+            )
             \s*                                   #   Optional whitespace before =
             (=)                                   #   Group 2. Assignment operator
             \s*                                   #   Optional whitespace after =
@@ -808,7 +817,11 @@ repository:
       # https://github.com/gorhill/uBlock/wiki/Static-filter-syntax#urlskip
       - match: |-
           (?x)
-            (~?\s*urlskip)                        # Group 1. urlskip modifier name
+            (                                     # Group 1. Modifier name
+              (?:~\s*|(?<!\s)\s*)?                #   Optional negation or whitespace, only from its first space
+                                                  #   (trying every space is slow)
+              urlskip
+            )
             \s*                                   #   Optional whitespace before =
             (=)                                   #   Group 2. Assignment operator
             \s*+                                  #   Optional whitespace after = (see the note about ++ below)
@@ -946,7 +959,7 @@ repository:
 
   cssStyle:
     patterns:
-      - match: "(@media[\\s]+[^\\{]*)(\\{)([\\s]*[^\\{]*)(\\{)([\\s]*[^\\}]*)(\\})[\\s]*(\\})"
+      - match: "(@media\\s[^{]*)(\\{)([^{]*)(\\{)([^}]*)(\\})\\s*(\\})"
         captures:
           "1":
             name: entity.name.function.adblock
