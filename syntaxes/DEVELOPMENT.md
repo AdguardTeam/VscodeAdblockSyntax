@@ -83,7 +83,7 @@ YAML source in memory, so the grammar does not have to be built first.
 
 ```bash
 pnpm --filter @vscode-adblock-syntax/syntaxes lint        # ESLint + markdownlint
-pnpm --filter @vscode-adblock-syntax/syntaxes lint:code   # ESLint (add -- --fix)
+pnpm --filter @vscode-adblock-syntax/syntaxes lint:code   # ESLint (add --fix)
 pnpm --filter @vscode-adblock-syntax/syntaxes lint:md     # markdownlint
 ```
 
