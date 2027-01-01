@@ -1,6 +1,5 @@
-import { type SyncExpectationResult } from '@vitest/expect';
 import * as v from 'valibot';
-import { expect } from 'vitest';
+import { expect, type SyncMatcherResult } from 'vitest';
 
 import { getErrorMessage } from '../../../utils/error';
 import { type AdblockTokenizer } from '../../../utils/get-adblock-tokenizer';
@@ -20,7 +19,7 @@ const receivedSchema = v.string();
 type ReceivedSchema = v.InferInput<typeof receivedSchema>;
 
 /**
- * Helper function to check rule conversion.
+ * Checks that the tokenizer splits a rule into the expected tokens.
  *
  * @param received Received parameter from expect().
  * @param tokenizer Tokenizer function.
@@ -32,7 +31,7 @@ const toBeTokenizedProperly = (
     received: unknown,
     tokenizer: AdblockTokenizer,
     expectedTokens: ExpectedTokenSchema,
-): SyncExpectationResult => {
+): SyncMatcherResult => {
     // Validate the received parameter
     let receivedParsed: ReceivedSchema;
 

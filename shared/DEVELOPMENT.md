@@ -78,7 +78,7 @@ such as validation schemas is introduced.
 
 ```bash
 pnpm --filter @vscode-adblock-syntax/shared lint        # ESLint + markdownlint
-pnpm --filter @vscode-adblock-syntax/shared lint:code   # ESLint (add -- --fix)
+pnpm --filter @vscode-adblock-syntax/shared lint:code   # ESLint (add --fix)
 pnpm --filter @vscode-adblock-syntax/shared lint:md     # markdownlint
 ```
 
