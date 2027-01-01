@@ -60,7 +60,7 @@ syntaxes/
 │   └── build.ts                    # Compiles YAML grammar → out/adblock.plist (--watch supported)
 ├── utils/                          # Grammar + tokenizer helpers
 │   ├── grammar-converter.ts        # convertYamlToPlist
-│   ├── adblock-grammar-loader.ts   # Loads compiled grammar for tests
+│   ├── adblock-grammar-loader.ts   # Loads the YAML grammar for tests
 │   ├── get-adblock-tokenizer.ts    # Builds a tokenizer via vscode-textmate/oniguruma
 │   ├── constants.ts                # Scope names, paths
 │   ├── error.ts                    # getErrorMessage
@@ -70,9 +70,10 @@ syntaxes/
 │   ├── regex-instrument.ts         # Branches of a regex, and a copy of the regex that shows which ones matched
 │   ├── character-positions.ts      # Place of each character of a YAML string in the file
 │   └── grammar-model.ts            # Parts of the grammar to measure, and tags that show where a regex comes from
-├── test/                           # Tokenization tests
+├── test/                           # Vitest tests
+│   ├── grammar.test.ts             # Structure of the grammar file (unused entries, different copies)
 │   ├── integration.ts              # Integration entry (downloads real-world filter lists)
-│   ├── adblock/                    # Scope assertions by rule category (comments, cosmetic, network)
+│   ├── adblock/                    # Scope assertions by rule category (comments, cosmetic, network, regexp)
 │   ├── grammar-coverage/           # Tests for the coverage measuring
 │   └── setup/custom-matchers/      # expect-tokenization matcher
 └── typings/                        # Vitest custom matcher type declarations
@@ -128,8 +129,9 @@ Design as a build/library package that produces a consumed artifact:
   modules do not depend on scripts or tests. No cross-package imports.
 - **Explicit Boundaries** — the build consumes one input (the YAML grammar) and
   produces one output (the PList).
-- **Data Flow Clarity** — YAML → `convertYamlToPlist` → PList; PList →
-  `adblock-grammar-loader` → `get-adblock-tokenizer` → scope assertions.
+- **Data Flow Clarity** — YAML → `convertYamlToPlist` → PList file for the
+  extension; in the tests, YAML → `adblock-grammar-loader` (converts it in
+  memory) → `get-adblock-tokenizer` → scope assertions.
 - **Make Invalid States Impossible** — invalid YAML is rejected at build time
   with a precise error.
 - **Keep It Boring** — standard TextMate grammar patterns and well-known
@@ -139,9 +141,9 @@ Dependency flow:
 
 ```mermaid
 flowchart LR
-    build["scripts/build.ts"] --> converter["utils/grammar-converter.ts"] --> plist["out/adblock.plist"]
-    tests["test/adblock/*"] --> loader["utils/adblock-grammar-loader.ts"]
-    loader --> tokenizer["utils/get-adblock-tokenizer.ts"]
+    build["scripts/build.ts"] --> converter["utils/grammar-converter.ts"]
+    tests["test/adblock/*"] --> tokenizer["utils/get-adblock-tokenizer.ts"]
+    tokenizer --> loader["utils/adblock-grammar-loader.ts"] --> converter
 ```
 
 ### Code Quality
@@ -151,16 +153,42 @@ flowchart LR
   inline type imports.
 - Use the local `getErrorMessage` helper to read `unknown` errors; report
   grammar errors with file/line/column context.
-- Keep regular expressions in the grammar readable and documented; prefer named
-  captures and clear scope names.
+- Keep regular expressions in the grammar readable and documented. Use clear
+  scope names, and numbered groups, because the coverage measuring does not
+  support named groups.
+- Do not let a repeated group match the same text in several ways, e.g.
+  `(?:[^()]+|\(…\))*`. The matching time doubles with each character, so the
+  regex engine gives up, and the line loses its colors. Use a possessive
+  quantifier (`[^()]++`), or make the alternatives exclusive, and add a test
+  with a long text that does not match.
+- Do not put two quantifiers next to each other that can match the same
+  characters, e.g. `\s+[^{]*`. Use `\s[^{]*`, which matches the same text.
+- Do not write a lazy quantifier before `\s*`, e.g. `([^,]+?)\s*$`. The time
+  grows with the square of the number of spaces inside the value. If the spaces
+  at the end are not a part of the value, use `([^,]*[^,\s])\s*$`, or
+  `((?:\\.|[^,\\\s]|\s++(?!$|,))++)\s*$` if a comma can be escaped in the value.
+- Do not begin a regex with `\s*`, e.g. `\s*name`, because the regex engine tries
+  it again from every space. Use `(?:(?<!\s)\s*)?name`, which begins only at the
+  first space.
+- The regex for the options of cosmetic rules is in the grammar several times,
+  because TextMate has no variables. Change every copy in the same way.
+- Put specific rules before general ones. If several rules match at the same
+  position, the first one wins, so a rule after a more general one is never used.
 
 ### Testing
 
 - Vitest tokenization tests live in [test/adblock/](test/adblock), grouped by
-  rule category (comments, cosmetic, network). They tokenize sample rules with
-  the real grammar and assert scopes via the custom `expect-tokenization`
-  matcher in [test/setup/custom-matchers](test/setup/custom-matchers).
-- The grammar must be built before tokenization tests can load it.
+  rule category (comments, cosmetic, network, regexp). They tokenize sample
+  rules with the real grammar and assert scopes via the custom
+  `expect-tokenization` matcher in
+  [test/setup/custom-matchers](test/setup/custom-matchers).
+- [test/grammar.test.ts](test/grammar.test.ts) checks the structure of the
+  grammar file: every repository entry is used, and the copies of the regex for
+  the options of cosmetic rules are the same.
+- The tests of the coverage measuring live in
+  [test/grammar-coverage/](test/grammar-coverage).
+- The tests convert the YAML source in memory, so they do not need a built
+  grammar.
 - Add or update tests whenever you change a grammar rule. All tests must pass
   before completing a task.
 

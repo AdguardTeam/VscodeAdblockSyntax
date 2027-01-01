@@ -62,7 +62,7 @@ describe('structure', () => {
         // Comments and options
         ['a(?#comment (|)b', 'a b'],
         [String.raw`a(?#\))b`, 'a b'],
-        ['(?i)(?m)a|b', 'a | b'],
+        ['(?i)(?m)a |b', 'a   | b'],
         ['a b#c', 'a   b # c'],
         ['(?x) a b # comment (|\n + | c # another one', 'a b + | c'],
         [String.raw`(?x)[ #]\#\ ( a )`, String.raw`[ #] \# \  <capture: a>`],
@@ -72,11 +72,11 @@ describe('structure', () => {
 });
 
 test('places do not contain the whitespace and the comments around the parts', () => {
-    const regex = '(?x)( a b # comment\n | c * | # empty\n )';
+    const regex = '(?x)( | a b # comment\n | c * | # empty\n )';
     const [{ items: [{ atom, group }] }] = parseRegex(regex);
 
-    expect(regex.slice(atom.start, atom.end)).toBe('( a b # comment\n | c * | # empty\n )');
-    expect(group?.alternatives.map(({ start, end }) => regex.slice(start, end))).toEqual(['a b', 'c *', '']);
+    expect(regex.slice(atom.start, atom.end)).toBe('( | a b # comment\n | c * | # empty\n )');
+    expect(group?.alternatives.map(({ start, end }) => regex.slice(start, end))).toEqual(['', 'a b', 'c *', '']);
 });
 
 describe('quantifiers', () => {
@@ -110,15 +110,17 @@ describe('syntax that is incorrect or not supported', () => {
         ['a)', 'Closing parenthesis without a pair at position 1'],
         ['[a', 'Unsupported or unclosed character class at position 2'],
         ['a\\', 'Unsupported or unclosed escape at position 1'],
-        ['(?<name>a)', 'Unsupported or unclosed group at position 0'],
+        ['(?<name>a)(b)', 'Unsupported or unclosed group at position 0'],
         ['(?~a)', 'Unsupported or unclosed group at position 0'],
         ['(*FAIL)', 'Unsupported or unclosed group at position 0'],
-        [String.raw`(a)\k<1>`, 'Unsupported or unclosed escape at position 3'],
+        [String.raw`(a)\k<1>\d`, 'Unsupported or unclosed escape at position 3'],
         [String.raw`(a)\g<1>`, 'Unsupported or unclosed escape at position 3'],
         [String.raw`(a)\10`, 'Unsupported or unclosed escape at position 3'],
         ['a(?i)b|c', 'Unsupported or unclosed group at position 1'],
         ['a|(?i)b|c', 'Unsupported or unclosed group at position 2'],
         ['((?i)a)', 'Unsupported or unclosed group at position 1'],
+        ['*a', 'Quantifier without an item before it at position 1'],
+        ['a|{2}b', 'Quantifier without an item before it at position 5'],
         ['a+*', 'Quantifier after another quantifier at position 3'],
         ['a{2}?', 'Unusual quantifier at position 5'],
         ['a{2,3}+', 'Unusual quantifier at position 7'],

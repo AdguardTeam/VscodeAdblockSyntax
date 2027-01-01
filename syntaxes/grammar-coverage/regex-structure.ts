@@ -249,9 +249,13 @@ class RegexParser {
     private parseItem(items: Item[]): void {
         const { position: start } = this;
         const lastItem = items[items.length - 1];
-        const quantifier = lastItem && this.parseQuantifier();
+        const quantifier = this.parseQuantifier();
 
         if (quantifier) {
+            if (!lastItem) {
+                throw this.createError('Quantifier without an item before it');
+            }
+
             if (lastItem.quantifier) {
                 throw this.createError('Quantifier after another quantifier');
             }
@@ -357,6 +361,7 @@ class RegexParser {
  *
  * @returns Alternatives of the regex. There is only one if there is no `|` outside of the groups.
  *
- * @throws If the regex is incorrect, or if it has a syntax that the measuring does not support.
+ * @throws If the regex has a syntax that the measuring does not support, or if its structure is incorrect, e.g. a group
+ * is not closed. Other mistakes do not give an error here, e.g. `[b-a]`, because the regex engine finds them.
  */
 export const parseRegex = (pattern: string): Alternative[] => new RegexParser(pattern).parse();
