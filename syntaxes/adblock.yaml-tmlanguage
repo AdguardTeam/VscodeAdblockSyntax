@@ -969,7 +969,7 @@ repository:
                   \[                 #     Character class, a / does not have to be escaped in it
                   (?:[^\]\\]|\\.)*+
                   \]
-                | [^\[\/\\,]         #     Any character except a bracket, a slash and a comma
+                | [^\[\/\\,]         #     Any character except [, a slash, a backslash and a comma
                 | \\.                #     Escaped character
                 | ,(?!               #     Comma that is not followed by
                     \s*(?:~\s*)?     #       another modifier with a value
@@ -1236,7 +1236,7 @@ repository:
                 | (                             #     Group 4. Regex: /pattern/flags or /pattern/replacement/flags
                     \/                          #       Opening slash
                     (?:                         #       Regex pattern, a / must be escaped in it
-                        [^\/\\,]                #         Any character except a slash and a comma
+                        [^\/\\,]                #         Any character except a slash, a backslash and a comma
                       | \\.                     #         Escaped character
                       | ,(?!                    #         Comma that is not followed by
                           \s*(?:~\s*)?          #           another modifier with a value
@@ -1261,7 +1261,7 @@ repository:
                       (?!\s)                    #       Whitespace before the value is not a part of it
                       (?:                       #       One or more of:
                           \\.                   #         Escaped character, e.g. \,
-                        | [^,\\\s]              #         Any character except a comma and whitespace
+                        | [^,\\\s]              #         Any character except a comma, a backslash and whitespace
                         | ,(?!\s*~?\s*[\w-])    #         Comma that is not followed by another modifier
                         | \s++                  #         Whitespace,
                           (?!$|,\s*~?\s*[\w-])  #         but not at the end of the value
@@ -1323,6 +1323,7 @@ repository:
   scriptletFunction:
     patterns:
       # Argument between quotes
+      # TODO: | is not a quote, but it is accepted as one, e.g. |a|
       # Example: 'set-constant',
       # Example: "it's"
       - match: |-

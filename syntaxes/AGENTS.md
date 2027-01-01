@@ -195,7 +195,7 @@ This is what a rule looks like:
         \/           #   Opening slash
         (?:          #   One or more of:
             \\.      #     Escaped character
-          | [^\/\\]  #     Any other character except a slash
+          | [^\/\\]  #     Any other character except a slash and a backslash
         )+
         \/           #   Closing slash
         [dgimsuy]*   #   Flags
@@ -212,17 +212,19 @@ This is what a rule looks like:
   regex must be in a `|-` block, and `(?x)` must be alone in its first line. In
   this mode, the regex engine ignores the whitespace and the comments.
 - **One part in one line**: start a new line for each part that has its own
-  meaning, for the content of a group, and for each alternative. The `|` is at
-  the beginning of the line of its alternative.
+  meaning, for the content of a longer group, and for each longer alternative.
+  The `|` is at the beginning of the line of its alternative. Short alternatives
+  can stay in one line, e.g. `(?:[=,]|$)`.
 - **Comments**: write next to each part what it matches or why it is there, not
-  how the regex syntax works. Every capture group must have a comment. The
-  formatter writes the number of the group before it. Capture groups cannot have
-  names.
+  how the regex syntax works. In free-spacing mode, every capture group must
+  have a comment, and the formatter writes the number of the group before it.
+  Capture groups cannot have names.
 - **Keys of the captures**: if you add or remove a capture group, the numbers of
   the groups after it change. The formatter updates them only in the comments, so
   change the keys of `captures` and the back references (e.g. `\2`) by hand.
 - **Special characters**: write `\#` instead of `#`, and `\x20` instead of a
-  space, because their unescaped forms are ignored.
+  space, because their unescaped forms are ignored. Only a character class does
+  not need this, e.g. `[ #]`.
 - **Examples**: a regex in free-spacing mode needs at least one `# Example: …`
   line above its rule, right before the first key. For a regex in one line, it
   is optional. An example is the whole text that the regex matches (with a
@@ -232,9 +234,9 @@ This is what a rule looks like:
   not sure, write them, because the formatter removes the needless ones. Without
   quotes, `[.]` is a list and `~` is null. The keys of `captures` need them
   (`"1":`), because GitHub accepts only string keys.
-- **Line length**: a line can have at most 120 characters. The comments start
-  after the longest line of the regex, so if a comment does not fit, try to split
-  that line first.
+- **Line length**: a line can have at most 120 characters, without the links in
+  its comment. The comments start after the longest line of the regex, so if a
+  comment does not fit, try to split that line first.
 
 ### Testing
 

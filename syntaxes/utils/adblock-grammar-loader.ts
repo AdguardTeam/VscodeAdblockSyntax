@@ -3,22 +3,12 @@
  */
 
 import { readFile } from 'node:fs/promises';
-import { join } from 'node:path';
 
 import { type IGrammar, parseRawGrammar, Registry } from 'vscode-textmate';
 
+import { ADBLOCK_GRAMMAR_PATH, BASE_SCOPE } from './constants';
 import { convertYamlToPlist } from './grammar-converter';
 import { loadOnigLib } from './onig-lib';
-
-/**
- * Source file path for the grammar.
- */
-const ADBLOCK_GRAMMAR_PATH = join(__dirname, '../', 'adblock.yaml-tmlanguage');
-
-/**
- * Scope name for the adblock grammar.
- */
-const ADBLOCK_GRAMMAR_SCOPE = 'text.adblock';
 
 /**
  * Scope name for the JavaScript grammar.
@@ -62,7 +52,7 @@ export async function loadAdblockGrammar(): Promise<IGrammar | null> {
         // Load the grammar from the plist
         loadGrammar: async (scopeName) => {
             switch (scopeName) {
-                case ADBLOCK_GRAMMAR_SCOPE:
+                case BASE_SCOPE:
                     return parseRawGrammar(plist);
 
                 case JS_GRAMMAR_SCOPE:
@@ -77,7 +67,7 @@ export async function loadAdblockGrammar(): Promise<IGrammar | null> {
     });
 
     // Load the adblock grammar from the registry by its scope name
-    return registry.loadGrammarWithEmbeddedLanguages(ADBLOCK_GRAMMAR_SCOPE, 1, {
+    return registry.loadGrammarWithEmbeddedLanguages(BASE_SCOPE, 1, {
         [JS_GRAMMAR_SCOPE]: 2,
     });
 }

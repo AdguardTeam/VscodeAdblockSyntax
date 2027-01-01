@@ -283,9 +283,12 @@ while: |-
 describe('problems', () => {
     test.each([
         ['(?x)a\nb', 'Line 2: Only (?x) can be in the first line of the regex'],
-        ['(?x)\n(?:a', 'Line 2: The parentheses of the regex are not balanced'],
-        ['(?x)\na)', 'Line 2: The parentheses of the regex are not balanced'],
-        ['(?x)\na)\n|b', 'Line 2: The parentheses of the regex are not balanced'],
+        ['(?x)\n(?:\n(?:\na\n)', 'Line 3: The group that starts in this line is not closed'],
+        ['(?x)\na)\n|b', 'Line 3: This ) has no opening parenthesis'],
+        [
+            '(?x)\na\n) # End\n(?:\nb # Letter',
+            'Line 4: This ) has no opening parenthesis\nLine 5: The group that starts in this line is not closed',
+        ],
         ['(?x)\na\n(b)(c) # Letters', 'Line 4: Only one capture group can start in a line'],
         ['(?x)\na\n(b)', 'Line 4: Capture group 1 has no comment'],
         ['(?x)\n(a) # Group 1.', 'Line 3: Capture group 1 has no comment'],
@@ -309,9 +312,13 @@ describe('problems', () => {
         expect(() => formatGrammar(source)).toThrow(new Error(message));
     });
 
-    test.each(['', '~', '>', '[.]'])('regex that needs quotes in YAML: %j', (regex) => {
+    test.each(['', '~', '>', '[.]', '12'])('regex that needs quotes in YAML: %j', (regex) => {
         expect(() => formatGrammar(`name: a\nmatch: ${regex}`))
             .toThrow(new Error('Line 2: This regex is empty or not a string in YAML, write it between quotes'));
+    });
+
+    test.each(['""', "''"])('empty regex between quotes: %s', (regex) => {
+        expect(() => formatGrammar(`name: a\nmatch: ${regex}`)).toThrow(new Error('Line 2: This regex is empty'));
     });
 
     test.each(['(?x) (a) # Letter', '>-\n  (?x)\n  a'])('free-spacing mode without a |- block: %j', (regex) => {
@@ -345,18 +352,20 @@ describe('problems', () => {
         expect(formatGrammar(`match: ${regex}\n`)).toBe(`match: ${regex}\n`);
     });
 
-    test('long line', () => {
-        const comment = `# ${'a'.repeat(119)}`;
-
-        expect(() => formatGrammar(`${comment}\nmatch: a`))
-            .toThrow(new Error(
-                'This line is too long after formatting, shorten its comment or the longest line of the regex: '
-                + `${comment}`,
-            ));
+    test.each([
+        ['comment', `# ${'a'.repeat(119)}`],
+        ['comment with a link', `# ${'a'.repeat(118)} https://example.org/`],
+        ['regex with the characters of a link', `https://${'a'.repeat(109)}`],
+    ])('long line: %s', (_, text) => {
+        // The empty line disappears, so the line has another number after formatting
+        expect(() => formatGrammar(`match: |-\n  (?x)\n\n    ${text}`)).toThrow(new Error(
+            'Line 3 after formatting: It is too long, shorten its comment or the longest line of the regex: '
+            + `${text}`,
+        ));
     });
 
-    test('a long link is not a problem', () => {
-        const source = `# https://example.org/${'a'.repeat(120)}\nmatch: a\n`;
+    test('a line can be long because of a link in its comment', () => {
+        const source = `# See https://example.org/${'a'.repeat(120)} for more\nmatch: a\n`;
 
         expect(formatGrammar(source)).toBe(source);
     });

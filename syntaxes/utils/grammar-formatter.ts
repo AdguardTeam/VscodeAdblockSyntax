@@ -10,6 +10,7 @@ import {
     isSeq,
     LineCounter,
     parseDocument,
+    Scalar,
     stringify,
     visit,
 } from 'yaml';
@@ -17,12 +18,12 @@ import {
 /**
  * Keys of the grammar that have a regex value.
  */
-const REGEX_KEYS = new Set<unknown>(['match', 'begin', 'end', 'while']);
+export const REGEX_KEYS = ['match', 'begin', 'end', 'while'] as const;
 
 /**
  * Inline option that turns on the free-spacing mode: the regex engine ignores the whitespace and the comments.
  */
-const FREE_SPACING_FLAG = '(?x)';
+export const FREE_SPACING_FLAG = '(?x)';
 
 /**
  * Regexes that are longer than this must be in free-spacing mode.
@@ -33,6 +34,11 @@ const MAX_ONE_LINE_REGEX_LENGTH = 30;
  * Maximum line length in the grammar file.
  */
 const MAX_LINE_LENGTH = 120;
+
+/**
+ * Matches a link in a comment. A link cannot be split, so its length does not count.
+ */
+const LINK = /(?<=#.*)https?:\/\/\S+/g;
 
 /**
  * Indentation of one level.
@@ -72,6 +78,11 @@ const NAMED_CAPTURE_PROBLEM = 'The group cannot have a name, because the capture
  */
 interface RegexGroup {
     /**
+     * Number of the line in the regex where the group starts, starting from 1.
+     */
+    line: number;
+
+    /**
      * Tells if the group has alternatives in separate lines.
      */
     hasAlternatives: boolean;
@@ -104,6 +115,15 @@ interface RegexLine {
  * @param message Description of the problem.
  */
 type Report = (line: number, message: string) => void;
+
+/**
+ * Tells if a node of the grammar is a key that has a regex value.
+ *
+ * @param node Node to check.
+ *
+ * @returns True if the value of the key is a regex.
+ */
+const isRegexKey = (node: unknown): node is Scalar => isScalar(node) && REGEX_KEYS.some((key) => key === node.value);
 
 /**
  * Replaces the escaped characters and the character classes of a regex, so only its real groups have parentheses.
@@ -164,7 +184,7 @@ const indentCode = (line: RegexLine): string => {
 const formatRegex = (regex: string, report: Report): string => {
     const [flag, ...rest] = regex.split('\n');
     const lines: RegexLine[] = [];
-    let groups: RegexGroup[] = [{ hasAlternatives: false }];
+    let groups: RegexGroup[] = [{ line: 1, hasAlternatives: false }];
     let captureCount = 0;
 
     if (flag.trim() !== FREE_SPACING_FLAG) {
@@ -201,13 +221,15 @@ const formatRegex = (regex: string, report: Report): string => {
             }
 
             if (type.capture || type.named || part === '(') {
-                groups = [...groups, { hasAlternatives: false }];
+                groups = [...groups, { line: index + 2, hasAlternatives: false }];
                 newCaptureCount += type.capture ? 1 : 0;
+            } else if (part === ')' && groups.length === 1) {
+                reportLine('This ) has no opening parenthesis');
             } else if (part === ')') {
                 groups = groups.slice(0, -1);
                 // A closing parenthesis at the beginning of the line is on the level of the opening one
                 line.groups = /^\)*$/.test(line.code) ? groups : line.groups;
-            } else if (part === '|' && !line.code && groups.length > 0) {
+            } else if (part === '|' && !line.code) {
                 groups[groups.length - 1].hasAlternatives = true;
             }
 
@@ -246,10 +268,7 @@ const formatRegex = (regex: string, report: Report): string => {
         }
     });
 
-    if (groups.length !== 1) {
-        report(1, 'The parentheses of the regex are not balanced');
-        return regex;
-    }
+    groups.slice(1).forEach(({ line }) => report(line, 'The group that starts in this line is not closed'));
 
     const codes = lines.map(indentCode);
     const commentColumn = Math.max(...codes.map(({ length }) => length)) + INDENT.length;
@@ -285,12 +304,19 @@ export const formatGrammar = (source: string): string => {
         Pair(_, { key, value }) {
             const regex = isScalar(value) && value.value;
 
-            if (isScalar(key) && REGEX_KEYS.has(key.value) && (!regex || typeof regex !== 'string')) {
-                problems.push(
-                    `Line ${lineCounter.linePos(key.range![0]).line}: This regex is empty or not a string in YAML, `
-                    + 'write it between quotes',
-                );
+            if (!isRegexKey(key) || (regex && typeof regex === 'string')) {
+                return;
             }
+
+            const { line } = lineCounter.linePos(key.range![0]);
+            const isQuoted = isScalar(value)
+                && (value.type === Scalar.QUOTE_DOUBLE || value.type === Scalar.QUOTE_SINGLE);
+            // Without quotes, it can be another value in YAML, e.g. > is an empty block, and ~ is null
+            const message = isQuoted
+                ? 'This regex is empty'
+                : 'This regex is empty or not a string in YAML, write it between quotes';
+
+            problems.push(`Line ${line}: ${message}`);
         },
 
         Scalar(key, node, path) {
@@ -304,9 +330,9 @@ export const formatGrammar = (source: string): string => {
             const parent = path[path.length - 1];
             const { line: firstLine } = lineCounter.linePos(node.range![0]);
 
-            if (key === 'value' && isPair(parent) && isScalar(parent.key) && REGEX_KEYS.has(parent.key.value)) {
+            if (key === 'value' && isPair(parent) && isRegexKey(parent.key)) {
                 if (value.startsWith(FREE_SPACING_FLAG)) {
-                    if (node.type !== 'BLOCK_LITERAL') {
+                    if (node.type !== Scalar.BLOCK_LITERAL) {
                         problems.push(`Line ${firstLine}: A regex in free-spacing mode must be in a |- block`);
                         return;
                     }
@@ -331,9 +357,9 @@ export const formatGrammar = (source: string): string => {
 
             const isPlain = stringify(value, { lineWidth: 0 }).trimEnd() === value;
             // Backslashes and double quotes do not have to be escaped between single quotes
-            const quotedType = /["\\]/.test(value) ? 'QUOTE_SINGLE' : 'QUOTE_DOUBLE';
+            const quotedType = /["\\]/.test(value) ? Scalar.QUOTE_SINGLE : Scalar.QUOTE_DOUBLE;
 
-            Object.assign(node, { type: isPlain ? 'PLAIN' : quotedType, value });
+            Object.assign(node, { type: isPlain ? Scalar.PLAIN : quotedType, value });
         },
     });
 
@@ -357,11 +383,11 @@ export const formatGrammar = (source: string): string => {
     // The empty lines after a comment at the end of a rule belong to the comment, so each run would add one more
     const result = document.toString({ lineWidth: 0 }).replace(/^( *#.*\n)\n{2,}/gm, '$1\n');
 
-    result.split('\n').forEach((line) => {
-        if (line.length > MAX_LINE_LENGTH && !line.includes('://')) {
+    result.split('\n').forEach((line, index) => {
+        if (line.replace(LINK, '').length > MAX_LINE_LENGTH) {
             problems.push(
-                'This line is too long after formatting, shorten its comment or the longest line of the regex: '
-                + `${line.trim()}`,
+                `Line ${index + 1} after formatting: It is too long, shorten its comment or the longest line of the `
+                + `regex: ${line.trim()}`,
             );
         }
     });

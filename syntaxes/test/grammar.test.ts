@@ -2,18 +2,13 @@
  * @file Tests for the structure, the layout and the examples of the grammar file.
  */
 import { readFile } from 'node:fs/promises';
-import { join } from 'node:path';
 
 import { expect, test } from 'vitest';
 import { INITIAL, parseRawGrammar, Registry } from 'vscode-textmate';
-import {
-    LineCounter,
-    parse,
-    parseDocument,
-    visit,
-} from 'yaml';
+import { LineCounter, parseDocument, visit } from 'yaml';
 
-import { formatGrammar } from '../utils/grammar-formatter';
+import { ADBLOCK_GRAMMAR_PATH } from '../utils/constants';
+import { formatGrammar, FREE_SPACING_FLAG, REGEX_KEYS } from '../utils/grammar-formatter';
 import { loadOnigLib } from '../utils/onig-lib';
 
 /**
@@ -33,7 +28,7 @@ interface Rule {
     /**
      * Content of the rule.
      */
-    rule: { match?: string; begin?: string; end?: string; captures?: Captures; beginCaptures?: Captures };
+    rule: { [key in typeof REGEX_KEYS[number]]?: string } & { captures?: Captures; beginCaptures?: Captures };
 
     /**
      * Texts from the `# Example: …` comments above the rule.
@@ -41,8 +36,10 @@ interface Rule {
     examples: string[];
 }
 
-const source = await readFile(join(__dirname, '../adblock.yaml-tmlanguage'), 'utf8');
-const { patterns, repository } = parse(source);
+const source = await readFile(ADBLOCK_GRAMMAR_PATH, 'utf8');
+const lineCounter = new LineCounter();
+const document = parseDocument(source, { lineCounter });
+const { patterns, repository } = document.toJSON();
 const registry = new Registry({ onigLib: loadOnigLib(), loadGrammar: async () => null });
 
 // The grammar includes the JavaScript grammar, an empty one is enough here
@@ -55,12 +52,11 @@ await registry.addGrammar(parseRawGrammar('{ "scopeName": "source.js", "patterns
  */
 const getRules = (): Rule[] => {
     const lines = source.split('\n');
-    const lineCounter = new LineCounter();
     const rules: Rule[] = [];
 
-    visit(parseDocument(source, { lineCounter }), {
+    visit(document, {
         Map(_, node) {
-            if (!node.has('match') && !node.has('begin')) {
+            if (!REGEX_KEYS.some((key) => node.has(key))) {
                 return;
             }
 
@@ -141,8 +137,8 @@ test('the regex of the options is the same in every cosmetic rule', () => {
 });
 
 test('every rule has an example if its regex is in free-spacing mode', () => {
-    const withoutExample = rules.filter(({ rule: { match, begin, end }, examples }) => (
-        [match, begin, end].some((regex) => regex?.startsWith('(?x)')) && examples.length === 0
+    const withoutExample = rules.filter(({ rule, examples }) => (
+        REGEX_KEYS.some((key) => rule[key]?.startsWith(FREE_SPACING_FLAG)) && examples.length === 0
     ));
 
     expect(withoutExample.map(({ line }) => `line ${line}`)).toEqual([]);
@@ -165,6 +161,10 @@ test.each(rules.flatMap(({ examples, ...rule }) => examples.map((example) => ({ 
             .join('');
 
         expect(matchedText).toBe(example);
-        expect(ruleStack.depth, 'the rule must end at the end of the example').toBe(INITIAL.depth);
+
+        // A rule with a `while` regex can end only in the next line
+        if (!rule.while) {
+            expect(ruleStack.depth, 'the rule must end at the end of the example').toBe(INITIAL.depth);
+        }
     },
 );
