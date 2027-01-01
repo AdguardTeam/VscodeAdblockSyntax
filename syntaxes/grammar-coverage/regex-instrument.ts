@@ -163,7 +163,8 @@ class RegexInstrumenter {
     }
 
     /**
-     * Tells if an atom can match an empty text. A back reference always can, even if its group is never empty.
+     * Tells if an atom can match an empty text. A back reference always counts as one that can, even if its group is
+     * never empty.
      *
      * @param item Item that contains the atom.
      *
