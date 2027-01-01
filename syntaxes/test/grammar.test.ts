@@ -135,7 +135,8 @@ test('the regex of the options is the same in every cosmetic rule', () => {
         // The options are before the domain list, which is the first (.*?)
         .map(({ line, rule }) => ({ line, regex: removeLayout(rule.match ?? rule.begin!).split('(.*?)')[0] }));
 
-    expect(copies.length).toBeGreaterThan(1);
+    // No rule with options is missing from the list
+    expect(copies).toHaveLength(source.split('#cosmeticRulesOptions').length - 1);
     expect(copies).toEqual(copies.map(({ line }) => ({ line, regex: copies[0].regex })));
 });
 

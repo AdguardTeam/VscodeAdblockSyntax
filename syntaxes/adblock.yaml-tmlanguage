@@ -302,11 +302,11 @@ repository:
               (?:                               #   One or more of:
                   (?<=[=|~\s])                  #     Regex pattern: it is at the beginning of a value,
                   \/(?:\\.|[^\/\\])*\/          #     it can contain a ], e.g. /[class]/,
-                  (?=[a-z]*\s*[|,\]])           #     and only its flags are before the end of the value
+                  (?=[dgimsuy]*\s*[|,\]])       #     and only its flags are before the end of the value
                 | (?!                           #     Any character except ], if it is not the beginning
                     (?<=[=|~\s])                #       of a regex pattern without ]. If this pattern could be
                     \/(?:\\[^\]]|[^\/\\\]])*\/  #       matched in two ways, the matching time would double with
-                    [a-z]*\s*[|,\]]             #       each pattern.
+                    [dgimsuy]*\s*[|,\]]         #       each pattern.
                   )
                   [^\]]
               )+
@@ -363,11 +363,11 @@ repository:
               (?:                               #   One or more of:
                   (?<=[=|~\s])                  #     Regex pattern: it is at the beginning of a value,
                   \/(?:\\.|[^\/\\])*\/          #     it can contain a ], e.g. /[class]/,
-                  (?=[a-z]*\s*[|,\]])           #     and only its flags are before the end of the value
+                  (?=[dgimsuy]*\s*[|,\]])       #     and only its flags are before the end of the value
                 | (?!                           #     Any character except ], if it is not the beginning
                     (?<=[=|~\s])                #       of a regex pattern without ]. If this pattern could be
                     \/(?:\\[^\]]|[^\/\\\]])*\/  #       matched in two ways, the matching time would double with
-                    [a-z]*\s*[|,\]]             #       each pattern.
+                    [dgimsuy]*\s*[|,\]]         #       each pattern.
                   )
                   [^\]]
               )+
@@ -403,11 +403,11 @@ repository:
               (?:                               #   One or more of:
                   (?<=[=|~\s])                  #     Regex pattern: it is at the beginning of a value,
                   \/(?:\\.|[^\/\\])*\/          #     it can contain a ], e.g. /[class]/,
-                  (?=[a-z]*\s*[|,\]])           #     and only its flags are before the end of the value
+                  (?=[dgimsuy]*\s*[|,\]])       #     and only its flags are before the end of the value
                 | (?!                           #     Any character except ], if it is not the beginning
                     (?<=[=|~\s])                #       of a regex pattern without ]. If this pattern could be
                     \/(?:\\[^\]]|[^\/\\\]])*\/  #       matched in two ways, the matching time would double with
-                    [a-z]*\s*[|,\]]             #       each pattern.
+                    [dgimsuy]*\s*[|,\]]         #       each pattern.
                   )
                   [^\]]
               )+
@@ -449,11 +449,11 @@ repository:
               (?:                               #   One or more of:
                   (?<=[=|~\s])                  #     Regex pattern: it is at the beginning of a value,
                   \/(?:\\.|[^\/\\])*\/          #     it can contain a ], e.g. /[class]/,
-                  (?=[a-z]*\s*[|,\]])           #     and only its flags are before the end of the value
+                  (?=[dgimsuy]*\s*[|,\]])       #     and only its flags are before the end of the value
                 | (?!                           #     Any character except ], if it is not the beginning
                     (?<=[=|~\s])                #       of a regex pattern without ]. If this pattern could be
                     \/(?:\\[^\]]|[^\/\\\]])*\/  #       matched in two ways, the matching time would double with
-                    [a-z]*\s*[|,\]]             #       each pattern.
+                    [dgimsuy]*\s*[|,\]]         #       each pattern.
                   )
                   [^\]]
               )+
@@ -500,11 +500,11 @@ repository:
               (?:                               #   One or more of:
                   (?<=[=|~\s])                  #     Regex pattern: it is at the beginning of a value,
                   \/(?:\\.|[^\/\\])*\/          #     it can contain a ], e.g. /[class]/,
-                  (?=[a-z]*\s*[|,\]])           #     and only its flags are before the end of the value
+                  (?=[dgimsuy]*\s*[|,\]])       #     and only its flags are before the end of the value
                 | (?!                           #     Any character except ], if it is not the beginning
                     (?<=[=|~\s])                #       of a regex pattern without ]. If this pattern could be
                     \/(?:\\[^\]]|[^\/\\\]])*\/  #       matched in two ways, the matching time would double with
-                    [a-z]*\s*[|,\]]             #       each pattern.
+                    [dgimsuy]*\s*[|,\]]         #       each pattern.
                   )
                   [^\]]
               )+
@@ -587,11 +587,11 @@ repository:
               (?:                               #   One or more of:
                   (?<=[=|~\s])                  #     Regex pattern: it is at the beginning of a value,
                   \/(?:\\.|[^\/\\])*\/          #     it can contain a ], e.g. /[class]/,
-                  (?=[a-z]*\s*[|,\]])           #     and only its flags are before the end of the value
+                  (?=[dgimsuy]*\s*[|,\]])       #     and only its flags are before the end of the value
                 | (?!                           #     Any character except ], if it is not the beginning
                     (?<=[=|~\s])                #       of a regex pattern without ]. If this pattern could be
                     \/(?:\\[^\]]|[^\/\\\]])*\/  #       matched in two ways, the matching time would double with
-                    [a-z]*\s*[|,\]]             #       each pattern.
+                    [dgimsuy]*\s*[|,\]]         #       each pattern.
                   )
                   [^\]]
               )+
@@ -958,8 +958,17 @@ repository:
             (:)                    # Group 4. Colon
             (~?)                   # Group 5. Negation (optional)
             (/)                    # Group 6. Opening slash
-            (.+?)                  # Group 7. Regex pattern
-            (?<!\\)(/)             # Group 8. Closing slash (not escaped)
+            (                      # Group 7. Regex pattern, a / must be escaped in it
+              (?:                  #   One or more of:
+                  [^\/\\,]         #     Any character except a slash and a comma
+                | \\.              #     Escaped character
+                | ,(?!             #     Comma that is not followed by
+                    \s*(?:~\s*)?   #       another modifier with a value
+                    [\w-]+\s*=
+                  )
+              )+
+            )
+            (/)                    # Group 8. Closing slash
             ([dgimsuy]*)           # Group 9. Flags (not [a-z], because /page/item is a path)
             (?:                    # End of the modifier:
                 \s*(?<!\\)(,)      #   Group 10. Comma that is not escaped
@@ -1036,8 +1045,11 @@ repository:
       # Example: denyallow=example.org
       - begin: |-
           (?x)
-            (                # Group 1. Modifier name
-              ~?\s*          #   Negation (optional)
+            (                 # Group 1. Modifier name
+              (?:             #   Optional:
+                  ~\s*        #     Negation
+                | (?<!\s)\s*  #     Whitespace, only from its first space (trying every space is slow)
+              )?
               (?:
                   domain
                 | to
@@ -1046,9 +1058,9 @@ repository:
                 | denyallow
               )
             )
-            \s*              # Optional whitespace
-            (=)              # Group 2. Assignment operator
-            \s*              # Optional whitespace
+            \s*               # Optional whitespace
+            (=)               # Group 2. Assignment operator
+            \s*               # Optional whitespace
         beginCaptures:
           "1":
             name: keyword.other.adblock
@@ -1096,22 +1108,28 @@ repository:
       # Example: urltransform=/\/ads\//\/empty\//
       - match: |-
           (?x)
-            (~?\s*(?:replace|urltransform))  # Group 1. Modifier name
-            \s*                              # Optional whitespace
-            (=)                              # Group 2. Assignment operator
-            \s*                              # Optional whitespace
-            (                                # Group 3. Value: /pattern/replacement/flags
-              (\/)                           #   Group 4. Opening slash
-              (?:[^\/\\]|\\.)*               #   Regex pattern, a / must be escaped in it
-              (\/)                           #   Group 5. Middle slash
-              (?:[^\/\\]|\\.)*               #   Replacement, a / must be escaped in it
-              (\/)                           #   Group 6. Closing slash
-              ([a-z]*)                       #   Group 7. Flags
+            (                           # Group 1. Modifier name
+              (?:                       #   Optional:
+                  ~\s*                  #     Negation
+                | (?<!\s)\s*            #     Whitespace, only from its first space (trying every space is slow)
+              )?
+              (?:replace|urltransform)
             )
-            (?:                              # End of the modifier:
-                \s*(?<!\\)(,)                #   Group 8. Comma that is not escaped
-                \s*(?=~?\s*[\w-])            #   and is followed by another modifier
-              | \s*$                         #   End of the modifier list
+            \s*                         # Optional whitespace
+            (=)                         # Group 2. Assignment operator
+            \s*                         # Optional whitespace
+            (                           # Group 3. Value: /pattern/replacement/flags
+              (\/)                      #   Group 4. Opening slash
+              (?:[^\/\\]|\\.)*          #   Regex pattern, a / must be escaped in it
+              (\/)                      #   Group 5. Middle slash
+              (?:[^\/\\]|\\.)*          #   Replacement, a / must be escaped in it
+              (\/)                      #   Group 6. Closing slash
+              ([a-z]*)                  #   Group 7. Flags
+            )
+            (?:                         # End of the modifier:
+                \s*(?<!\\)(,)           #   Group 8. Comma that is not escaped
+                \s*(?=~?\s*[\w-])       #   and is followed by another modifier
+              | \s*$                    #   End of the modifier list
             )
         captures:
           "1":
@@ -1152,8 +1170,9 @@ repository:
                     | uricomponent
                     | blocked
                   )
-                | \s                    #     Whitespace between the steps
-              )+?
+                | \s++                  #     Whitespace between the steps,
+                  (?!$|,\s*~?\s*[\w-])  #     but not at the end of the list
+              )++
             )
             (?:                         # End of the modifier:
                 \s*(?<!\\)(,)           #   Group 4. Comma that is not escaped
@@ -1181,41 +1200,59 @@ repository:
       # Example: permissions=geolocation=()\, camera=()
       - match: |-
           (?x)
-            (~?\s*[\w-]+)                   # Group 1. Modifier name
-            (?:                             # Value (optional)
-              \s*                           #   Optional whitespace
-              (=)                           #   Group 2. Assignment operator
-              \s*                           #   Optional whitespace
-              (?:                           #   One of:
-                  (                         #     Group 3. Quoted value
+            (~?\s*[\w-]+)                       # Group 1. Modifier name
+            (?:                                 # Value (optional)
+              \s*                               #   Optional whitespace
+              (=)                               #   Group 2. Assignment operator
+              \s*                               #   Optional whitespace
+              (?:                               #   One of:
+                  (                             #     Group 3. Quoted value
                     (?:
-                        '(?:[^'\\]|\\.)*'   #         Single quotes
-                      | "(?:[^"\\]|\\.)*"   #         Double quotes
+                        '(?:[^'\\]|\\.)*'       #         Single quotes
+                      | "(?:[^"\\]|\\.)*"       #         Double quotes
                     )
                   )
-                | (                         #     Group 4. Regex: /pattern/flags or /pattern/replacement/flags
-                    \/                      #       Opening slash
-                    (?:[^\/\\]|\\.)+        #       Regex pattern, a / must be escaped in it
-                    \/                      #       Closing slash
-                    (?:                     #       Replacement (optional)
-                      (?:[^\/\\]|\\.)+      #         Text of the replacement, a / must be escaped in it
-                      \/                    #         Closing slash
+                | (                             #     Group 4. Regex: /pattern/flags or /pattern/replacement/flags
+                    \/                          #       Opening slash
+                    (?:                         #       Regex pattern, a / must be escaped in it
+                        [^\/\\,]                #         Any character except a slash and a comma
+                      | \\.                     #         Escaped character
+                      | ,(?!                    #         Comma that is not followed by
+                          \s*(?:~\s*)?          #           another modifier with a value
+                          [\w-]+\s*=
+                        )
+                    )+
+                    \/                          #       Closing slash
+                    (?:                         #       Replacement (optional)
+                      (?:                       #         Text of the replacement, like the pattern
+                          [^\/\\,]
+                        | \\.
+                        | ,(?!
+                            \s*(?:~\s*)?
+                            [\w-]+\s*=
+                          )
+                      )+
+                      \/                        #         Closing slash
                     )?
-                    [dgimstuy]*             #       Flags, or the t option of hls (not [a-z]: /page/item is a path)
+                    [dgimstuy]*                 #       Flags, or the t option of hls (not [a-z]: /page/item is a path)
                   )
-                | (                         #     Group 5. Any other value
-                    (?:                     #       One or more of:
-                        \\.                 #         Escaped character, e.g. \,
-                      | [^,\\]              #         Any character except a comma
-                      | ,(?!\s*~?\s*[\w-])  #         Comma that is not followed by another modifier
-                    )+?
+                | (                             #     Group 5. Any other value
+                      (?!\s)                    #       Whitespace before the value is not a part of it
+                      (?:                       #       One or more of:
+                          \\.                   #         Escaped character, e.g. \,
+                        | [^,\\\s]              #         Any character except a comma and whitespace
+                        | ,(?!\s*~?\s*[\w-])    #         Comma that is not followed by another modifier
+                        | \s++                  #         Whitespace,
+                          (?!$|,\s*~?\s*[\w-])  #         but not at the end of the value
+                      )++
+                    | \s(?=$|,)                 #       The last space if the value has only spaces
                   )
               )
             )?
-            (?:                             # End of the modifier:
-                \s*(?<!\\)(,)               #   Group 6. Comma that is not escaped
-                \s*(?=~?\s*[\w-])           #   and is followed by another modifier
-              | \s*$                        #   End of the modifier list
+            (?:                                 # End of the modifier:
+                \s*(?<!\\)(,)                   #   Group 6. Comma that is not escaped
+                \s*(?=~?\s*[\w-])               #   and is followed by another modifier
+              | \s*$                            #   End of the modifier list
             )
         captures:
           "1":

@@ -272,9 +272,10 @@ Releases are automated via GitHub Actions — see [DEPLOYMENT.md](DEPLOYMENT.md)
     from the workspace, so code from there would run. Trust the folder with the
     `Workspaces: Manage Workspace Trust` command, and the linting starts.
 - **Grammar/tokenization tests fail because the grammar is incorrect**: if the
-    YAML is incorrect, all tests fail with a `YAMLParseError` that has the line.
-    If a regular expression is incorrect, only the tests that use it fail, and
-    they log it ("Invalid pattern"). If no test uses it, nothing is logged.
+    YAML is incorrect, every test file that loads the grammar fails with a
+    `YAMLParseError` that has the line. If a regular expression is incorrect, only
+    the tests that reach it fail, and they log it ("Invalid pattern"). If no test
+    reaches it, nothing is logged.
 - **Stale build or dependency issues**: run `pnpm clean` then `pnpm install` to
     reset generated files and `node_modules`.
 - **Husky hook blocks a commit**: fix the reported lint/test failures rather than
