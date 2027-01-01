@@ -169,10 +169,10 @@ repository:
               \[                                             #   Opening bracket
                 (?:                                          #   One or more of:
                   (?<=[=|~\s])\/(?:\\.|[^\/\\])*\/           #     Regex pattern (handles ] inside regex like /[class]/),
-                  (?=[a-z]*\s*[|,\]])                        #     which is a whole value of the option
+                  (?=[dgimsuy]*\s*[|,\]])                    #     which is a whole value of the option
                   |(?!                                       #     OR any character except closing bracket, but not the
                     (?<=[=|~\s])\/(?:\\[^\]]|[^\/\\\]])*\/   #     beginning of a regex pattern that has no ]: matching it
-                    [a-z]*\s*[|,\]]                          #     in two ways would double the time with each pattern
+                    [dgimsuy]*\s*[|,\]]                      #     in two ways would double the time with each pattern
                   )
                   [^\]]
                 )+
@@ -216,10 +216,10 @@ repository:
               \[                                             #   Opening bracket
                 (?:                                          #   One or more of:
                   (?<=[=|~\s])\/(?:\\.|[^\/\\])*\/           #     Regex pattern (handles ] inside regex like /[class]/),
-                  (?=[a-z]*\s*[|,\]])                        #     which is a whole value of the option
+                  (?=[dgimsuy]*\s*[|,\]])                    #     which is a whole value of the option
                   |(?!                                       #     OR any character except closing bracket, but not the
                     (?<=[=|~\s])\/(?:\\[^\]]|[^\/\\\]])*\/   #     beginning of a regex pattern that has no ]: matching it
-                    [a-z]*\s*[|,\]]                          #     in two ways would double the time with each pattern
+                    [dgimsuy]*\s*[|,\]]                      #     in two ways would double the time with each pattern
                   )
                   [^\]]
                 )+
@@ -251,10 +251,10 @@ repository:
               \[                                             #   Opening bracket
                 (?:                                          #   One or more of:
                   (?<=[=|~\s])\/(?:\\.|[^\/\\])*\/           #     Regex pattern (handles ] inside regex like /[class]/),
-                  (?=[a-z]*\s*[|,\]])                        #     which is a whole value of the option
+                  (?=[dgimsuy]*\s*[|,\]])                    #     which is a whole value of the option
                   |(?!                                       #     OR any character except closing bracket, but not the
                     (?<=[=|~\s])\/(?:\\[^\]]|[^\/\\\]])*\/   #     beginning of a regex pattern that has no ]: matching it
-                    [a-z]*\s*[|,\]]                          #     in two ways would double the time with each pattern
+                    [dgimsuy]*\s*[|,\]]                      #     in two ways would double the time with each pattern
                   )
                   [^\]]
                 )+
@@ -291,10 +291,10 @@ repository:
               \[                                             #   Opening bracket
                 (?:                                          #   One or more of:
                   (?<=[=|~\s])\/(?:\\.|[^\/\\])*\/           #     Regex pattern (handles ] inside regex like /[class]/),
-                  (?=[a-z]*\s*[|,\]])                        #     which is a whole value of the option
+                  (?=[dgimsuy]*\s*[|,\]])                    #     which is a whole value of the option
                   |(?!                                       #     OR any character except closing bracket, but not the
                     (?<=[=|~\s])\/(?:\\[^\]]|[^\/\\\]])*\/   #     beginning of a regex pattern that has no ]: matching it
-                    [a-z]*\s*[|,\]]                          #     in two ways would double the time with each pattern
+                    [dgimsuy]*\s*[|,\]]                      #     in two ways would double the time with each pattern
                   )
                   [^\]]
                 )+
@@ -337,10 +337,10 @@ repository:
               \[                                             #   Opening bracket
                 (?:                                          #   One or more of:
                   (?<=[=|~\s])\/(?:\\.|[^\/\\])*\/           #     Regex pattern (handles ] inside regex like /[class]/),
-                  (?=[a-z]*\s*[|,\]])                        #     which is a whole value of the option
+                  (?=[dgimsuy]*\s*[|,\]])                    #     which is a whole value of the option
                   |(?!                                       #     OR any character except closing bracket, but not the
                     (?<=[=|~\s])\/(?:\\[^\]]|[^\/\\\]])*\/   #     beginning of a regex pattern that has no ]: matching it
-                    [a-z]*\s*[|,\]]                          #     in two ways would double the time with each pattern
+                    [dgimsuy]*\s*[|,\]]                      #     in two ways would double the time with each pattern
                   )
                   [^\]]
                 )+
@@ -408,10 +408,10 @@ repository:
               \[                                             #   Opening bracket
                 (?:                                          #   One or more of:
                   (?<=[=|~\s])\/(?:\\.|[^\/\\])*\/           #     Regex pattern (handles ] inside regex like /[class]/),
-                  (?=[a-z]*\s*[|,\]])                        #     which is a whole value of the option
+                  (?=[dgimsuy]*\s*[|,\]])                    #     which is a whole value of the option
                   |(?!                                       #     OR any character except closing bracket, but not the
                     (?<=[=|~\s])\/(?:\\[^\]]|[^\/\\\]])*\/   #     beginning of a regex pattern that has no ]: matching it
-                    [a-z]*\s*[|,\]]                          #     in two ways would double the time with each pattern
+                    [dgimsuy]*\s*[|,\]]                      #     in two ways would double the time with each pattern
                   )
                   [^\]]
                 )+
@@ -657,8 +657,14 @@ repository:
             (:)                                   #   Group 4. Colon
             (~?)                                  #   Group 5. Optional negation
             (/)                                   #   Group 6. Opening slash
-            (.+?)                                 #   Group 7. Regex content
-            (?<!\\)(/)                            #   Group 8. Closing slash (not escaped)
+            (                                     #   Group 7. Regex content (a slash has to be escaped in it)
+              (?:                                 #     One or more of:
+                [^\/\\,]                          #       Any character except a slash and a comma
+                |\\.                              #       Escaped character
+                |,(?!\s*(?:~\s*)?[\w-]+\s*=)      #       Comma, but not before another modifier with a value
+              )+
+            )
+            (/)                                   #   Group 8. Closing slash
             ([dgimsuy]*)                          #   Group 9. Flags (not [a-z], because /page/item is a path)
             (?:\s*(?<!\\)(,)\s*(?=~?\s*[\w-])|\s*$)  #   End: unescaped comma followed by modifier, or end
         captures:
@@ -722,7 +728,11 @@ repository:
       # ~ and | are operators, simple values are strings, /.../ is regexp
       - begin: |-
           (?x)
-            (~?\s*(?:domain|to|from|app|denyallow))   # Group 1. Modifier name
+            (                                         # Group 1. Modifier name
+              (?:~\s*|(?<!\s)\s*)?                    #   Optional negation or whitespace, only from its first space
+                                                      #   (trying every space is slow)
+              (?:domain|to|from|app|denyallow)
+            )
             \s*                                       #   Optional whitespace before =
             (=)                                       #   Group 2. Assignment operator
             \s*                                       #   Optional whitespace after =
@@ -765,7 +775,11 @@ repository:
       # https://adguard.com/kb/general/ad-filtering/create-own-filters/#urltransform-modifier
       - match: |-
           (?x)
-            (~?\s*(?:replace|urltransform))       # Group 1. replace modifier name
+            (                                     # Group 1. replace modifier name
+              (?:~\s*|(?<!\s)\s*)?                #   Optional negation or whitespace, only from its first space
+                                                  #   (trying every space is slow)
+              (?:replace|urltransform)
+            )
             \s*                                   #   Optional whitespace before =
             (=)                                   #   Group 2. Assignment operator
             \s*                                   #   Optional whitespace after =
@@ -811,8 +825,8 @@ repository:
                   |uricomponent
                   |blocked
                 )                                 # Transformation directives
-                |\s                               #     Whitespace between directives
-              )+?
+                |\s++(?!$|,\s*~?\s*[\w-])         #     Whitespace between directives (not at the end of the value)
+              )++
             )
             (?:\s*(?<!\\)(,)\s*(?=~?\s*[\w-])|\s*$)  #   End: unescaped comma followed by modifier, or end
         captures:
@@ -838,16 +852,33 @@ repository:
                 ((?:'(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*"))   #     Group 3. Quoted string (single or double quotes)
                 |(                                             #     Group 4. Regex (e.g., /pattern/flags or /pattern/replacement/flags)
                   \/                                           #       Opening slash
-                  (?:[^\/\\]|\\.)+                             #       Pattern body (anything except unescaped /)
+                  (?:                                          #       Pattern body (a slash has to be escaped in it)
+                    [^\/\\,]                                   #         Any character except a slash and a comma
+                    |\\.                                       #         Escaped character
+                    |,(?!\s*(?:~\s*)?[\w-]+\s*=)               #         Comma, but not before another modifier with a value
+                  )+
                   \/                                           #       Closing slash
                   (?:                                          #       Optional replacement part
-                    (?:[^\/\\]|\\.)+                           #         Replacement body (anything except unescaped /)
+                    (?:                                        #         Replacement body (like the pattern body)
+                      [^\/\\,]
+                      |\\.
+                      |,(?!\s*(?:~\s*)?[\w-]+\s*=)
+                    )+
                     \/                                         #         Closing slash
                   )?
                   [dgimstuy]*                                  #       Optional flags (e.g., i, g, m), or the t option of hls
                                                                #       (not [a-z], because /page/item is a path)
                 )
-                |((?:\\.|[^,\\]|,(?!\s*~?\s*[\w-]))+?)         #     Group 5. Unquoted list (allows escaped commas with \,)
+                |(                                             #     Group 5. Unquoted list (allows escaped commas with \,)
+                  (?!\s)                                       #       Whitespace before the value is not a part of it
+                  (?:                                          #       One or more of:
+                    \\.                                        #         Escaped character
+                    |[^,\\\s]                                  #         Any character except a comma and whitespace
+                    |,(?!\s*~?\s*[\w-])                        #         Comma that is not followed by another modifier
+                    |\s++(?!$|,\s*~?\s*[\w-])                  #         Whitespace, but not at the end of the value
+                  )++
+                  |\s(?=$|,)                                   #       The last space if the value has only spaces
+                )
               )
             )?
             (?:\s*(?<!\\)(,)\s*(?=~?\s*[\w-])|\s*$)            # End of modifier: unescaped comma followed by another modifier, or end of string

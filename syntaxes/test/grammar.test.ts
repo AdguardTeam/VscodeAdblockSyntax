@@ -51,7 +51,8 @@ test('every repository entry exists and is used', async () => {
 });
 
 test('the regex of the options is the same in every cosmetic rule', async () => {
-    const { repository } = parse(await readFile(GRAMMAR_PATH, 'utf8'));
+    const source = await readFile(GRAMMAR_PATH, 'utf8');
+    const { repository } = parse(source);
     const copies: { name: string; regex: string }[] = [];
 
     for (const [name, { patterns = [] }] of Object.entries<any>(repository)) {
@@ -65,6 +66,7 @@ test('the regex of the options is the same in every cosmetic rule', async () => 
         }
     }
 
-    expect(copies.length).toBeGreaterThan(1);
+    // No rule with options is missing from the list
+    expect(copies).toHaveLength(source.split('#cosmeticRulesOptions').length - 1);
     expect(copies).toEqual(copies.map(({ name }) => ({ name, regex: copies[0].regex })));
 });

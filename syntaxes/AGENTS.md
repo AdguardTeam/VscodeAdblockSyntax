@@ -156,7 +156,11 @@ flowchart LR
   with a long text that does not match.
 - Do not write a lazy quantifier before `\s*`, e.g. `([^,]+?)\s*$`. The time
   grows with the square of the number of spaces inside the value. If the spaces
-  at the end are not a part of the value, use `([^,]*[^,\s])\s*$`.
+  at the end are not a part of the value, use `([^,]*[^,\s])\s*$`, or
+  `((?:\\.|[^,\\\s]|\s++(?!$|,))++)\s*$` if a comma can be escaped in the value.
+- Do not begin a regex with `\s*(?:a|b)`, because the regex engine tries it again
+  from every space. Use `(?:(?<!\s)\s*)?(?:a|b)`, which begins only at the first
+  space.
 - The regex for the options of cosmetic rules is in the grammar several times,
   because TextMate has no variables. Change every copy in the same way.
 - Put specific rules before general ones. If several rules match at the same

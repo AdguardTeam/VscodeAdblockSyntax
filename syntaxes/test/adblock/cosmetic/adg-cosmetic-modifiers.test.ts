@@ -227,6 +227,57 @@ describe('cosmetic rules modifiers', () => {
             ]);
         });
 
+        test('path before a domain pattern is not the beginning of a pattern', () => {
+            const regexp = ['text.adblock', 'string.regexp.adblock'];
+
+            expect(String.raw`[$path=/page,domain=/example[0-9]+\.com/]##banner`).toBeTokenizedProperly(
+                tokenizer,
+                [
+                    { fragment: '[', scopes: ['text.adblock', 'keyword.control.adblock'] },
+                    { fragment: '$', scopes: ['text.adblock', 'keyword.control.adblock'] },
+                    { fragment: 'path', scopes: ['text.adblock', 'keyword.other.adblock'] },
+                    { fragment: '=', scopes: ['text.adblock', 'keyword.operator.adblock'] },
+                    { fragment: '/page', scopes: ['text.adblock', 'string.unquoted.adblock'] },
+                    { fragment: ',', scopes: ['text.adblock', 'keyword.operator.adblock'] },
+                    { fragment: 'domain', scopes: ['text.adblock', 'keyword.other.adblock'] },
+                    { fragment: '=', scopes: ['text.adblock', 'keyword.operator.adblock'] },
+                    {
+                        fragment: '/',
+                        scopes: ['text.adblock', 'punctuation.definition.string.begin.regexp.adblock'],
+                    },
+                    { fragment: 'example[0-9]+', scopes: [...regexp, 'string.regexp.adblock'] },
+                    { fragment: '\\.', scopes: [...regexp, 'constant.character.escape.regexp'] },
+                    { fragment: 'com', scopes: [...regexp, 'string.regexp.adblock'] },
+                    {
+                        fragment: '/',
+                        scopes: ['text.adblock', 'punctuation.definition.string.end.regexp.adblock'],
+                    },
+                    { fragment: ']', scopes: ['text.adblock', 'keyword.control.adblock'] },
+                    { fragment: '##', scopes: ['text.adblock', 'keyword.control.adblock'] },
+                    { fragment: 'banner', scopes: ['text.adblock', 'entity.name.function.adblock'] },
+                ],
+            );
+        });
+
+        test('first word of a domain pattern is not the flags of a pattern in the options', () => {
+            const domain = String.raw`/example|ads[0-9]+\.com/`;
+
+            expect(`[$path=/page]${domain}##banner`).toBeTokenizedProperly(
+                tokenizer,
+                [
+                    { fragment: '[', scopes: ['text.adblock', 'keyword.control.adblock'] },
+                    { fragment: '$', scopes: ['text.adblock', 'keyword.control.adblock'] },
+                    { fragment: 'path', scopes: ['text.adblock', 'keyword.other.adblock'] },
+                    { fragment: '=', scopes: ['text.adblock', 'keyword.operator.adblock'] },
+                    { fragment: '/page', scopes: ['text.adblock', 'string.unquoted.adblock'] },
+                    { fragment: ']', scopes: ['text.adblock', 'keyword.control.adblock'] },
+                    { fragment: domain, scopes: ['text.adblock', 'string.unquoted.adblock'] },
+                    { fragment: '##', scopes: ['text.adblock', 'keyword.control.adblock'] },
+                    { fragment: 'banner', scopes: ['text.adblock', 'entity.name.function.adblock'] },
+                ],
+            );
+        });
+
         test.each(['/page/item', '/store/staples/storefront'])("path '%s' is not a pattern with flags", (path) => {
             expect(`[$path=${path}]example.com##banner`).toBeTokenizedProperly(
                 tokenizer,

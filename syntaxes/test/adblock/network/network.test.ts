@@ -677,6 +677,140 @@ describe('network rules', () => {
             );
         });
 
+        test('csp modifier with many spaces in its value', () => {
+            const value = `a${' '.repeat(3000)}b`;
+
+            expect(`$csp=${value}`).toBeTokenizedProperly(
+                tokenizer,
+                [
+                    { fragment: '$', scopes: ['text.adblock', 'keyword.control.adblock'] },
+                    { fragment: 'csp', scopes: ['text.adblock', 'keyword.other.adblock'] },
+                    { fragment: '=', scopes: ['text.adblock', 'keyword.operator.adblock'] },
+                    { fragment: value, scopes: ['text.adblock', 'string.unquoted.adblock'] },
+                ],
+            );
+        });
+
+        test('urlskip modifier with many spaces in its value', () => {
+            const spaces = ' '.repeat(3000);
+
+            // Only the rule for urlskip knows that the comma is a part of the regex
+            expect(`$urlskip=/a,b/${spaces}-base64`).toBeTokenizedProperly(
+                tokenizer,
+                [
+                    { fragment: '$', scopes: ['text.adblock', 'keyword.control.adblock'] },
+                    { fragment: 'urlskip', scopes: ['text.adblock', 'keyword.other.adblock'] },
+                    { fragment: '=', scopes: ['text.adblock', 'keyword.operator.adblock'] },
+                    {
+                        fragment: '/',
+                        scopes: ['text.adblock', 'punctuation.definition.string.begin.regexp.adblock'],
+                    },
+                    { fragment: 'a,b', scopes: ['text.adblock', 'string.regexp.adblock'] },
+                    {
+                        fragment: '/',
+                        scopes: ['text.adblock', 'punctuation.definition.string.end.regexp.adblock'],
+                    },
+                    { fragment: `${spaces}-base64`, scopes: ['text.adblock', 'string.unquoted.adblock'] },
+                ],
+            );
+        });
+
+        test('whitespace around the value of a modifier', () => {
+            expect('$csp= a b ,script').toBeTokenizedProperly(
+                tokenizer,
+                [
+                    { fragment: '$', scopes: ['text.adblock', 'keyword.control.adblock'] },
+                    { fragment: 'csp', scopes: ['text.adblock', 'keyword.other.adblock'] },
+                    { fragment: '=', scopes: ['text.adblock', 'keyword.operator.adblock'] },
+                    { fragment: ' ', scopes: ['text.adblock'] },
+                    { fragment: 'a b', scopes: ['text.adblock', 'string.unquoted.adblock'] },
+                    { fragment: ' ', scopes: ['text.adblock'] },
+                    { fragment: ',', scopes: ['text.adblock', 'keyword.operator.adblock'] },
+                    { fragment: 'script', scopes: ['text.adblock', 'keyword.other.adblock'] },
+                ],
+            );
+
+            // If there is nothing else, the last space is the value
+            expect('$csp= ,script').toBeTokenizedProperly(
+                tokenizer,
+                [
+                    { fragment: '$', scopes: ['text.adblock', 'keyword.control.adblock'] },
+                    { fragment: 'csp', scopes: ['text.adblock', 'keyword.other.adblock'] },
+                    { fragment: '=', scopes: ['text.adblock', 'keyword.operator.adblock'] },
+                    { fragment: ' ', scopes: ['text.adblock', 'string.unquoted.adblock'] },
+                    { fragment: ',', scopes: ['text.adblock', 'keyword.operator.adblock'] },
+                    { fragment: 'script', scopes: ['text.adblock', 'keyword.other.adblock'] },
+                ],
+            );
+        });
+
+        describe.each([
+            {
+                name: 'domain',
+                value: [
+                    { fragment: 'example.org', scopes: ['text.adblock', 'string.unquoted.adblock'] },
+                    { fragment: '|', scopes: ['text.adblock', 'keyword.operator.adblock'] },
+                    { fragment: 'example.com', scopes: ['text.adblock', 'string.unquoted.adblock'] },
+                ],
+            },
+            {
+                name: 'replace',
+                value: [
+                    { fragment: '/', scopes: ['text.adblock', 'keyword.operator.adblock'] },
+                    { fragment: 'a', scopes: ['text.adblock', 'string.regexp.adblock'] },
+                    { fragment: '/', scopes: ['text.adblock', 'keyword.operator.adblock'] },
+                    { fragment: 'b', scopes: ['text.adblock', 'string.unquoted.adblock'] },
+                    { fragment: '/', scopes: ['text.adblock', 'keyword.operator.adblock'] },
+                ],
+            },
+        ])('characters before the name of the $name modifier', ({ name, value }) => {
+            const valueText = value.map(({ fragment }) => fragment).join('');
+
+            test.each(['~', '~ ', ' '])("'%s' belongs to the name", (prefix) => {
+                expect(`$${prefix}${name}=${valueText}`).toBeTokenizedProperly(
+                    tokenizer,
+                    [
+                        { fragment: '$', scopes: ['text.adblock', 'keyword.control.adblock'] },
+                        { fragment: `${prefix}${name}`, scopes: ['text.adblock', 'keyword.other.adblock'] },
+                        { fragment: '=', scopes: ['text.adblock', 'keyword.operator.adblock'] },
+                        ...value,
+                    ],
+                );
+            });
+
+            test('whitespace after a comma does not belong to the name', () => {
+                expect(`$script, ${name}=${valueText}`).toBeTokenizedProperly(
+                    tokenizer,
+                    [
+                        { fragment: '$', scopes: ['text.adblock', 'keyword.control.adblock'] },
+                        { fragment: 'script', scopes: ['text.adblock', 'keyword.other.adblock'] },
+                        { fragment: ',', scopes: ['text.adblock', 'keyword.operator.adblock'] },
+                        { fragment: ' ', scopes: ['text.adblock'] },
+                        { fragment: name, scopes: ['text.adblock', 'keyword.other.adblock'] },
+                        { fragment: '=', scopes: ['text.adblock', 'keyword.operator.adblock'] },
+                        ...value,
+                    ],
+                );
+            });
+        });
+
+        // If the regex engine searches the name of the modifier again from every space, this line needs more than the
+        // 5 seconds that a test can have
+        test('many spaces before a modifier', () => {
+            const spaces = ' '.repeat(50000);
+
+            expect(`$script,${spaces}third-party`).toBeTokenizedProperly(
+                tokenizer,
+                [
+                    { fragment: '$', scopes: ['text.adblock', 'keyword.control.adblock'] },
+                    { fragment: 'script', scopes: ['text.adblock', 'keyword.other.adblock'] },
+                    { fragment: ',', scopes: ['text.adblock', 'keyword.operator.adblock'] },
+                    { fragment: spaces, scopes: ['text.adblock'] },
+                    { fragment: 'third-party', scopes: ['text.adblock', 'keyword.other.adblock'] },
+                ],
+            );
+        });
+
         test.each([
             ['removeparam', '/page/item'],
             ['header', 'location:/page/item'],
@@ -692,13 +826,47 @@ describe('network rules', () => {
             );
         });
 
-        test('hls modifier with a regex and an option', () => {
-            // https://adguard.com/kb/general/ad-filtering/create-own-filters/#hls-modifier
-            expect('$hls=/ad/t').toBeTokenizedProperly(
+        // The path is not the beginning of a regex that ends in the next modifier
+        describe.each(['/page', '/page/item'])("path '%s' before a modifier with a slash in its value", (path) => {
+            test.each([
+                { name: 'header', value: `location:${path}` },
+                { name: 'removeparam', value: path },
+            ])('in the $name modifier', ({ name, value }) => {
+                expect(`$${name}=${value},~path =/`).toBeTokenizedProperly(
+                    tokenizer,
+                    [
+                        { fragment: '$', scopes: ['text.adblock', 'keyword.control.adblock'] },
+                        { fragment: name, scopes: ['text.adblock', 'keyword.other.adblock'] },
+                        { fragment: '=', scopes: ['text.adblock', 'keyword.operator.adblock'] },
+                        { fragment: value, scopes: ['text.adblock', 'string.unquoted.adblock'] },
+                        { fragment: ',', scopes: ['text.adblock', 'keyword.operator.adblock'] },
+                        { fragment: '~path', scopes: ['text.adblock', 'keyword.other.adblock'] },
+                        { fragment: ' ', scopes: ['text.adblock'] },
+                        { fragment: '=', scopes: ['text.adblock', 'keyword.operator.adblock'] },
+                        { fragment: '/', scopes: ['text.adblock', 'string.unquoted.adblock'] },
+                    ],
+                );
+            });
+        });
+
+        test('comma in the replacement of a regex does not end the modifier', () => {
+            const rule = '$uritransform=/a/b,c/';
+            const fragments = tokenizer(rule).map(({ startIndex, endIndex }) => rule.slice(startIndex, endIndex));
+
+            expect(fragments).toEqual(['$', 'uritransform', '=', '/', 'a', '/', 'b,c', '/']);
+        });
+
+        test.each([
+            // Flag of a regex
+            { name: 'removeparam', letter: 'i', scopes: ['text.adblock', 'keyword.other.regexp.adblock'] },
+            // Option of the modifier: https://adguard.com/kb/general/ad-filtering/create-own-filters/#hls-modifier
+            { name: 'hls', letter: 't', scopes: ['text.adblock'] },
+        ])('letter $letter after the regex of the $name modifier', ({ name, letter, scopes }) => {
+            expect(`$${name}=/ad/${letter}`).toBeTokenizedProperly(
                 tokenizer,
                 [
                     { fragment: '$', scopes: ['text.adblock', 'keyword.control.adblock'] },
-                    { fragment: 'hls', scopes: ['text.adblock', 'keyword.other.adblock'] },
+                    { fragment: name, scopes: ['text.adblock', 'keyword.other.adblock'] },
                     { fragment: '=', scopes: ['text.adblock', 'keyword.operator.adblock'] },
                     {
                         fragment: '/',
@@ -709,7 +877,7 @@ describe('network rules', () => {
                         fragment: '/',
                         scopes: ['text.adblock', 'punctuation.definition.string.end.regexp.adblock'],
                     },
-                    { fragment: 't', scopes: ['text.adblock'] },
+                    { fragment: letter, scopes },
                 ],
             );
         });

@@ -115,12 +115,14 @@ You can also experiment with the grammar on the
 
 ## Troubleshooting
 
-- **All tests fail with a `YAMLParseError`**: the YAML source is incorrect. The
+- **Test files fail with a `YAMLParseError`**: the YAML source is incorrect. The
     message has the line.
-- **Some tests fail with "Invalid pattern"**: a regular expression is incorrect.
-    The grammar loads, so only the tests that use this expression fail, and they
-    log it. If no test uses it, nothing is logged, so add a test for every
-    expression that you change.
+- **Tests fail with "Invalid pattern"**: a regular expression is incorrect. The
+    grammar loads, so only the tests that reach this expression fail, and they log
+    it. The rules for a whole line, e.g. `cssRules`, are tried on every line, so
+    almost every test fails if one of them is incorrect. If no test reaches an
+    expression, nothing is logged, so add a test for every expression that you
+    change.
 - **Build fails with a YAML error**: the build validates the source and reports a
     located error (e.g. `file:line:col`); fix the YAML at that position.
 - **Highlighting looks wrong in the host**: rebuild the grammar and reload the
