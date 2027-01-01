@@ -50,6 +50,18 @@ describe('Preprocessor directive comments', () => {
                     { fragment: ')', scopes: [BASE_SCOPE, 'keyword.control.characters.parenthesis.close'] },
                 ],
             },
+            {
+                actual: '!#if adguard || ext_ublock',
+                expected: [
+                    { fragment: '!#if', scopes: [BASE_SCOPE, 'keyword.preprocessor.directive'] },
+                    { fragment: ' ', scopes: [BASE_SCOPE, 'keyword.other.delimiter.whitespace'] },
+                    { fragment: 'adguard', scopes: [BASE_SCOPE, 'constant.language.platform.name'] },
+                    { fragment: ' ', scopes: [BASE_SCOPE, 'keyword.other.delimiter.whitespace'] },
+                    { fragment: '||', scopes: [BASE_SCOPE, 'keyword.operator.logical.or'] },
+                    { fragment: ' ', scopes: [BASE_SCOPE, 'keyword.other.delimiter.whitespace'] },
+                    { fragment: 'ext_ublock', scopes: [BASE_SCOPE, 'constant.language.platform.name'] },
+                ],
+            },
             // complicated case
             {
                 actual: '!#if (adguard && !adguard_ext_safari)',
@@ -241,5 +253,49 @@ describe('Preprocessor directive comments', () => {
         });
     });
 
-    // TODO: add tests for !#include and for other unknown preprocessor directives
+    describe('!#include', () => {
+        test('valid', () => {
+            expect('!#include /sections/ads.txt').toBeTokenizedProperly(tokenizer, [
+                { fragment: '!#include', scopes: [BASE_SCOPE, 'keyword.preprocessor.directive'] },
+                { fragment: ' ', scopes: [BASE_SCOPE] },
+                { fragment: '/sections/ads.txt', scopes: [BASE_SCOPE, 'string.unquoted'] },
+            ]);
+        });
+
+        test('invalid: the file is missing', () => {
+            expect('!#include').toBeTokenizedProperly(tokenizer, [
+                { fragment: '!#include', scopes: [BASE_SCOPE, 'invalid.illegal.preprocessor'] },
+            ]);
+        });
+    });
+
+    test('unknown directive', () => {
+        expect('!#unknown value').toBeTokenizedProperly(tokenizer, [
+            { fragment: '!#unknown value', scopes: [BASE_SCOPE, 'invalid.illegal.preprocessor'] },
+        ]);
+    });
+});
+
+describe('Hints', () => {
+    test.each(['NOT_OPTIMIZED', 'NOT_VALIDATE'])('!+ %s', (hint) => {
+        expect(`!+ ${hint}`).toBeTokenizedProperly(tokenizer, [
+            { fragment: '!+', scopes: [BASE_SCOPE, 'keyword.preprocessor.hint'] },
+            { fragment: ' ', scopes: [BASE_SCOPE] },
+            { fragment: hint, scopes: [BASE_SCOPE, 'keyword.control.hint.name'] },
+        ]);
+    });
+
+    test.each(['PLATFORM', 'NOT_PLATFORM'])('!+ %s with parameters', (hint) => {
+        expect(`!+ ${hint}(windows, ext_chromium_mv3)`).toBeTokenizedProperly(tokenizer, [
+            { fragment: '!+', scopes: [BASE_SCOPE, 'keyword.preprocessor.hint'] },
+            { fragment: ' ', scopes: [BASE_SCOPE] },
+            { fragment: hint, scopes: [BASE_SCOPE, 'keyword.control.hint.name'] },
+            { fragment: '(', scopes: [BASE_SCOPE, 'keyword.control.characters'] },
+            { fragment: 'windows', scopes: [BASE_SCOPE, 'constant.language.platform.name'] },
+            { fragment: ',', scopes: [BASE_SCOPE, 'keyword.control.characters'] },
+            { fragment: ' ', scopes: [BASE_SCOPE] },
+            { fragment: 'ext_chromium_mv3', scopes: [BASE_SCOPE, 'constant.language.platform.name'] },
+            { fragment: ')', scopes: [BASE_SCOPE, 'keyword.control.characters'] },
+        ]);
+    });
 });

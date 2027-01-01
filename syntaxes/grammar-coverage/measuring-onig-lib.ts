@@ -126,7 +126,7 @@ export const createMeasuringOnigLib = (
             if (!regexesWithWarning.has(regex)) {
                 regexesWithWarning.add(regex);
                 getResults().warnings.push(
-                    `No branch data for some matches of the regex in line ${regex.line}, e.g. in `
+                    `${regex.place}: No branch data for some matches of the regex, e.g. in `
                     + `${JSON.stringify(search.text.content)}: ${getErrorMessage(error)}`,
                 );
             }

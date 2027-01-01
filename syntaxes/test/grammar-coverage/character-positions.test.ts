@@ -30,8 +30,8 @@ describe('source of each character', () => {
         ['single quotes', String.raw`match: 'a''\n' # comment`, ['a', "''", '\\', 'n']],
         [
             'double quotes',
-            String.raw`match: "a'\\d\"\/\t\u00e9" # comment`,
-            ['a', "'", String.raw`\\`, 'd', String.raw`\"`, String.raw`\/`, String.raw`\t`, String.raw`\u00e9`],
+            String.raw`match: "a'\\d\"\/\b\f\n\r\t\u00e9\u00C9" # comment`,
+            ['a', "'", '\\\\', 'd', '\\"', '\\/', '\\b', '\\f', '\\n', '\\r', '\\t', '\\u00e9', '\\u00C9'],
         ],
         ['characters with two UTF-16 units', 'match: "\u{1F6AB}\\ud83d\\udeab"', [
             '\ud83d',
@@ -50,9 +50,10 @@ describe('source of each character', () => {
             '\n    ',
             'c',
         ]],
-        ['block with a comment and with empty lines around it', 'match: |- # x\n\n  a\n \n\nname: x\n', ['\n  ', 'a']],
+        ['block with a comment and with empty lines around it', 'match: |- # x\n \n  a\n \n\nname: x\n', ['\n  ', 'a']],
         ['block that keeps the last line break', 'match: |\n  a\n\nname: x\n', ['a', '\n']],
         ['block with Windows line breaks', 'match: |-\r\n  a\r\n  b\r\nname: x\r\n', ['a', '\r\n  ', 'b']],
+        ['block that begins with a tab', 'match: |-\n  \ta\n    b\n', ['\t', 'a', '\n  ', ' ', ' ', 'b']],
         ['empty block', 'match: |-\nname: x\n', []],
     ])('%s', (_, source, expected) => {
         expect(cutCharacters(source)).toEqual(expected);

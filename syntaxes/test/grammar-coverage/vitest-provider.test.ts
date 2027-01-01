@@ -122,7 +122,7 @@ test('each warning is printed once', async () => {
 
     expect(await generateCoverage()).toEqual([0]);
     expect(warn.mock.calls).toEqual([
-        'No branch data for the regex in line 1: Unsupported or unclosed group at position 0',
+        'adblock.yaml-tmlanguage:1:27: No branch data for the regex: Unsupported or unclosed group at position 0',
         'first',
         'second',
     ].map((warning) => [`Coverage of the grammar: ${warning}`]));
@@ -138,7 +138,7 @@ test('an error in the grammar does not stop Vitest', async () => {
 
     expect(await generateCoverage()).toEqual([]);
     expect(consoleError.mock.calls).toEqual([
-        ['Coverage of the grammar: The coverage supports only a list here, see line 1 of the grammar'],
+        ['Coverage of the grammar: adblock.yaml-tmlanguage:1:11: The coverage supports only a list here'],
     ]);
     expect(process.exitCode).toBe(1);
 

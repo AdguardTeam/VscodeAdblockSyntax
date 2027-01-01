@@ -471,7 +471,7 @@ test.each([
 
     // One warning is enough for a regex
     expect(warnings).toEqual([
-        'No branch data for some matches of the regex in line 3, e.g. in "a bc\\n": '
+        'grammar.yaml:3:5: No branch data for some matches of the regex, e.g. in "a bc\\n": '
         + 'The instrumented copy of the regex finds another match',
     ]);
     expect(statements).toEqual({ 'match: a|b(c)?': 3 });
