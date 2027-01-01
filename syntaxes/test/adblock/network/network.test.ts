@@ -528,6 +528,21 @@ describe('network rules', () => {
                 ],
             );
 
+            // header modifier with an empty value
+            expect('*$script,header=via:').toBeTokenizedProperly(
+                tokenizer,
+                [
+                    { fragment: '*', scopes: ['text.adblock', 'keyword.other.adblock'] },
+                    { fragment: '$', scopes: ['text.adblock', 'keyword.control.adblock'] },
+                    { fragment: 'script', scopes: ['text.adblock', 'keyword.other.adblock'] },
+                    { fragment: ',', scopes: ['text.adblock', 'keyword.operator.adblock'] },
+                    { fragment: 'header', scopes: ['text.adblock', 'keyword.other.adblock'] },
+                    { fragment: '=', scopes: ['text.adblock', 'keyword.operator.adblock'] },
+                    { fragment: 'via', scopes: ['text.adblock', 'entity.name.tag.adblock'] },
+                    { fragment: ':', scopes: ['text.adblock', 'punctuation.separator.key-value.adblock'] },
+                ],
+            );
+
             // replace modifier with detailed tokenization test
             expect(String.raw`||example.org^$replace=/test/replacement/i`).toBeTokenizedProperly(
                 tokenizer,
@@ -640,6 +655,61 @@ describe('network rules', () => {
                     { fragment: 'urlskip', scopes: ['text.adblock', 'keyword.other.adblock'] },
                     { fragment: '=', scopes: ['text.adblock', 'keyword.operator.adblock'] },
                     { fragment: '?url -base64', scopes: ['text.adblock', 'string.unquoted.adblock'] },
+                ],
+            );
+        });
+
+        // If the matching time grows with the square of the number of spaces, the regex engine gives up, and the line
+        // has no colors
+        test('header modifier with many spaces in its value', () => {
+            const value = `1.1${' '.repeat(3000)}google`;
+
+            expect(`$header=via:${value}`).toBeTokenizedProperly(
+                tokenizer,
+                [
+                    { fragment: '$', scopes: ['text.adblock', 'keyword.control.adblock'] },
+                    { fragment: 'header', scopes: ['text.adblock', 'keyword.other.adblock'] },
+                    { fragment: '=', scopes: ['text.adblock', 'keyword.operator.adblock'] },
+                    { fragment: 'via', scopes: ['text.adblock', 'entity.name.tag.adblock'] },
+                    { fragment: ':', scopes: ['text.adblock', 'punctuation.separator.key-value.adblock'] },
+                    { fragment: value, scopes: ['text.adblock', 'string.unquoted.adblock'] },
+                ],
+            );
+        });
+
+        test.each([
+            ['removeparam', '/page/item'],
+            ['header', 'location:/page/item'],
+        ])("path is not a regex with flags in '%s=%s'", (name, value) => {
+            expect(`$${name}=${value}`).toBeTokenizedProperly(
+                tokenizer,
+                [
+                    { fragment: '$', scopes: ['text.adblock', 'keyword.control.adblock'] },
+                    { fragment: name, scopes: ['text.adblock', 'keyword.other.adblock'] },
+                    { fragment: '=', scopes: ['text.adblock', 'keyword.operator.adblock'] },
+                    { fragment: value, scopes: ['text.adblock', 'string.unquoted.adblock'] },
+                ],
+            );
+        });
+
+        test('hls modifier with a regex and an option', () => {
+            // https://adguard.com/kb/general/ad-filtering/create-own-filters/#hls-modifier
+            expect('$hls=/ad/t').toBeTokenizedProperly(
+                tokenizer,
+                [
+                    { fragment: '$', scopes: ['text.adblock', 'keyword.control.adblock'] },
+                    { fragment: 'hls', scopes: ['text.adblock', 'keyword.other.adblock'] },
+                    { fragment: '=', scopes: ['text.adblock', 'keyword.operator.adblock'] },
+                    {
+                        fragment: '/',
+                        scopes: ['text.adblock', 'punctuation.definition.string.begin.regexp.adblock'],
+                    },
+                    { fragment: 'ad', scopes: ['text.adblock', 'string.regexp.adblock'] },
+                    {
+                        fragment: '/',
+                        scopes: ['text.adblock', 'punctuation.definition.string.end.regexp.adblock'],
+                    },
+                    { fragment: 't', scopes: ['text.adblock'] },
                 ],
             );
         });

@@ -227,6 +227,23 @@ describe('cosmetic rules modifiers', () => {
             ]);
         });
 
+        test.each(['/page/item', '/store/staples/storefront'])("path '%s' is not a pattern with flags", (path) => {
+            expect(`[$path=${path}]example.com##banner`).toBeTokenizedProperly(
+                tokenizer,
+                [
+                    { fragment: '[', scopes: ['text.adblock', 'keyword.control.adblock'] },
+                    { fragment: '$', scopes: ['text.adblock', 'keyword.control.adblock'] },
+                    { fragment: 'path', scopes: ['text.adblock', 'keyword.other.adblock'] },
+                    { fragment: '=', scopes: ['text.adblock', 'keyword.operator.adblock'] },
+                    { fragment: path, scopes: ['text.adblock', 'string.unquoted.adblock'] },
+                    { fragment: ']', scopes: ['text.adblock', 'keyword.control.adblock'] },
+                    { fragment: 'example.com', scopes: ['text.adblock', 'string.unquoted.adblock'] },
+                    { fragment: '##', scopes: ['text.adblock', 'keyword.control.adblock'] },
+                    { fragment: 'banner', scopes: ['text.adblock', 'entity.name.function.adblock'] },
+                ],
+            );
+        });
+
         // If the matching time doubles with each pattern, the regex engine gives up, and the line has no colors
         test.each([
             ...BODIES,

@@ -17,6 +17,11 @@ import { formatGrammar } from '../utils/grammar-formatter';
 import { loadOnigLib } from '../utils/onig-lib';
 
 /**
+ * What the grammar does with the text of each capture group.
+ */
+type Captures = Record<string, { patterns?: { include?: string }[] }>;
+
+/**
  * Rule of the grammar that matches a text with one regex, or with a regex for its beginning and one for its end.
  */
 interface Rule {
@@ -28,7 +33,7 @@ interface Rule {
     /**
      * Content of the rule.
      */
-    rule: { match?: string; begin?: string; end?: string };
+    rule: { match?: string; begin?: string; end?: string; captures?: Captures; beginCaptures?: Captures };
 
     /**
      * Texts from the `# Example: …` comments above the rule.
@@ -100,6 +105,16 @@ const collectIncludes = (node: unknown, used: Set<string>): void => {
     });
 };
 
+/**
+ * Removes the comments and the whitespace from a regex in free-spacing mode. They are normal characters if they are
+ * escaped or in a character class, so they stay there.
+ *
+ * @param regex Regex with comments and whitespace.
+ *
+ * @returns Regex in one line.
+ */
+const removeLayout = (regex: string): string => regex.replace(/(\\.|\[(?:\\.|[^\]\\])+\])|#.*|\s+/g, '$1');
+
 test('the file is formatted', () => {
     expect(source, 'run `pnpm --filter @vscode-adblock-syntax/syntaxes format`').toBe(formatGrammar(source));
 });
@@ -110,6 +125,18 @@ test('every repository entry exists and is used', () => {
     collectIncludes(patterns, used);
 
     expect(Object.keys(repository).sort()).toEqual([...used].sort());
+});
+
+test('the regex of the options is the same in every cosmetic rule', () => {
+    const copies = rules
+        .filter(({ rule: { captures, beginCaptures } }) => (
+            (captures ?? beginCaptures)?.['1']?.patterns?.[0]?.include === '#cosmeticRulesOptions'
+        ))
+        // The options are before the domain list, which is the first (.*?)
+        .map(({ line, rule }) => ({ line, regex: removeLayout(rule.match ?? rule.begin!).split('(.*?)')[0] }));
+
+    expect(copies.length).toBeGreaterThan(1);
+    expect(copies).toEqual(copies.map(({ line }) => ({ line, regex: copies[0].regex })));
 });
 
 test('every rule has an example if its regex is in free-spacing mode', () => {

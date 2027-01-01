@@ -128,9 +128,12 @@ You can also experiment with the grammar on the
 
 ## Troubleshooting
 
-- **Tests fail to load the grammar**: the YAML source or one of its regular
-    expressions is incorrect. The tests log the incorrect one ("Invalid
-    pattern"). They do not use the compiled `out/adblock.plist`.
+- **All tests fail with a `YAMLParseError`**: the YAML source is incorrect. The
+    message has the line.
+- **Some tests fail with "Invalid pattern"**: a regular expression is incorrect.
+    The grammar loads, so only the tests that use this expression fail, and they
+    log it. If no test uses it, nothing is logged, so add a test for every
+    expression that you change.
 - **Build fails with a YAML error**: the build validates the source and reports a
     located error (e.g. `file:line:col`); fix the YAML at that position.
 - **Highlighting looks wrong in the host**: rebuild the grammar and reload the

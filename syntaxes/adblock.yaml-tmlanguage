@@ -960,7 +960,7 @@ repository:
             (/)                    # Group 6. Opening slash
             (.+?)                  # Group 7. Regex pattern
             (?<!\\)(/)             # Group 8. Closing slash (not escaped)
-            ([a-z]*)               # Group 9. Flags
+            ([dgimsuy]*)           # Group 9. Flags (not [a-z], because /page/item is a path)
             (?:                    # End of the modifier:
                 \s*(?<!\\)(,)      #   Group 10. Comma that is not escaped
                 \s*(?=~?\s*[\w-])  #   and is followed by another modifier
@@ -1005,7 +1005,7 @@ repository:
             (?:                    # Value (optional)
               (:)                  #   Group 4. Colon
               (~?)                 #   Group 5. Negation (optional)
-              ([^,/]+?)            #   Group 6. Literal value without slashes and commas
+              ([^,/]*[^,/\s])?     #   Group 6. Literal value without slashes, commas, and spaces at its end
             )?
             (?:                    # End of the modifier:
                 \s*(?<!\\)(,)      #   Group 7. Comma that is not escaped
@@ -1175,6 +1175,8 @@ repository:
       # Example: third-party
       # Example: csp=script-src 'self'
       # Example: path=/page[0-9]+/
+      # Example: path=/page/item
+      # Example: hls=/ad/t
       # Example: removeparam="a"
       # Example: permissions=geolocation=()\, camera=()
       - match: |-
@@ -1199,7 +1201,7 @@ repository:
                       (?:[^\/\\]|\\.)+      #         Text of the replacement, a / must be escaped in it
                       \/                    #         Closing slash
                     )?
-                    [a-z]*                  #       Flags
+                    [dgimstuy]*             #       Flags, or the t option of hls (not [a-z]: /page/item is a path)
                   )
                 | (                         #     Group 5. Any other value
                     (?:                     #       One or more of:

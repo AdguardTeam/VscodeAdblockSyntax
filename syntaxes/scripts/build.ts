@@ -24,6 +24,8 @@ const DEST_GRAMMAR_PATH = join(OUT_FOLDER, DEST_GRAMMAR_FILENAME);
 
 const args = process.argv.slice(2);
 
+const isWatchMode = args.includes('--watch') || args.includes('-w');
+
 const isProduction = process.env.NODE_ENV === 'production';
 
 /**
@@ -68,6 +70,11 @@ async function build() {
         } else {
             console.error(`[error] ${getErrorMessage(error)}`);
         }
+
+        // In watch mode, the next change of the grammar can fix the error
+        if (!isWatchMode) {
+            process.exitCode = 1;
+        }
     }
 
     // eslint-disable-next-line no-console
@@ -75,7 +82,7 @@ async function build() {
 }
 
 (async () => {
-    if (args.includes('--watch') || args.includes('-w')) {
+    if (isWatchMode) {
         await build();
 
         chokidar.watch(SOURCE_GRAMMAR_PATH).on('change', async () => {

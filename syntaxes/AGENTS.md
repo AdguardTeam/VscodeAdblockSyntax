@@ -161,6 +161,11 @@ flowchart LR
   regex engine gives up, and the line loses its colors. Use a possessive
   quantifier (`[^()]++`), or make the alternatives exclusive, and add a test
   with a long text that does not match.
+- Do not write a lazy quantifier before `\s*`, e.g. `([^,]+?)\s*$`. The time
+  grows with the square of the number of spaces inside the value. If the spaces
+  at the end are not a part of the value, use `([^,]*[^,\s])\s*$`.
+- The regex for the options of cosmetic rules is in the grammar several times,
+  because TextMate has no variables. Change every copy in the same way.
 - Put specific rules before general ones. If several rules match at the same
   position, the first one wins, so a rule after a more general one is never used.
 
@@ -187,7 +192,7 @@ This is what a rule looks like:
           | [^\/\\]  #     Any other character except a slash
         )+
         \/           #   Closing slash
-        [a-z]*       #   Flags
+        [dgimsuy]*   #   Flags
       )
       (?:            # Modifiers (optional)
         (\$)         #   Group 2. Modifier separator
@@ -233,7 +238,8 @@ This is what a rule looks like:
   `expect-tokenization` matcher in
   [test/setup/custom-matchers](test/setup/custom-matchers).
 - [test/grammar.test.ts](test/grammar.test.ts) checks the grammar file: every
-  repository entry is used, the file is formatted, and every regex matches the
+  repository entry is used, the copies of the regex for the options of cosmetic
+  rules are the same, the file is formatted, and every regex matches the
   examples in the comments above it.
 - The tests convert the YAML source in memory, so they do not need a built
   grammar.

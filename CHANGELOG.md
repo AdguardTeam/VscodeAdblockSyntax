@@ -64,6 +64,9 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   a parenthesis is not closed in the selector of an HTML filtering rule, or the value of `$urlskip` is incorrect.
 - Highlighting of HTML filtering rules if a parenthesis is not closed in the text of `:contains()`.
 - Highlighting of the options of CSS rules if a regular expression in them has a closing square bracket.
+- Highlighting of cosmetic rules that have a path in the options, and a regular expression
+  with a closing square bracket in the domain list, e.g. `[$path=/page]/example[0-9]+\.com/##banner`.
+- Paths highlighted as a regular expression with flags, e.g. `[$path=/page/item]example.com##banner`.
 - Highlighting of the comma after the value of `$replace`, and of the space after the value of `$header`.
 - Highlighting of lookbehinds, named groups, word boundaries, and back references in regular expressions.
 
