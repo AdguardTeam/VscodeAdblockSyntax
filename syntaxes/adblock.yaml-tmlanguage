@@ -168,8 +168,13 @@ repository:
             (                                                # Group 1. Cosmetic rule options (optional)
               \[                                             #   Opening bracket
                 (?:                                          #   One or more of:
-                  \/(?:\\.|[^\/\\])*\/[a-z]*                 #     Regex pattern (handles ] inside regex like /[class]/)
-                  |[^\]]                                     #     OR any character except closing bracket
+                  (?<=[=|~\s])\/(?:\\.|[^\/\\])*\/           #     Regex pattern (handles ] inside regex like /[class]/),
+                  (?=[dgimsuy]*\s*[|,\]])                    #     which is a whole value of the option
+                  |(?!                                       #     OR any character except closing bracket, but not the
+                    (?<=[=|~\s])\/(?:\\[^\]]|[^\/\\\]])*\/   #     beginning of a regex pattern that has no ]: matching it
+                    [dgimsuy]*\s*[|,\]]                      #     in two ways would double the time with each pattern
+                  )
+                  [^\]]
                 )+
               \]                                             #   Closing bracket
             )?
@@ -204,7 +209,26 @@ repository:
 
   cssRules:
     patterns:
-      - match: "^(\\[.+?\\])?(.*?)(#@?\\$\\??#)(.+)$"
+      - match: |-
+          (?x)
+            ^                                                # Start of the line
+            (                                                # Group 1. Cosmetic rule options (optional)
+              \[                                             #   Opening bracket
+                (?:                                          #   One or more of:
+                  (?<=[=|~\s])\/(?:\\.|[^\/\\])*\/           #     Regex pattern (handles ] inside regex like /[class]/),
+                  (?=[dgimsuy]*\s*[|,\]])                    #     which is a whole value of the option
+                  |(?!                                       #     OR any character except closing bracket, but not the
+                    (?<=[=|~\s])\/(?:\\[^\]]|[^\/\\\]])*\/   #     beginning of a regex pattern that has no ]: matching it
+                    [dgimsuy]*\s*[|,\]]                      #     in two ways would double the time with each pattern
+                  )
+                  [^\]]
+                )+
+              \]                                             #   Closing bracket
+            )?
+            (.*?)                                            # Group 2. Domain list
+            (\#@?\$\??\#)                                    # Group 3. Cosmetic rule separator
+            (.+)                                             # Group 4. CSS style
+            $                                                # End of the line
         captures:
           "1":
             patterns:
@@ -226,8 +250,13 @@ repository:
             (                                                # Group 1. Cosmetic rule options (optional)
               \[                                             #   Opening bracket
                 (?:                                          #   One or more of:
-                  \/(?:\\.|[^\/\\])*\/[a-z]*                 #     Regex pattern (handles ] inside regex like /[class]/)
-                  |[^\]]                                     #     OR any character except closing bracket
+                  (?<=[=|~\s])\/(?:\\.|[^\/\\])*\/           #     Regex pattern (handles ] inside regex like /[class]/),
+                  (?=[dgimsuy]*\s*[|,\]])                    #     which is a whole value of the option
+                  |(?!                                       #     OR any character except closing bracket, but not the
+                    (?<=[=|~\s])\/(?:\\[^\]]|[^\/\\\]])*\/   #     beginning of a regex pattern that has no ]: matching it
+                    [dgimsuy]*\s*[|,\]]                      #     in two ways would double the time with each pattern
+                  )
+                  [^\]]
                 )+
               \]                                             #   Closing bracket
             )?
@@ -261,8 +290,13 @@ repository:
             (                                                # Group 1. Cosmetic rule options (optional)
               \[                                             #   Opening bracket
                 (?:                                          #   One or more of:
-                  \/(?:\\.|[^\/\\])*\/[a-z]*                 #     Regex pattern (handles ] inside regex like /[class]/)
-                  |[^\]]                                     #     OR any character except closing bracket
+                  (?<=[=|~\s])\/(?:\\.|[^\/\\])*\/           #     Regex pattern (handles ] inside regex like /[class]/),
+                  (?=[dgimsuy]*\s*[|,\]])                    #     which is a whole value of the option
+                  |(?!                                       #     OR any character except closing bracket, but not the
+                    (?<=[=|~\s])\/(?:\\[^\]]|[^\/\\\]])*\/   #     beginning of a regex pattern that has no ]: matching it
+                    [dgimsuy]*\s*[|,\]]                      #     in two ways would double the time with each pattern
+                  )
+                  [^\]]
                 )+
               \]                                             #   Closing bracket
             )?
@@ -270,7 +304,7 @@ repository:
             (\#@%\#)                                         # Group 3. Cosmetic rule marker
             (\/\/scriptlet)                                  # Group 4. Scriptlet marker
             (\()                                             # Group 5. Opening parenthesis
-            (.*)?                                            # Group 6. Arguments
+            (.*)                                             # Group 6. Arguments
             (\))                                             # Group 7. Closing parenthesis
             \s*                                              # Optional trailing whitespace
             $                                                # End of the line
@@ -302,8 +336,13 @@ repository:
             (                                                # Group 1. Cosmetic rule options (optional)
               \[                                             #   Opening bracket
                 (?:                                          #   One or more of:
-                  \/(?:\\.|[^\/\\])*\/[a-z]*                 #     Regex pattern (handles ] inside regex like /[class]/)
-                  |[^\]]                                     #     OR any character except closing bracket
+                  (?<=[=|~\s])\/(?:\\.|[^\/\\])*\/           #     Regex pattern (handles ] inside regex like /[class]/),
+                  (?=[dgimsuy]*\s*[|,\]])                    #     which is a whole value of the option
+                  |(?!                                       #     OR any character except closing bracket, but not the
+                    (?<=[=|~\s])\/(?:\\[^\]]|[^\/\\\]])*\/   #     beginning of a regex pattern that has no ]: matching it
+                    [dgimsuy]*\s*[|,\]]                      #     in two ways would double the time with each pattern
+                  )
+                  [^\]]
                 )+
               \]                                             #   Closing bracket
             )?
@@ -362,7 +401,24 @@ repository:
     patterns:
       # Do not confuse with #%#//scriptlet, so we use a negative lookahead
       # to make sure the separator is not followed by //scriptlet
-      - begin: ^(\[(?:\/(?:\\.|[^\/\\])*\/[a-z]*|[^\]])+\])?(.*?)(#@?%#(?!\/\/scriptlet))
+      - begin: |-
+          (?x)
+            ^                                                # Start of the line
+            (                                                # Group 1. Cosmetic rule options (optional)
+              \[                                             #   Opening bracket
+                (?:                                          #   One or more of:
+                  (?<=[=|~\s])\/(?:\\.|[^\/\\])*\/           #     Regex pattern (handles ] inside regex like /[class]/),
+                  (?=[dgimsuy]*\s*[|,\]])                    #     which is a whole value of the option
+                  |(?!                                       #     OR any character except closing bracket, but not the
+                    (?<=[=|~\s])\/(?:\\[^\]]|[^\/\\\]])*\/   #     beginning of a regex pattern that has no ]: matching it
+                    [dgimsuy]*\s*[|,\]]                      #     in two ways would double the time with each pattern
+                  )
+                  [^\]]
+                )+
+              \]                                             #   Closing bracket
+            )?
+            (.*?)                                            # Group 2. Domain list
+            (\#@?%\#(?!\/\/scriptlet))                       # Group 3. Cosmetic rule separator
         beginCaptures:
           "1":
             patterns:
@@ -441,7 +497,7 @@ repository:
         beginCaptures:
           "1":
             name: punctuation.definition.string.begin.regexp.adblock
-        end: "((?<!\\\\)/)([dgimsuy]*)?"
+        end: "((?<!\\\\)/)([dgimsuy]*)"
         endCaptures:
           "1":
             name: punctuation.definition.string.end.regexp.adblock
@@ -456,8 +512,16 @@ repository:
       # Character classes
       - name: constant.other.character-class.set.regexp
         match: "\\\\[wWsSdDpP]"
+
+      # Word boundaries and back references (they must come before the escapes)
+      - name: keyword.control.anchor.regexp
+        match: "\\\\[bB]"
+      - name: keyword.other.back-reference.regexp
+        match: "\\\\[1-9]\\d*"
+
+      # Escapes
       - name: constant.character.escape.regexp
-        match: "\\\\[bBnrtfv0]"
+        match: "\\\\[nrtfv0]"
       - name: constant.character.escape.regexp
         match: "\\\\x[0-9A-Fa-f]{2}"
       - name: constant.character.escape.regexp
@@ -483,7 +547,7 @@ repository:
           - match: "[^\\]]"
 
       # Groups and captures
-      - begin: "(\\()(\\?[:=!<]|\\?<[=!]|\\?P?<[^>]+>)?"
+      - begin: "(\\()(\\?<[=!]|\\?P?<[^>]+>|\\?[:=!<])?"
         beginCaptures:
           "1":
             name: punctuation.definition.group.regexp
@@ -506,55 +570,9 @@ repository:
       - name: keyword.operator.quantifier.regexp
         match: "\\{\\d+(,\\d*)?\\}\\??"
 
-      # Anchors and boundaries
+      # Anchors
       - name: keyword.control.anchor.regexp
         match: "\\^|\\$"
-      - name: keyword.control.anchor.regexp
-        match: "\\\\[bB]"
-
-      # Backreferences
-      - name: keyword.other.back-reference.regexp
-        match: "\\\\[1-9]\\d*"
-
-  headerValue:
-    patterns:
-      # Header name with regex value: name:/pattern/flags or name:~/pattern/flags
-      - match: ([\w-]+)(:)(~?)(/.+?(?<!\\)/[a-z]*)
-        captures:
-          "1":
-            name: entity.name.tag.adblock
-          "2":
-            name: punctuation.separator.key-value.adblock
-          "3":
-            name: keyword.operator.logical.adblock
-          "4":
-            patterns:
-              - match: (/)(.+?(?<!\\))(/)([a-z]*)
-                captures:
-                  "1":
-                    name: punctuation.definition.string.begin.regexp.adblock
-                  "2":
-                    name: string.regexp.adblock
-                  "3":
-                    name: punctuation.definition.string.end.regexp.adblock
-                  "4":
-                    name: keyword.other.regexp.adblock
-      # Header name with literal value: name:value or name:~value
-      - match: ([\w-]+)(:)(~?)([^/]+)
-        captures:
-          "1":
-            name: entity.name.tag.adblock
-          "2":
-            name: punctuation.separator.key-value.adblock
-          "3":
-            name: keyword.operator.logical.adblock
-          "4":
-            name: string.unquoted.adblock
-      # Just header name: name
-      - match: ([\w-]+)
-        captures:
-          "1":
-            name: entity.name.tag.adblock
 
   urlskipValue:
     patterns:
@@ -570,7 +588,7 @@ repository:
         beginCaptures:
           "1":
             name: keyword.operator.adblock
-        end: "((?<!\\\\)/)([igmsuy]*)?"
+        end: "((?<!\\\\)/)([igmsuy]*)"
         endCaptures:
           "1":
             name: keyword.operator.adblock
@@ -631,7 +649,11 @@ repository:
       # https://github.com/gorhill/uBlock/wiki/Static-filter-syntax#header
       - match: |-
           (?x)
-            (~?\s*header)                         # Group 1. header modifier name
+            (                                     # Group 1. Modifier name
+              (?:~\s*|(?<!\s)\s*)?                #   Optional negation or whitespace, only from its first space
+                                                  #   (trying every space is slow)
+              header
+            )
             \s*                                   #   Optional whitespace before =
             (=)                                   #   Group 2. Assignment operator
             \s*                                   #   Optional whitespace after =
@@ -639,9 +661,16 @@ repository:
             (:)                                   #   Group 4. Colon
             (~?)                                  #   Group 5. Optional negation
             (/)                                   #   Group 6. Opening slash
-            (.+?)                                 #   Group 7. Regex content
-            (?<!\\)(/)                            #   Group 8. Closing slash (not escaped)
-            ([a-z]*)                              #   Group 9. Flags
+            (                                     #   Group 7. Regex content (a slash has to be escaped in it)
+              (?:                                 #     One or more of:
+                \[(?:[^\]\\]|\\.)*+\]             #       Character class (a slash does not have to be escaped in it)
+                |[^\[\/\\,]                       #       Any character except an opening bracket, a slash and a comma
+                |\\.                              #       Escaped character
+                |,(?!\s*(?:~\s*)?[\w-]+\s*=)      #       Comma, but not before another modifier with a value
+              )+
+            )
+            (/)                                   #   Group 8. Closing slash
+            ([dgimsuy]*)                          #   Group 9. Flags (not [a-z], because /page/item is a path)
             (?:\s*(?<!\\)(,)\s*(?=~?\s*[\w-])|\s*$)  #   End: unescaped comma followed by modifier, or end
         captures:
           "1":
@@ -671,7 +700,11 @@ repository:
       # Special case for header modifier with literal value or no value
       - match: |-
           (?x)
-            (~?\s*header)                         # Group 1. header modifier name
+            (                                     # Group 1. Modifier name
+              (?:~\s*|(?<!\s)\s*)?                #   Optional negation or whitespace, only from its first space
+                                                  #   (trying every space is slow)
+              header
+            )
             \s*                                   #   Optional whitespace before =
             (=)                                   #   Group 2. Assignment operator
             \s*                                   #   Optional whitespace after =
@@ -679,7 +712,7 @@ repository:
             (?:
               (:)                                 #   Group 4. Colon (optional)
               (~?)                                #   Group 5. Optional negation
-              ([^,/]+)                            #   Group 6. Literal value (not starting with /)
+              ([^,/]*[^,/\s])?                    #   Group 6. Literal value (it has no /, and no space at its end)
             )?
             (?:\s*(?<!\\)(,)\s*(?=~?\s*[\w-])|\s*$)  #   End: unescaped comma followed by modifier, or end
         captures:
@@ -704,7 +737,11 @@ repository:
       # ~ and | are operators, simple values are strings, /.../ is regexp
       - begin: |-
           (?x)
-            (~?\s*(?:domain|to|from|app|denyallow))   # Group 1. Modifier name
+            (                                         # Group 1. Modifier name
+              (?:~\s*|(?<!\s)\s*)?                    #   Optional negation or whitespace, only from its first space
+                                                      #   (trying every space is slow)
+              (?:domain|to|from|app|denyallow)
+            )
             \s*                                       #   Optional whitespace before =
             (=)                                       #   Group 2. Assignment operator
             \s*                                       #   Optional whitespace after =
@@ -738,8 +775,6 @@ repository:
               - include: "#regexp"
               - match: '[^/\\]+'
                 name: string.regexp.adblock
-              - match: '\\.'
-                name: string.regexp.adblock
           # Simple domain/value (not starting with / or special chars)
           - match: "[^~|/,\\s]+"
             name: string.unquoted.adblock
@@ -749,7 +784,11 @@ repository:
       # https://adguard.com/kb/general/ad-filtering/create-own-filters/#urltransform-modifier
       - match: |-
           (?x)
-            (~?\s*(?:replace|urltransform))       # Group 1. replace modifier name
+            (                                     # Group 1. replace modifier name
+              (?:~\s*|(?<!\s)\s*)?                #   Optional negation or whitespace, only from its first space
+                                                  #   (trying every space is slow)
+              (?:replace|urltransform)
+            )
             \s*                                   #   Optional whitespace before =
             (=)                                   #   Group 2. Assignment operator
             \s*                                   #   Optional whitespace after =
@@ -771,21 +810,25 @@ repository:
             patterns:
               - include: "#replaceValue"
             # name: string.unquoted.adblock
-          "4":
+          "8":
             name: keyword.operator.adblock
 
       # Special case for urlskip modifier (allows regex with commas and multiple directives)
       # https://github.com/gorhill/uBlock/wiki/Static-filter-syntax#urlskip
       - match: |-
           (?x)
-            (~?\s*urlskip)                        # Group 1. urlskip modifier name
+            (                                     # Group 1. Modifier name
+              (?:~\s*|(?<!\s)\s*)?                #   Optional negation or whitespace, only from its first space
+                                                  #   (trying every space is slow)
+              urlskip
+            )
             \s*                                   #   Optional whitespace before =
             (=)                                   #   Group 2. Assignment operator
-            \s*                                   #   Optional whitespace after =
+            \s*+                                  #   Optional whitespace after = (see the note about ++ below)
             (                                     #   Group 3. urlskip value (space-separated directives)
               (?:
                 \/(?:[^\/\\]|\\.)+\/              #     Regex directive: /pattern/
-                |\?[\w-]+                         #     Parameter extraction: ?name
+                |\?[\w-]++                        #     Parameter extraction: ?name (++ takes the whole name)
                 |&\d+                             #     Position extraction: &1
                 |\#                               #     Hash extraction: #
                 |\+https:?                        #     Protocol prepend: +https or +https:
@@ -795,8 +838,8 @@ repository:
                   |uricomponent
                   |blocked
                 )                                 # Transformation directives
-                |\s+                              #     Whitespace between directives
-              )+?
+                |\s++(?!$|,\s*~?\s*[\w-])         #     Whitespace between directives (not at the end of the value)
+              )++
             )
             (?:\s*(?<!\\)(,)\s*(?=~?\s*[\w-])|\s*$)  #   End: unescaped comma followed by modifier, or end
         captures:
@@ -822,15 +865,33 @@ repository:
                 ((?:'(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*"))   #     Group 3. Quoted string (single or double quotes)
                 |(                                             #     Group 4. Regex (e.g., /pattern/flags or /pattern/replacement/flags)
                   \/                                           #       Opening slash
-                  (?:[^\/\\]|\\.)+                             #       Pattern body (anything except unescaped /)
+                  (?:                                          #       Pattern body (a slash has to be escaped in it)
+                    [^\/\\,]                                   #         Any character except a slash and a comma
+                    |\\.                                       #         Escaped character
+                    |,(?!\s*(?:~\s*)?[\w-]+\s*=)               #         Comma, but not before another modifier with a value
+                  )+
                   \/                                           #       Closing slash
                   (?:                                          #       Optional replacement part
-                    (?:[^\/\\]|\\.)+                           #         Replacement body (anything except unescaped /)
+                    (?:                                        #         Replacement body (like the pattern body)
+                      [^\/\\,]
+                      |\\.
+                      |,(?!\s*(?:~\s*)?[\w-]+\s*=)
+                    )+
                     \/                                         #         Closing slash
                   )?
-                  [a-z]*                                       #       Optional flags (e.g., i, g, m)
+                  [dgimstuy]*                                  #       Optional flags (e.g., i, g, m), or the t option of hls
+                                                               #       (not [a-z], because /page/item is a path)
                 )
-                |((?:\\.|[^,\\]|,(?!\s*~?\s*[\w-]))+?)         #     Group 5. Unquoted list (allows escaped commas with \,)
+                |(                                             #     Group 5. Unquoted list (allows escaped commas with \,)
+                  (?!\s)                                       #       Whitespace before the value is not a part of it
+                  (?:                                          #       One or more of:
+                    \\.                                        #         Escaped character
+                    |[^,\\\s]                                  #         Any character except a comma and whitespace
+                    |,(?!\s*~?\s*[\w-])                        #         Comma that is not followed by another modifier
+                    |\s++(?!$|,\s*~?\s*[\w-])                  #         Whitespace, but not at the end of the value
+                  )++
+                  |\s(?=$|,)                                   #       The last space if the value has only spaces
+                )
               )
             )?
             (?:\s*(?<!\\)(,)\s*(?=~?\s*[\w-])|\s*$)            # End of modifier: unescaped comma followed by another modifier, or end of string
@@ -859,7 +920,6 @@ repository:
           (\$)   #   Group 2. Modifier separator
           \s*    #   Optional whitespace
           (.*)   #   Group 3. Modifier list
-          \s*    #   Optional whitespace
         (\])     # Group 4. Closing bracket
     captures:
       "1":
@@ -896,12 +956,10 @@ repository:
             name: string.quoted.adblock
           "2":
             name: keyword.operator.adblock
-      - name: invalid.illegal.adblock
-        match: ".*"
 
   cssStyle:
     patterns:
-      - match: "(@media[\\s]+[^\\{]*)(\\{)([\\s]*[^\\{]*)(\\{)([\\s]*[^\\}]*)(\\})[\\s]*(\\})"
+      - match: "(@media\\s[^{]*)(\\{)([^{]*)(\\{)([^}]*)(\\})\\s*(\\})"
         captures:
           "1":
             name: entity.name.function.adblock
@@ -917,7 +975,7 @@ repository:
             name: punctuation.section.adblock
           "7":
             name: punctuation.section.adblock
-      - match: "([^{}]+)\\s*((\\{)(.+?)(\\}))"
+      - match: "([^{}]+)((\\{)(.+?)(\\}))"
         captures:
           "1":
             name: entity.name.function.adblock
@@ -1093,15 +1151,15 @@ repository:
                 )
                 |(                    #     Group 13: unquoted value
                   (?:                 #       Nested parentheses allowed up to 3 levels
-                    [^()]+            #       TODO: This can be improved to allow any level of nesting with recursion,
+                    [^()]++           #       TODO: This can be improved to allow any level of nesting with recursion,
                     |                 #       but to do so, the whole selector logic would need to be rewritten with begin/end.
                     \(
-                      (?:
-                        [^()]+
+                      (?:             #       Note: ++ is important here, because with + the matching time doubles with
+                        [^()]++       #       each character if a closing parenthesis is missing.
                         |
                         \(
                           (?:
-                            [^()]+
+                            [^()]++
                             |
                             \(
                               [^()]+
@@ -1111,8 +1169,10 @@ repository:
                       )*
                     \)
                   )*
+                  |(?<=:contains\(|:-abp-contains\(|:has-text\()
+                    .*                #       OR text, in which the parentheses do not have to be closed
                 )
-              )?
+              )
               (\))                    #   Group 14: Closing parenthesis
             )?
         captures:
@@ -1189,56 +1249,4 @@ repository:
           "3":
             name: punctuation.definition.adblock
       - name: invalid.illegal.domain-list
-        match: ".*"
-
-  domainListPipeSeparated:
-    patterns:
-      - match: "(~?)([^|]+)(\\|?)"
-        captures:
-          "1":
-            name: keyword.other.adblock
-          "2":
-            name: string.unquoted.adblock
-          "3":
-            name: punctuation.definition.adblock
-      - name: invalid.illegal.domain-list
-        match: ".*"
-
-  appListPipeSeparated:
-    patterns:
-      - match: "((~?)([a-zA-Z0-9.-_]+)(\\|?))"
-        captures:
-          "2":
-            name: keyword.other.adblock
-          "3":
-            name: string.unquoted.adblock
-          "4":
-            name: punctuation.definition.adblock
-      - name: invalid.illegal.app-list
-        match: ".*"
-
-  dnsTypesPipeSeparated:
-    patterns:
-      - match: "((~?)([a-zA-Z0-9.-_]+)(\\|?))"
-        captures:
-          "2":
-            name: keyword.other.adblock
-          "3":
-            name: string.unquoted.adblock
-          "4":
-            name: punctuation.definition.adblock
-      - name: invalid.illegal.app-list
-        match: ".*"
-
-  dnsClientsPipeSeparated:
-    patterns:
-      - match: "((~?)([^|]+)(\\|?))"
-        captures:
-          "2":
-            name: keyword.other.adblock
-          "3":
-            name: string.unquoted.adblock
-          "4":
-            name: punctuation.definition.adblock
-      - name: invalid.illegal.app-list
         match: ".*"

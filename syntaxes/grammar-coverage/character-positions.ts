@@ -5,7 +5,7 @@
  * because the file can also contain indentation, escaped characters and doubled quotes.
  */
 
-import { type Scalar } from 'yaml';
+import { Scalar } from 'yaml';
 
 /**
  * Decodes the source of one character.
@@ -42,12 +42,12 @@ export const getCharacterPositions = (source: string, string: Scalar<string>): n
     let [start, end] = range!;
     let character = /[^]/g;
 
-    if (type === 'QUOTE_SINGLE' || type === 'QUOTE_DOUBLE') {
+    if (type === Scalar.QUOTE_SINGLE || type === Scalar.QUOTE_DOUBLE) {
         start += 1;
         end -= 1;
-        character = type === 'QUOTE_SINGLE' ? /''|[^]/g : /\\(?:["\\/bfnrt]|u[\da-fA-F]{4})|[^]/g;
-    } else if (type === 'BLOCK_LITERAL') {
-        const [, indentation] = source.slice(start, end).match(/\n( *)\S/) ?? ['', ''];
+        character = type === Scalar.QUOTE_SINGLE ? /''|[^]/g : /\\(?:["\\/bfnrt]|u[\da-fA-F]{4})|[^]/g;
+    } else if (type === Scalar.BLOCK_LITERAL) {
+        const [, indentation] = source.slice(start, end).match(/\n( *)[^ \r\n]/) ?? ['', ''];
 
         start = source.indexOf('\n', start);
         character = new RegExp(`\\r?\\n {0,${indentation.length}}|[^]`, 'g');
@@ -55,7 +55,7 @@ export const getCharacterPositions = (source: string, string: Scalar<string>): n
 
     const characters = [...source.slice(start, end).matchAll(character)];
 
-    if (type === 'BLOCK_LITERAL') {
+    if (type === Scalar.BLOCK_LITERAL) {
         // The line break after the `|` is not a part of the string
         characters.shift();
     }

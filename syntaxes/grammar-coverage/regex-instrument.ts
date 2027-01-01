@@ -1,12 +1,15 @@
 /**
  * @file Finds the branches of a regex, and makes an instrumented copy of it, which shows the branches that matched.
  *
- * The copy has an empty capture group at the end of each branch, e.g. `a()|b()` instead of `a|b`. If the group is a
- * part of the match, then the whole branch matched. The copy matches the same text as the original regex.
+ * The copy has an empty capture group at the end of each measurable branch (see {@link BranchPoint.isMeasurable}), e.g.
+ * `a()|b()` instead of `a|b`. If the group is a part of the match, then the whole branch matched. The copy matches the
+ * same text as the original regex, except in rare cases: the regex engine does not find some matches of the original,
+ * e.g. of `(?<=:).*` in `a: b`, and it finds nothing with a copy that has more than 999 groups.
  */
 
 import {
     type Alternative,
+    type Group,
     type Item,
     parseRegex,
     type Quantifier,
@@ -31,7 +34,8 @@ export interface BranchPoint extends Range {
     outcomes: Range[];
 
     /**
-     * Tells if the instrumented copy shows the outcomes.
+     * Tells if the instrumented copy shows the outcomes. It does not show them in negative lookarounds, in lookbehinds,
+     * and in repeated parts that can match an empty text (a back reference always counts as a part that can be empty).
      */
     isMeasurable: boolean;
 }
@@ -51,7 +55,8 @@ export interface ItemStart {
     start: number;
 
     /**
-     * Innermost branch that contains the item. It is undefined if the item is a part of every match.
+     * Innermost branch around the item. The quantifier of the item does not count, e.g. `a?` has no branch in `a?b`,
+     * although the match can skip it. It is undefined if there is no branch around the item.
      */
     branch?: Branch;
 }
@@ -90,11 +95,25 @@ export interface InstrumentedRegex {
 }
 
 /**
+ * Properties of the groups by their types:
+ * - `isLookaround`: the group matches only a position, so its text is always empty,
+ * - `isMeasurable`: the markers are reliable inside the group, see `hasMeasurableContent`.
+ */
+const GROUP_PROPERTIES: Record<Group['kind'], { isLookaround: boolean; isMeasurable: boolean }> = {
+    capture: { isLookaround: false, isMeasurable: true },
+    'non-capture': { isLookaround: false, isMeasurable: true },
+    lookahead: { isLookaround: true, isMeasurable: true },
+    'negative-lookahead': { isLookaround: true, isMeasurable: false },
+    lookbehind: { isLookaround: true, isMeasurable: false },
+    'negative-lookbehind': { isLookaround: true, isMeasurable: false },
+};
+
+/**
  * Creates the instrumented copy of a regex.
  */
 class RegexInstrumenter {
     /**
-     * Result, the methods extend it from the beginning of the regex to its end.
+     * Result, the methods extend it from the beginning of the regex to its end. The copy gets its text at the end.
      */
     public readonly result: InstrumentedRegex = {
         copy: '',
@@ -108,6 +127,12 @@ class RegexInstrumenter {
      * Text of the original regex.
      */
     private readonly pattern: string;
+
+    /**
+     * Parts of the instrumented copy. A number is a back reference, it is the original number of the group. The new
+     * number is known only at the end, because the group can be after the reference, e.g. `(?:\1b|(a))+`.
+     */
+    private readonly copyParts: (string | number)[] = [];
 
     /**
      * End of the part that is already in the instrumented copy.
@@ -128,10 +153,13 @@ class RegexInstrumenter {
         this.pattern = pattern;
         this.addAlternatives(parseRegex(pattern), true);
         this.copyUntil(pattern.length);
+        this.result.copy = this.copyParts.map((part) => (
+            typeof part === 'number' ? this.createReference(part) : part
+        )).join('');
     }
 
     /**
-     * Tells if an atom can match an empty text.
+     * Tells if an atom can match an empty text. A back reference always can, even if its group is never empty.
      *
      * @param item Item that contains the atom.
      *
@@ -141,7 +169,7 @@ class RegexInstrumenter {
         const { atom, group, backReference } = item;
 
         if (group) {
-            return !['capture', 'non-capture'].includes(group.kind) || group.alternatives.some(({ items }) => (
+            return GROUP_PROPERTIES[group.kind].isLookaround || group.alternatives.some(({ items }) => (
                 items.every((inner) => inner.quantifier?.min === 0 || this.canBeEmpty(inner))
             ));
         }
@@ -151,7 +179,7 @@ class RegexInstrumenter {
 
     /**
      * Tells if the markers would be reliable inside an atom. They are not reliable in these cases:
-     * - negative lookaround: if its content matches, then the regex does not match,
+     * - negative lookaround: it matches only if its content does not match, so no marker in it is a part of the match,
      * - lookbehind: the markers would change the order in which the engine tries the alternatives,
      * - repeated part that can match an empty text: the markers would change the number of the repetitions.
      *
@@ -166,7 +194,7 @@ class RegexInstrumenter {
             return false;
         }
 
-        return !group || ['capture', 'non-capture', 'lookahead'].includes(group.kind);
+        return !group || GROUP_PROPERTIES[group.kind].isMeasurable;
     }
 
     /**
@@ -175,7 +203,7 @@ class RegexInstrumenter {
      * @param end End of the text to copy.
      */
     private copyUntil(end: number): void {
-        this.result.copy += this.pattern.slice(this.position, end);
+        this.copyParts.push(this.pattern.slice(this.position, end));
         this.position = end;
     }
 
@@ -186,7 +214,7 @@ class RegexInstrumenter {
      */
     private addMarker(branch: Branch): void {
         this.groupCount += 1;
-        this.result.copy += '()';
+        this.copyParts.push('()');
         this.result.markers.push({ group: this.groupCount, branch });
     }
 
@@ -282,20 +310,20 @@ class RegexInstrumenter {
         this.copyUntil(start);
 
         if (max > 1) {
-            this.result.copy += '(?:';
+            this.copyParts.push('(?:');
             addPresent();
-            this.result.copy += ')';
+            this.copyParts.push(')');
             this.copyUntil(end);
             return;
         }
 
         const [addFirst, addSecond] = kind === 'lazy' ? [addSkipped, addPresent] : [addPresent, addSkipped];
 
-        this.result.copy += kind === 'possessive' ? '(?>' : '(?:';
+        this.copyParts.push(kind === 'possessive' ? '(?>' : '(?:');
         addFirst();
-        this.result.copy += '|';
+        this.copyParts.push('|');
         addSecond();
-        this.result.copy += ')';
+        this.copyParts.push(')');
         // The alternatives replace the quantifier
         this.position = end;
     }
@@ -309,25 +337,38 @@ class RegexInstrumenter {
      */
     private addAtom(item: Item, isMeasurable: boolean, branch?: Branch): void {
         const { atom, group, backReference } = item;
-        const { groupNumbers } = this.result;
-        // An `end` regex can refer to a group of its `begin` regex. There is nothing to do with it, because the text of
-        // that group will be here when the regex is used.
-        const groupNumber = backReference && groupNumbers[backReference];
 
         if (group) {
             if (group.kind === 'capture') {
                 this.groupCount += 1;
-                groupNumbers.push(this.groupCount);
+                this.result.groupNumbers.push(this.groupCount);
             }
 
             this.addAlternatives(group.alternatives, isMeasurable, branch);
-        } else if (groupNumber) {
+        } else if (backReference) {
             this.copyUntil(atom.start);
-            this.result.copy += `\\${groupNumber}`;
+            this.copyParts.push(backReference);
             this.position = atom.end;
         }
 
         this.copyUntil(atom.end);
+    }
+
+    /**
+     * Creates a back reference for the copy, when the numbers of all groups are known.
+     *
+     * @param group Original number of the group.
+     *
+     * @returns Text of the reference.
+     */
+    private createReference(group: number): string {
+        // An `end` or `while` regex can refer to a group of its `begin` regex. Then the number is missing here, or it
+        // belongs to another group. Both are harmless, because `vscode-textmate` writes the text of the group into the
+        // regex before it is used.
+        const groupNumber = this.result.groupNumbers[group] ?? group;
+
+        // The engine would read `\12` as the code of a character if the group 12 is after it
+        return groupNumber > 9 ? `\\k<${groupNumber}>` : `\\${groupNumber}`;
     }
 }
 
@@ -338,6 +379,6 @@ class RegexInstrumenter {
  *
  * @returns Branches and instrumented copy.
  *
- * @throws If the regex has a syntax that the measuring does not support.
+ * @throws If the regex has a syntax that the measuring does not support, or its structure is incorrect.
  */
 export const instrumentRegex = (pattern: string): InstrumentedRegex => new RegexInstrumenter(pattern).result;

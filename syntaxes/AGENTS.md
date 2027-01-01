@@ -45,7 +45,8 @@ tokenization test harness that loads the real grammar with `vscode-textmate` +
 - **Primary Dependencies**: `vscode-textmate`, `vscode-oniguruma` (tokenization),
   `plist`, `yaml` (grammar conversion), `chokidar` (watch), `fast-glob`,
   `fs-extra`, `chalk`, `tar`, `valibot`.
-- **Storage**: None — reads the YAML grammar, writes a PList artifact to `out/`.
+- **Storage**: None — reads the YAML grammar, writes a PList artifact to `out/`
+  and the coverage report to `coverage/`.
 - **Testing**: Vitest with a custom tokenization matcher, and a custom coverage
   provider that also measures the grammar.
 - **Build**: `tsx scripts/build.ts` (YAML → PList; supports `--watch`).
@@ -62,7 +63,7 @@ syntaxes/
 ├── utils/                          # Grammar + tokenizer helpers
 │   ├── grammar-converter.ts        # convertYamlToPlist
 │   ├── onig-lib.ts                 # Loads the Oniguruma regex engine for tests
-│   ├── adblock-grammar-loader.ts   # Loads compiled grammar for tests
+│   ├── adblock-grammar-loader.ts   # Loads the YAML grammar for tests
 │   ├── get-adblock-tokenizer.ts    # Builds a tokenizer via vscode-textmate/oniguruma
 │   ├── constants.ts                # Scope names, paths
 │   ├── error.ts                    # getErrorMessage
@@ -78,9 +79,10 @@ syntaxes/
 │   ├── hit-counter.ts              # Counts the matches in the coverage data
 │   ├── changed-gaps.ts             # Lists the uncovered parts in the changed lines
 │   └── vitest-provider.ts          # Coverage provider: V8 for the TypeScript files, own counters for the grammar
-├── test/                           # Tokenization tests
+├── test/                           # Vitest tests
+│   ├── grammar.test.ts             # Structure of the grammar file (unused entries, different copies)
 │   ├── integration.ts              # Integration entry (downloads real-world filter lists)
-│   ├── adblock/                    # Scope assertions by rule category (comments, cosmetic, network)
+│   ├── adblock/                    # Scope assertions by rule category (comments, cosmetic, network, regexp)
 │   ├── grammar-coverage/           # Tests for the coverage measuring
 │   └── setup/custom-matchers/      # expect-tokenization matcher
 └── typings/                        # Vitest custom matcher type declarations
@@ -138,8 +140,9 @@ Design as a build/library package that produces a consumed artifact:
   `utils/constants.ts`. No cross-package imports.
 - **Explicit Boundaries** — the build consumes one input (the YAML grammar) and
   produces one output (the PList).
-- **Data Flow Clarity** — YAML → `convertYamlToPlist` → PList; PList →
-  `adblock-grammar-loader` → `get-adblock-tokenizer` → scope assertions.
+- **Data Flow Clarity** — YAML → `convertYamlToPlist` → PList file for the
+  extension; in the tests, YAML → `adblock-grammar-loader` (converts it in
+  memory) → `get-adblock-tokenizer` → scope assertions.
 - **Make Invalid States Impossible** — invalid YAML is rejected at build time
   with a precise error.
 - **Measuring does not change the result** — the coverage of the grammar cannot
@@ -152,9 +155,10 @@ Dependency flow:
 
 ```mermaid
 flowchart LR
-    build["scripts/build.ts"] --> converter["utils/grammar-converter.ts"] --> plist["out/adblock.plist"]
-    tests["test/adblock/*"] --> loader["utils/adblock-grammar-loader.ts"]
-    loader --> tokenizer["utils/get-adblock-tokenizer.ts"]
+    build["scripts/build.ts"] --> converter["utils/grammar-converter.ts"]
+    tests["test/adblock/*"] --> tokenizer["utils/get-adblock-tokenizer.ts"]
+    tokenizer --> loader["utils/adblock-grammar-loader.ts"] --> converter
+    loader --> coverage["grammar-coverage/index.ts"]
 ```
 
 ### Code Quality
@@ -164,16 +168,42 @@ flowchart LR
   inline type imports.
 - Use the local `getErrorMessage` helper to read `unknown` errors; report
   grammar errors with file/line/column context.
-- Keep regular expressions in the grammar readable and documented; prefer named
-  captures and clear scope names.
+- Keep regular expressions in the grammar readable and documented. Use clear
+  scope names, and numbered groups, because the coverage measuring does not
+  support named groups.
+- Do not let a repeated group match the same text in several ways, e.g.
+  `(?:[^()]+|\(…\))*`. The matching time doubles with each character, so the
+  regex engine gives up, and the line loses its colors. Use a possessive
+  quantifier (`[^()]++`), or make the alternatives exclusive, and add a test
+  with a long text that does not match.
+- Do not put two quantifiers next to each other that can match the same
+  characters, e.g. `\s+[^{]*`. Use `\s[^{]*`, which matches the same text.
+- Do not write a lazy quantifier before `\s*`, e.g. `([^,]+?)\s*$`. The time
+  grows with the square of the number of spaces inside the value. If the spaces
+  at the end are not a part of the value, use `([^,]*[^,\s])\s*$`, or
+  `((?:\\.|[^,\\\s]|\s++(?!$|,))++)\s*$` if a comma can be escaped in the value.
+- Do not begin a regex with `\s*`, e.g. `\s*name`, because the regex engine tries
+  it again from every space. Use `(?:(?<!\s)\s*)?name`, which begins only at the
+  first space.
+- The regex for the options of cosmetic rules is in the grammar several times,
+  because TextMate has no variables. Change every copy in the same way.
+- Put specific rules before general ones. If several rules match at the same
+  position, the first one wins, so a rule after a more general one is never used.
 
 ### Testing
 
 - Vitest tokenization tests live in [test/adblock/](test/adblock), grouped by
-  rule category (comments, cosmetic, network). They tokenize sample rules with
-  the real grammar and assert scopes via the custom `expect-tokenization`
-  matcher in [test/setup/custom-matchers](test/setup/custom-matchers).
-- The grammar must be built before tokenization tests can load it.
+  rule category (comments, cosmetic, network, regexp). They tokenize sample
+  rules with the real grammar and assert scopes via the custom
+  `expect-tokenization` matcher in
+  [test/setup/custom-matchers](test/setup/custom-matchers).
+- [test/grammar.test.ts](test/grammar.test.ts) checks the structure of the
+  grammar file: every repository entry is used, and the copies of the regex for
+  the options of cosmetic rules are the same.
+- The tests of the coverage measuring live in
+  [test/grammar-coverage/](test/grammar-coverage).
+- The tests convert the YAML source in memory, so they do not need a built
+  grammar.
 - Add or update tests whenever you change a grammar rule. All tests must pass
   before completing a task.
 - After you change a grammar rule, run

@@ -7,6 +7,8 @@
  * - `(?#<3)(?!)` and `(?#>3)(?!)` are before and after the rules of the include number 3. `(?!)` never matches.
  */
 
+import { basename } from 'node:path';
+
 import {
     type Document,
     isMap,
@@ -14,9 +16,10 @@ import {
     isSeq,
     LineCounter,
     type Node,
-    type Pair,
+    Pair,
     parseDocument,
-    type Scalar,
+    Scalar,
+    visit,
     type YAMLMap,
 } from 'yaml';
 
@@ -46,7 +49,7 @@ export interface Position {
 }
 
 /**
- * Place of a part in the grammar file.
+ * Place of a part in the grammar file. An empty part has no characters, so its place is a character next to it.
  */
 export interface Location {
     /**
@@ -81,7 +84,7 @@ export interface FileCoverageData {
     s: Record<number, number>;
 
     /**
-     * Branch points of the regexes by their ids.
+     * Measurable branch points of the regexes by their ids.
      */
     branchMap: Record<number, { type: string; line: number; loc: Location; locations: Location[] }>;
 
@@ -102,9 +105,14 @@ export interface FileCoverageData {
 }
 
 /**
- * Keys of the regexes in a rule.
+ * Keys of the regexes in a rule, and the keys of their own captures. Every regex can use `captures` instead of them.
  */
-const REGEX_KEYS = ['match', 'begin', 'end', 'while'] as const;
+const CAPTURES_KEYS = {
+    match: 'captures',
+    begin: 'beginCaptures',
+    end: 'endCaptures',
+    while: 'whileCaptures',
+} as const;
 
 /**
  * Entry of `captures`.
@@ -138,12 +146,12 @@ export interface MeasuredRegex {
     /**
      * Key of the regex in its rule.
      */
-    key: typeof REGEX_KEYS[number];
+    key: keyof typeof CAPTURES_KEYS;
 
     /**
-     * Number of its first line in the file.
+     * Place of the regex for the messages, e.g. `grammar.yaml:12:5`.
      */
-    line: number;
+    place: string;
 
     /**
      * Id of its statement.
@@ -166,13 +174,13 @@ export interface MeasuredRegex {
     branchIds: (number | undefined)[];
 
     /**
-     * Statements of the further lines. The branch is undefined if the line is a part of every match.
+     * Statements of the further lines. The branch is undefined if there is none around the first item of the line.
      */
     lines: { statementId: number; branch?: Branch }[];
 }
 
 /**
- * `include` of the grammar.
+ * `include` that refers to this grammar. The regexes of other grammars cannot be measured.
  */
 export interface MeasuredInclude {
     /**
@@ -201,7 +209,7 @@ export interface GrammarModel {
     regexes: MeasuredRegex[];
 
     /**
-     * Includes, their indexes are in the tags.
+     * Includes that refer to this grammar, their indexes are in the tags.
      */
     includes: MeasuredInclude[];
 
@@ -211,7 +219,7 @@ export interface GrammarModel {
     coverage: FileCoverageData;
 
     /**
-     * Messages about the regexes whose branches cannot be measured.
+     * Messages about the regexes without branch data. Their syntax or their form in the file is not supported.
      */
     warnings: string[];
 }
@@ -234,6 +242,11 @@ class GrammarModelBuilder {
      * Result, it is complete after the end of the constructor.
      */
     public readonly model: GrammarModel;
+
+    /**
+     * Name of the grammar file for the messages.
+     */
+    private readonly fileName: string;
 
     /**
      * Content of the grammar file.
@@ -267,12 +280,23 @@ class GrammarModelBuilder {
      * @param source Content of the grammar file.
      */
     constructor(path: string, source: string) {
+        this.fileName = basename(path);
         this.source = source;
-        this.document = parseDocument(source, { lineCounter: this.lineCounter });
+        // The errors get their place below, in the same form as the other messages
+        this.document = parseDocument(source, { lineCounter: this.lineCounter, prettyErrors: false });
 
-        if (this.document.errors.length > 0) {
-            throw this.document.errors[0];
+        const [syntaxError] = this.document.errors;
+
+        if (syntaxError) {
+            throw new Error(`${this.describePlace(syntaxError.pos[0])}: ${syntaxError.message}`);
         }
+
+        // A key can have no value, e.g. in `{ match }`. The errors need its place, so it gets an empty value.
+        visit(this.document, {
+            Pair: (_, { key, value }) => (
+                value ? undefined : new Pair(key, Object.assign(new Scalar(null), { range: (key as Node).range }))
+            ),
+        });
 
         this.model = {
             taggedSource: '',
@@ -292,7 +316,7 @@ class GrammarModelBuilder {
 
         // The rules can refer to entries that come later
         if (this.document.has('repository')) {
-            this.getMap(this.document.get('repository')).items.forEach((entry) => this.addFunction(entry));
+            this.getMap(this.document.get('repository', true)).items.forEach((entry) => this.addFunction(entry));
         }
 
         this.addRule(this.document.contents);
@@ -301,17 +325,30 @@ class GrammarModelBuilder {
     }
 
     /**
-     * Creates an error that has a line number in its message.
+     * Describes a place for the messages.
+     *
+     * @param position Position in the file.
+     *
+     * @returns Name of the file, line and column.
+     */
+    private describePlace(position: number): string {
+        const { line, col } = this.lineCounter.linePos(position);
+
+        return `${this.fileName}:${line}:${col}`;
+    }
+
+    /**
+     * Creates an error that has a place in its message.
      *
      * @param message Description of the problem.
-     * @param node Node with the problem.
+     * @param node Node with the problem. It is null if the file is empty.
      *
      * @returns Error.
      */
     private createError(message: string, node: unknown): Error {
         const [start] = (node as Node | null)?.range ?? [0];
 
-        return new Error(`${message}, see line ${this.lineCounter.linePos(start).line} of the grammar`);
+        return new Error(`${this.describePlace(start)}: ${message}`);
     }
 
     /**
@@ -332,7 +369,25 @@ class GrammarModelBuilder {
     }
 
     /**
-     * Converts the place of a part into the format of the coverage data.
+     * Checks that a node is a string that is not empty. An alias is not supported here either.
+     *
+     * @param node Node of the YAML file.
+     *
+     * @returns The same node.
+     *
+     * @throws If the node is something else.
+     */
+    private getString(node: unknown): Scalar<string> {
+        if (!isScalar<string>(node) || typeof node.value !== 'string' || !node.value) {
+            throw this.createError('The coverage supports only a non-empty string here', node);
+        }
+
+        return node;
+    }
+
+    /**
+     * Converts the place of a part into the format of the coverage data. If the part is empty, then the result is the
+     * place of the next character, because the reports cannot show an empty place.
      *
      * @param start Position of the first character.
      * @param end Position after the last character.
@@ -424,7 +479,7 @@ class GrammarModelBuilder {
         rule.items.forEach(({ key: { value: key }, value }) => {
             if (key === 'patterns') {
                 this.addPatterns(value, functionId);
-            } else if (/^captures$|^(?:begin|end|while)Captures$/.test(key)) {
+            } else if (Object.values<string>(CAPTURES_KEYS).includes(key)) {
                 captures[key] = this.getMap(value).items.map((entry) => this.addCapture(entry, functionId));
             } else if (key === 'repository' && rule === this.document.contents) {
                 this.getMap(value).items.forEach((entry) => {
@@ -435,11 +490,11 @@ class GrammarModelBuilder {
             }
         });
 
-        REGEX_KEYS.forEach((key) => {
+        Object.entries(CAPTURES_KEYS).forEach(([key, capturesKey]) => {
             const pair = rule.items.find((item) => item.key.value === key);
 
             if (pair) {
-                this.addRegex(pair, captures[`${key}Captures`] ?? captures.captures ?? [], functionId);
+                this.addRegex(pair, captures[capturesKey] ?? captures.captures ?? [], functionId);
             }
         });
     }
@@ -492,17 +547,17 @@ class GrammarModelBuilder {
     }
 
     /**
-     * Adds an include, and writes tags around it.
+     * Adds an include, and writes tags around it. If it refers to another grammar, then nothing changes.
      *
      * @param item Item of the `patterns` that contains the include.
      * @param include Key and value of the include.
      *
      * @returns Node that has to be in the `patterns` instead of the item.
      *
-     * @throws If the include refers to an entry that does not exist.
+     * @throws If the include is not a string, it is empty, or it refers to an entry that does not exist.
      */
     private addInclude(item: unknown, include: PairNode): unknown {
-        const [grammarName, entryName] = String((include.value as Scalar).value).split('#');
+        const [grammarName, entryName] = this.getString(include.value).value.split('#');
 
         if (!['', '$self', '$base', this.document.get('scopeName')].includes(grammarName)) {
             // The regexes of other grammars have no tags
@@ -536,17 +591,12 @@ class GrammarModelBuilder {
      * @throws If the regex is not a string or it is empty.
      */
     private addRegex(pair: PairNode, captures: MeasuredCapture[], functionId?: number): void {
-        const { key, value: string } = pair;
-
-        if (!isScalar<string>(string) || typeof string.value !== 'string' || !string.value) {
-            throw this.createError('The coverage supports only a regex here', string);
-        }
-
+        const { key } = pair;
+        const string = this.getString(pair.value);
         const location = this.locatePair(pair);
-        const { line } = location.start;
         const regex: MeasuredRegex = {
             key: key.value as MeasuredRegex['key'],
-            line,
+            place: this.describePlace(key.range![0]),
             statementId: this.addStatement(location),
             functionId,
             captures: captures.sort((a, b) => a.group - b.group),
@@ -559,9 +609,9 @@ class GrammarModelBuilder {
             const { points, itemStarts } = instrumentRegex(string.value);
 
             regex.branchIds = points.map((point) => this.addBranchPoint(point, positions));
-            regex.lines = this.addLines(itemStarts, positions, line);
+            regex.lines = this.addLines(itemStarts, positions, location.start.line);
         } catch (error) {
-            this.model.warnings.push(`No branch data for the regex in line ${line}: ${getErrorMessage(error)}`);
+            this.model.warnings.push(`${regex.place}: No branch data for the regex: ${getErrorMessage(error)}`);
         }
 
         string.value = `(?#r${this.model.regexes.length})${string.value}`;
@@ -584,9 +634,13 @@ class GrammarModelBuilder {
             return undefined;
         }
 
-        const [loc, ...locations] = [point, ...outcomes].map(({ start, end }) => (
-            this.locate(positions[start], positions[end])
-        ));
+        const loc = this.locate(positions[point.start], positions[point.end]);
+        const locations = outcomes.map(({ start, end }, index) => {
+            // An empty alternative is shown at the `|` before it. The first one has no `|` there.
+            const first = start === end && index > 0 ? start - 1 : start;
+
+            return this.locate(positions[first], positions[end]);
+        });
         const id = this.createId();
 
         branchMap[id] = {
@@ -602,9 +656,10 @@ class GrammarModelBuilder {
 
     /**
      * Adds the further lines of a regex to the coverage data. Without them, the reports would show only the first line
-     * of the regex. A line belongs to the branch of its first item.
+     * of the regex. A line is added only if a measurable item begins in it, and it belongs to the innermost branch
+     * around its first item, see {@link ItemStart.branch}.
      *
-     * @param itemStarts Beginnings of the items of the regex.
+     * @param itemStarts Beginnings of the measurable items of the regex.
      * @param positions Position of each character of the regex in the file.
      * @param firstLine Number of the first line of the regex.
      *
@@ -618,7 +673,7 @@ class GrammarModelBuilder {
             const { line } = this.lineCounter.linePos(start);
 
             if (line > firstLine && !lines.has(line)) {
-                const end = start + this.source.slice(start).search(/\s*$/m);
+                const end = start + this.source.slice(start).search(/$/m);
 
                 lines.set(line, { statementId: this.addStatement(this.locate(start, end)), branch });
             }
@@ -636,7 +691,8 @@ class GrammarModelBuilder {
  *
  * @returns Model of the grammar.
  *
- * @throws If the file has a syntax error, or a form that the coverage does not support.
+ * @throws If the file has a syntax error, or if a rule has a form that the coverage does not support, e.g. an alias. If
+ * only the branches of a regex cannot be measured, then it has a message in {@link GrammarModel.warnings} instead.
  */
 export const createGrammarModel = (path: string, source: string): GrammarModel => (
     new GrammarModelBuilder(path, source).model

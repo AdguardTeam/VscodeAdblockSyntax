@@ -1,7 +1,7 @@
 /**
  * @file Tests for the entry point of the coverage measuring.
  */
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import { INITIAL, parseRawGrammar, Registry } from 'vscode-textmate';
 
 import { measureGrammar, startMeasuring, takeResults } from '../../grammar-coverage';
@@ -21,6 +21,15 @@ test('nothing changes without measuring', async () => {
     expect(wrapOnigLib(onigLib)).toBe(onigLib);
 });
 
+test.each([
+    ['not started', () => {}],
+    ['started', startMeasuring],
+])('there are no results yet if the measuring is %s', (_, prepare) => {
+    prepare();
+
+    expect(takeResults()).toEqual({ warnings: [] });
+});
+
 test('the results are separate after each test file', async () => {
     startMeasuring();
 
@@ -30,18 +39,16 @@ test('the results are separate after each test file', async () => {
         loadGrammar: async () => parseRawGrammar(source, 'grammar.json'),
     });
     const grammar = (await registry.loadGrammar('text.test'))!;
-    const tokenize = (line: string): void => {
-        // Vitest starts the measuring before every test file, also if the grammar is already loaded
-        startMeasuring();
-        grammar.tokenizeLine(line, INITIAL);
-    };
 
-    tokenize('a');
-    tokenize('aa');
+    grammar.tokenizeLine('a', INITIAL);
+    // The results do not change if Vitest starts the measuring again
+    startMeasuring();
+    grammar.tokenizeLine('aa', INITIAL);
 
     const first = takeResults();
 
-    tokenize('a');
+    // Without isolation, Vitest can start the measuring only once for all test files
+    grammar.tokenizeLine('a', INITIAL);
 
     const second = takeResults();
     const third = takeResults();
@@ -51,4 +58,14 @@ test('the results are separate after each test file', async () => {
         ['grammar.yaml', [1]],
     ]);
     expect(third).toEqual({ warnings: [] });
+});
+
+test('the tests can have another copy of the module than the provider', async () => {
+    startMeasuring();
+    vi.resetModules();
+
+    const copy = await import('../../grammar-coverage');
+
+    expect(copy.startMeasuring).not.toBe(startMeasuring);
+    expect(copy.measureGrammar('grammar.yaml', SOURCE).source).not.toBe(SOURCE);
 });

@@ -202,11 +202,12 @@ Run from the repository root with pnpm v12.26.0:
 2. Add or modify example rules under [test/static/rules](test/static/rules) (link
     related GitHub issues in the rule files).
 3. Add or update tokenization tests under
-    [syntaxes/test/adblock](syntaxes/test/adblock) and rebuild the grammar, then
-    run `pnpm --filter @vscode-adblock-syntax/syntaxes test:coverage`. The CI
-    fails if more parts of the grammar are without a test than before.
-4. Open the [test/static](test/static) folder in the Extension Development Host
-    to check highlighting visually.
+    [syntaxes/test/adblock](syntaxes/test/adblock), and run
+    `pnpm --filter @vscode-adblock-syntax/syntaxes test:coverage`. The CI fails
+    if more parts of the grammar are without a test than
+    [syntaxes/vitest.config.ts](syntaxes/vitest.config.ts) allows.
+4. Rebuild the grammar, and open the [test/static](test/static) folder in the
+    Extension Development Host to check highlighting visually.
 
 See [syntaxes/DEVELOPMENT.md](syntaxes/DEVELOPMENT.md) for full details.
 
@@ -270,9 +271,11 @@ Releases are automated via GitHub Actions — see [DEPLOYMENT.md](DEPLOYMENT.md)
 - **No linting in untrusted workspaces**: this is expected — AGLint is loaded
     from the workspace, so code from there would run. Trust the folder with the
     `Workspaces: Manage Workspace Trust` command, and the linting starts.
-- **Grammar/tokenization tests fail to load the grammar**: build the grammar
-    first (`pnpm --filter @vscode-adblock-syntax/syntaxes build`); tests load the
-    compiled `out/adblock.plist`.
+- **Grammar/tokenization tests fail because the grammar is incorrect**: if the
+    YAML is incorrect, every test file that loads the grammar fails with a
+    `YAMLParseError` that has the line. If a regular expression is incorrect, only
+    the tests that reach it fail, and they log it ("Invalid pattern"). If no test
+    reaches it, nothing is logged.
 - **Stale build or dependency issues**: run `pnpm clean` then `pnpm install` to
     reset generated files and `node_modules`.
 - **Husky hook blocks a commit**: fix the reported lint/test failures rather than

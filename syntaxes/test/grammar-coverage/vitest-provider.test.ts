@@ -30,7 +30,7 @@ const v8Provider = {
     resolveOptions: () => ({ enabled: true, provider: 'v8' }),
     clean: vi.fn(),
     onAfterSuiteRun: vi.fn(),
-    generateCoverage: async () => ({ merge }),
+    generateCoverage: vi.fn(async () => ({ merge })),
     reportCoverage: vi.fn(),
 };
 const v8 = {
@@ -52,9 +52,10 @@ beforeEach(async () => {
 /**
  * Tokenizes rules like a test file, and gives the results to the provider.
  *
+ * @param testFile Name of the test file.
  * @param rules Adblock rules.
  */
-const runTestFile = async (rules: string[]): Promise<void> => {
+const runTestFile = async (testFile: string, rules: string[]): Promise<void> => {
     const options = {
         isolate: true, autoAttachSubprocess: false, reportsDirectory: '', coverageFilesDirectory: '',
     };
@@ -73,7 +74,10 @@ const runTestFile = async (rules: string[]): Promise<void> => {
         expect(hook).toHaveBeenLastCalledWith(options);
     });
 
-    await provider.onAfterSuiteRun({ coverage, testFiles: ['a.test.ts'], environment: 'node' });
+    await provider.onAfterSuiteRun({ coverage, testFiles: [testFile], environment: 'node' });
+    expect(v8Provider.onAfterSuiteRun).toHaveBeenLastCalledWith(
+        { coverage: 'V8 coverage', testFiles: [testFile], environment: 'node' },
+    );
 };
 
 /**
@@ -82,8 +86,13 @@ const runTestFile = async (rules: string[]): Promise<void> => {
  * @returns Number of the hits of the comment rules in each coverage data that the provider merged.
  */
 const generateCoverage = async (): Promise<(number | undefined)[]> => {
+    const context = { allTestsRun: true };
+
     merge.mockClear();
-    await provider.generateCoverage({ allTestsRun: true });
+
+    // Vitest gives the returned value to `reportCoverage`
+    expect(await provider.generateCoverage(context)).toEqual({ merge });
+    expect(v8Provider.generateCoverage).toHaveBeenLastCalledWith(context);
 
     return merge.mock.calls.map(([coverage]) => {
         const { fnMap, f }: FileCoverageData = coverage[ADBLOCK_GRAMMAR_PATH];
@@ -94,19 +103,24 @@ const generateCoverage = async (): Promise<(number | undefined)[]> => {
 };
 
 test('the results of the grammar are added to the results of V8', async () => {
-    await runTestFile(['! Comment', '! Another comment']);
-    await runTestFile(['example.org##.ad']);
-    await runTestFile(['! Comment']);
+    await runTestFile('a.test.ts', ['! Comment', '! Another comment']);
+    await runTestFile('b.test.ts', ['example.org##.ad']);
+    await runTestFile('c.test.ts', ['! Comment']);
 
     // The first one is the grammar without hits, so it is in the reports even if the tests do not use it
     expect(await generateCoverage()).toEqual([0, 2, 0, 1]);
-    expect(v8Provider.onAfterSuiteRun.mock.calls).toEqual(Array(3).fill([
-        { coverage: 'V8 coverage', testFiles: ['a.test.ts'], environment: 'node' },
-    ]));
+});
+
+test('if a test file runs again, then its new results replace the old ones', async () => {
+    await runTestFile('a.test.ts', ['! Comment', '! Another comment']);
+    await runTestFile('b.test.ts', ['! Comment']);
+    await runTestFile('a.test.ts', ['example.org##.ad']);
+
+    expect(await generateCoverage()).toEqual([0, 0, 1]);
 });
 
 test('`clean` deletes the results', async () => {
-    await runTestFile(['! Comment']);
+    await runTestFile('a.test.ts', ['! Comment']);
     await provider.clean(false);
 
     expect(v8Provider.clean).toHaveBeenLastCalledWith(false);
@@ -141,13 +155,17 @@ test('each warning is printed once', async () => {
 
     vi.mocked(readFile).mockResolvedValueOnce('repository: { comments: { match: (?<name>a) } }');
 
-    for (const warnings of [['first', 'second'], [], ['second']]) {
-        provider.onAfterSuiteRun({ coverage: { grammar: { warnings } }, testFiles: [], environment: 'node' });
-    }
+    [['first', 'second'], [], ['second']].forEach((warnings, index) => {
+        provider.onAfterSuiteRun({
+            coverage: { grammar: { warnings } },
+            testFiles: [`${index}.test.ts`],
+            environment: 'node',
+        });
+    });
 
     expect(await generateCoverage()).toEqual([0]);
     expect(warn.mock.calls).toEqual([
-        'No branch data for the regex in line 1: Unsupported or unclosed group at position 0',
+        'adblock.yaml-tmlanguage:1:27: No branch data for the regex: Unsupported or unclosed group at position 0',
         'first',
         'second',
     ].map((warning) => [`Coverage of the grammar: ${warning}`]));
@@ -163,7 +181,7 @@ test('an error in the grammar does not stop Vitest', async () => {
 
     expect(await generateCoverage()).toEqual([]);
     expect(consoleError.mock.calls).toEqual([
-        ['Coverage of the grammar: The coverage supports only a list here, see line 1 of the grammar'],
+        ['Coverage of the grammar: adblock.yaml-tmlanguage:1:11: The coverage supports only a list here'],
     ]);
     expect(process.exitCode).toBe(1);
 
