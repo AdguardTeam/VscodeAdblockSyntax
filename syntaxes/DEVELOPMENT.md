@@ -132,9 +132,10 @@ In the grammar, these are the measured parts:
 
 The branches and the further lines in these places cannot be measured, so the
 report does not have them: negative lookaheads, lookbehinds, and repeated parts
-that can match an empty text, e.g. `(a|b?)*` or `\1*`. An `include` of another
-grammar, e.g. `source.js`, is not in the report either, and the matches of its
-regexes do not count for the functions and the includes around it.
+that can match an empty text, e.g. `(a|b?)*` (a back reference always counts as a
+part that can be empty). An `include` of another grammar, e.g. `source.js`, is
+not in the report either, and the matches of its regexes do not count for the
+functions and the includes around it.
 
 If a regex has a syntax that the measuring does not support, e.g. a named group
 (`(?<name>a)`) or options that are not at its beginning (`a(?i)b`), then the

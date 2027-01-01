@@ -297,8 +297,8 @@ describe('branches', () => {
         ['non-ASCII text', String.raw`.\s?`, 'é', { [String.raw`\s?`]: [0, 1] }],
         ['regex with a line break', String.raw`a(?:\n|$)`, 'a', { [String.raw`\n|$`]: [1, 0] }],
         ['escaped backslash before an n', String.raw`\\n\s*`, String.raw`\n`, { [String.raw`\s*`]: [0] }],
-        ['negated line break', String.raw`[^\n]\s*`, 'a', { [String.raw`\s*`]: [0] }],
-        ['line break after a negated class', String.raw`[^\]b](?:\n|$)`, 'a', { [String.raw`\n|$`]: [1, 0] }],
+        ['negated line break', String.raw`[^\]\n]\s*`, 'a', { [String.raw`\s*`]: [0] }],
+        ['line break after a negated class', String.raw`[^b](?:\n|$)`, 'a', { [String.raw`\n|$`]: [1, 0] }],
     ])('the line break that vscode-textmate adds: %s', async (_, regex, line, branches) => {
         expect(await measureBranches(regex, [line])).toEqual(branches);
     });

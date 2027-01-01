@@ -3,8 +3,12 @@
  *
  * The copy has an empty capture group at the end of each measurable branch (see {@link BranchPoint.isMeasurable}), e.g.
  * `a()|b()` instead of `a|b`. If the group is a part of the match, then the whole branch matched. The copy matches the
- * same text as the original regex, except in rare cases: the regex engine does not find some matches of the original,
- * e.g. of `(?<=:).*` in `a: b`, and it finds nothing with a copy that has more than 999 groups.
+ * same text in the same way as the original regex. The exceptions are rare, and they come from the regex engine:
+ * - it does not find some matches of the original regex, e.g. of `(?<=:).*` in `a: b`, but it finds them with the copy,
+ * - it finds nothing with a copy that has more than 999 groups, or that needs too many steps, e.g. the copy of
+ *   `(?:a+)*b|a` in a long text,
+ * - if a copy has more than 31 groups, and a repeated part that can be empty has a group with a back reference, then
+ *   the copy can match in another way, e.g. `(?:(^)b?){2}b?\1` after many other groups.
  */
 
 import {
