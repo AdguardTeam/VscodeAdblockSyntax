@@ -157,9 +157,12 @@ test('there are no changes without a Git repository', () => {
     vi.stubEnv('GIT_DIR', 'missing');
 
     expect(readDiff(join(tmpdir(), 'grammar.yaml'))).toBe('');
-    expect(log.mock.calls).toEqual([
-        ['Git cannot find the changes since origin/master, so the uncovered parts in them are not listed'],
-    ]);
+    expect(log.mock.calls.flat().map((message) => message.split('\n'))).toEqual([[
+        'Git cannot find the changes since origin/master, so the uncovered parts in them are not listed:',
+        expect.stringContaining('git diff-index'),
+        // Git tells the reason, e.g. fatal: not a git repository: 'missing'
+        expect.stringContaining('missing'),
+    ]]);
 
     vi.unstubAllEnvs();
     log.mockRestore();

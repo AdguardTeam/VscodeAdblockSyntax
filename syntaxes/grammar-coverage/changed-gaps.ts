@@ -6,6 +6,8 @@
 import { execFileSync } from 'node:child_process';
 import { basename, dirname } from 'node:path';
 
+import { getErrorMessage } from '../utils/error';
+
 import { type FileCoverageData, type Location, type Position } from './grammar-model';
 
 /**
@@ -48,11 +50,15 @@ export const readDiff = (path: string): string => {
         return execFileSync('git', command, {
             cwd: dirname(path),
             encoding: 'utf8',
-            stdio: ['ignore', 'pipe', 'ignore'],
+            // The last one is `stderr`, the message of the error contains it
+            stdio: ['ignore', 'pipe', 'pipe'],
         });
-    } catch {
+    } catch (error) {
         // eslint-disable-next-line no-console
-        console.log(`Git cannot find the changes since ${BASE_BRANCH}, so the uncovered parts in them are not listed`);
+        console.log([
+            `Git cannot find the changes since ${BASE_BRANCH}, so the uncovered parts in them are not listed:`,
+            getErrorMessage(error).trim(),
+        ].join('\n'));
 
         return '';
     }

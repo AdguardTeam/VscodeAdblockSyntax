@@ -77,6 +77,7 @@ RUN --mount=type=cache,target=/pnpm-store,id=vscode-adblock-pnpm \
     pnpm lint:md && \
     pnpm lint:code && \
     pnpm test && \
+    pnpm --filter @vscode-adblock-syntax/syntaxes test:coverage && \
     pnpm build && \
     if [ "${PRE_RELEASE}" = "true" ]; then \
         pnpm package:pre; \

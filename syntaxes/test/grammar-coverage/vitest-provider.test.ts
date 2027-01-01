@@ -129,10 +129,12 @@ test('`clean` deletes the results', async () => {
 
 test('the uncovered parts in the changed lines are listed after the reports', async () => {
     const log = vi.spyOn(console, 'log').mockImplementation(() => {});
-    const position = { line: 1, column: 0 };
-    const coverage = { statementMap: { 1: { start: position, end: position } }, s: { 1: 1 }, branchMap: {} };
+    const location = { start: { line: 1, column: 2 }, end: { line: 1, column: 9 } };
+    const coverage = { statementMap: { 1: location }, s: { 1: 1 }, branchMap: {} };
     const coverageMap = { data: { [ADBLOCK_GRAMMAR_PATH]: coverage } };
+    const source = '- match: a # First rule';
 
+    vi.mocked(readFile).mockResolvedValueOnce(source).mockResolvedValueOnce(source);
     await provider.reportCoverage(coverageMap, { allTestsRun: true });
 
     expect(v8Provider.reportCoverage.mock.calls).toEqual([[coverageMap, { allTestsRun: true }]]);
@@ -142,7 +144,9 @@ test('the uncovered parts in the changed lines are listed after the reports', as
     await provider.reportCoverage(coverageMap, { allTestsRun: false });
 
     expect(v8Provider.reportCoverage).toHaveBeenLastCalledWith(coverageMap, { allTestsRun: false });
-    expect(log.mock.calls).toEqual([['Uncovered parts in the changed lines of adblock.yaml-tmlanguage:\n  1:1 #']]);
+    expect(log.mock.calls).toEqual([
+        ['Uncovered parts in the changed lines of adblock.yaml-tmlanguage:\n  1:3 match: a'],
+    ]);
     expect(log.mock.invocationCallOrder[0]).toBeGreaterThan(v8Provider.reportCoverage.mock.invocationCallOrder[1]);
 
     log.mockRestore();

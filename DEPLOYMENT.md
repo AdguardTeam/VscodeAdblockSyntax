@@ -232,7 +232,7 @@ The `Dockerfile` uses multi-stage builds based on `adguard/node-ssh:22.23--1`:
 | `deps` | Dependency cache | Workspace manifests + frozen install |
 | `source` | Full source | Copies project files over `deps` |
 | `test-output` | CI validation | Typecheck, lint, test, grammar coverage, production build |
-| `build-output` | Artifact creation | Typecheck, lint, test, production build, `pnpm package` / `package:pre` |
+| `build-output` | Artifact creation | Validation + `pnpm package` / `package:pre` |
 
 The pnpm store cache is mounted at `/pnpm-store` with id `vscode-adblock-pnpm`.
 

@@ -211,7 +211,7 @@ flowchart LR
   lists the regexes, captures, includes and regex branches in the changed lines
   that no test covers. Add tests for them. The CI fails if there are more
   uncovered parts than the `thresholds` in [vitest.config.ts](vitest.config.ts).
-  If there are fewer, the command lowers these numbers, commit this change too.
+  If there are fewer, the command updates these numbers, commit this change too.
   See [Test coverage](DEVELOPMENT.md#test-coverage) for the details.
 
 ### Dependency Management

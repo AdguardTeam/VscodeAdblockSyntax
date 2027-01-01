@@ -109,9 +109,10 @@ new rule matches the text before an old one. To find this part, compare
 `coverage/index.html` with the same report of `origin/master`.
 
 If there are fewer uncovered parts after your change, then the command writes
-the lower numbers into `vitest.config.ts`. Commit them too, or restore the old
-ones if you undo the change. Raise the numbers only if the new part cannot be
-tested, and explain it in the pull request.
+their new number into `vitest.config.ts`. Commit it too, or restore the old one
+if you undo the change. The numbers have a minus sign there, e.g. `-20` allows 20
+uncovered parts. Allow more only if the new part cannot be tested, and explain it
+in the pull request.
 
 In the grammar, these are the measured parts:
 
