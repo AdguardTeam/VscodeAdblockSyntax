@@ -660,59 +660,75 @@ describe('network rules', () => {
         });
 
         // If the matching time grows with the square of the number of spaces, the regex engine gives up, and the line
-        // has no colors
-        test('header modifier with many spaces in its value', () => {
-            const value = `1.1${' '.repeat(3000)}google`;
+        // has no colors, or it needs more than the 5 seconds that a test can have
+        describe('50,000 spaces', () => {
+            const spaces = ' '.repeat(50000);
 
-            expect(`$header=via:${value}`).toBeTokenizedProperly(
-                tokenizer,
-                [
-                    { fragment: '$', scopes: ['text.adblock', 'keyword.control.adblock'] },
-                    { fragment: 'header', scopes: ['text.adblock', 'keyword.other.adblock'] },
-                    { fragment: '=', scopes: ['text.adblock', 'keyword.operator.adblock'] },
-                    { fragment: 'via', scopes: ['text.adblock', 'entity.name.tag.adblock'] },
-                    { fragment: ':', scopes: ['text.adblock', 'punctuation.separator.key-value.adblock'] },
-                    { fragment: value, scopes: ['text.adblock', 'string.unquoted.adblock'] },
-                ],
-            );
-        });
+            test('before a modifier', () => {
+                expect(`$script,${spaces}third-party`).toBeTokenizedProperly(
+                    tokenizer,
+                    [
+                        { fragment: '$', scopes: ['text.adblock', 'keyword.control.adblock'] },
+                        { fragment: 'script', scopes: ['text.adblock', 'keyword.other.adblock'] },
+                        { fragment: ',', scopes: ['text.adblock', 'keyword.operator.adblock'] },
+                        { fragment: spaces, scopes: ['text.adblock'] },
+                        { fragment: 'third-party', scopes: ['text.adblock', 'keyword.other.adblock'] },
+                    ],
+                );
+            });
 
-        test('csp modifier with many spaces in its value', () => {
-            const value = `a${' '.repeat(3000)}b`;
+            // The regex engine searches the names of the modifiers that have a rule of their own
+            test.each(['b', 'header', 'domain', 'replace', 'urlskip'])("before '%s' in a value", (word) => {
+                const value = `a${spaces}${word}`;
 
-            expect(`$csp=${value}`).toBeTokenizedProperly(
-                tokenizer,
-                [
-                    { fragment: '$', scopes: ['text.adblock', 'keyword.control.adblock'] },
-                    { fragment: 'csp', scopes: ['text.adblock', 'keyword.other.adblock'] },
-                    { fragment: '=', scopes: ['text.adblock', 'keyword.operator.adblock'] },
-                    { fragment: value, scopes: ['text.adblock', 'string.unquoted.adblock'] },
-                ],
-            );
-        });
+                expect(`$csp=${value}`).toBeTokenizedProperly(
+                    tokenizer,
+                    [
+                        { fragment: '$', scopes: ['text.adblock', 'keyword.control.adblock'] },
+                        { fragment: 'csp', scopes: ['text.adblock', 'keyword.other.adblock'] },
+                        { fragment: '=', scopes: ['text.adblock', 'keyword.operator.adblock'] },
+                        { fragment: value, scopes: ['text.adblock', 'string.unquoted.adblock'] },
+                    ],
+                );
+            });
 
-        test('urlskip modifier with many spaces in its value', () => {
-            const spaces = ' '.repeat(3000);
+            test('in the value of the header modifier', () => {
+                const value = `1.1${spaces}google`;
 
-            // Only the rule for urlskip knows that the comma is a part of the regex
-            expect(`$urlskip=/a,b/${spaces}-base64`).toBeTokenizedProperly(
-                tokenizer,
-                [
-                    { fragment: '$', scopes: ['text.adblock', 'keyword.control.adblock'] },
-                    { fragment: 'urlskip', scopes: ['text.adblock', 'keyword.other.adblock'] },
-                    { fragment: '=', scopes: ['text.adblock', 'keyword.operator.adblock'] },
-                    {
-                        fragment: '/',
-                        scopes: ['text.adblock', 'punctuation.definition.string.begin.regexp.adblock'],
-                    },
-                    { fragment: 'a,b', scopes: ['text.adblock', 'string.regexp.adblock'] },
-                    {
-                        fragment: '/',
-                        scopes: ['text.adblock', 'punctuation.definition.string.end.regexp.adblock'],
-                    },
-                    { fragment: `${spaces}-base64`, scopes: ['text.adblock', 'string.unquoted.adblock'] },
-                ],
-            );
+                expect(`$header=via:${value}`).toBeTokenizedProperly(
+                    tokenizer,
+                    [
+                        { fragment: '$', scopes: ['text.adblock', 'keyword.control.adblock'] },
+                        { fragment: 'header', scopes: ['text.adblock', 'keyword.other.adblock'] },
+                        { fragment: '=', scopes: ['text.adblock', 'keyword.operator.adblock'] },
+                        { fragment: 'via', scopes: ['text.adblock', 'entity.name.tag.adblock'] },
+                        { fragment: ':', scopes: ['text.adblock', 'punctuation.separator.key-value.adblock'] },
+                        { fragment: value, scopes: ['text.adblock', 'string.unquoted.adblock'] },
+                    ],
+                );
+            });
+
+            test('in the value of the urlskip modifier', () => {
+                // Only the rule for urlskip knows that the comma is a part of the regex
+                expect(`$urlskip=/a,b/${spaces}-base64`).toBeTokenizedProperly(
+                    tokenizer,
+                    [
+                        { fragment: '$', scopes: ['text.adblock', 'keyword.control.adblock'] },
+                        { fragment: 'urlskip', scopes: ['text.adblock', 'keyword.other.adblock'] },
+                        { fragment: '=', scopes: ['text.adblock', 'keyword.operator.adblock'] },
+                        {
+                            fragment: '/',
+                            scopes: ['text.adblock', 'punctuation.definition.string.begin.regexp.adblock'],
+                        },
+                        { fragment: 'a,b', scopes: ['text.adblock', 'string.regexp.adblock'] },
+                        {
+                            fragment: '/',
+                            scopes: ['text.adblock', 'punctuation.definition.string.end.regexp.adblock'],
+                        },
+                        { fragment: `${spaces}-base64`, scopes: ['text.adblock', 'string.unquoted.adblock'] },
+                    ],
+                );
+            });
         });
 
         test('whitespace around the value of a modifier', () => {
@@ -730,7 +746,42 @@ describe('network rules', () => {
                 ],
             );
 
-            // If there is nothing else, the last space is the value
+            // The comma is not before another modifier, so it is a part of the value
+            expect('$csp=a ,(b)').toBeTokenizedProperly(
+                tokenizer,
+                [
+                    { fragment: '$', scopes: ['text.adblock', 'keyword.control.adblock'] },
+                    { fragment: 'csp', scopes: ['text.adblock', 'keyword.other.adblock'] },
+                    { fragment: '=', scopes: ['text.adblock', 'keyword.operator.adblock'] },
+                    { fragment: 'a ,(b)', scopes: ['text.adblock', 'string.unquoted.adblock'] },
+                ],
+            );
+
+            expect('$urlskip=?url ,script').toBeTokenizedProperly(
+                tokenizer,
+                [
+                    { fragment: '$', scopes: ['text.adblock', 'keyword.control.adblock'] },
+                    { fragment: 'urlskip', scopes: ['text.adblock', 'keyword.other.adblock'] },
+                    { fragment: '=', scopes: ['text.adblock', 'keyword.operator.adblock'] },
+                    { fragment: '?url', scopes: ['text.adblock', 'string.unquoted.adblock'] },
+                    { fragment: ' ', scopes: ['text.adblock'] },
+                    { fragment: ',', scopes: ['text.adblock', 'keyword.operator.adblock'] },
+                    { fragment: 'script', scopes: ['text.adblock', 'keyword.other.adblock'] },
+                ],
+            );
+        });
+
+        test('whitespace is the only value of a modifier', () => {
+            expect('$csp= ').toBeTokenizedProperly(
+                tokenizer,
+                [
+                    { fragment: '$', scopes: ['text.adblock', 'keyword.control.adblock'] },
+                    { fragment: 'csp', scopes: ['text.adblock', 'keyword.other.adblock'] },
+                    { fragment: '=', scopes: ['text.adblock', 'keyword.operator.adblock'] },
+                    { fragment: ' ', scopes: ['text.adblock', 'string.unquoted.adblock'] },
+                ],
+            );
+
             expect('$csp= ,script').toBeTokenizedProperly(
                 tokenizer,
                 [
@@ -794,23 +845,6 @@ describe('network rules', () => {
             });
         });
 
-        // If the regex engine searches the name of the modifier again from every space, this line needs more than the
-        // 5 seconds that a test can have
-        test('many spaces before a modifier', () => {
-            const spaces = ' '.repeat(50000);
-
-            expect(`$script,${spaces}third-party`).toBeTokenizedProperly(
-                tokenizer,
-                [
-                    { fragment: '$', scopes: ['text.adblock', 'keyword.control.adblock'] },
-                    { fragment: 'script', scopes: ['text.adblock', 'keyword.other.adblock'] },
-                    { fragment: ',', scopes: ['text.adblock', 'keyword.operator.adblock'] },
-                    { fragment: spaces, scopes: ['text.adblock'] },
-                    { fragment: 'third-party', scopes: ['text.adblock', 'keyword.other.adblock'] },
-                ],
-            );
-        });
-
         test.each([
             ['removeparam', '/page/item'],
             ['header', 'location:/page/item'],
@@ -832,7 +866,7 @@ describe('network rules', () => {
                 { name: 'header', value: `location:${path}` },
                 { name: 'removeparam', value: path },
             ])('in the $name modifier', ({ name, value }) => {
-                expect(`$${name}=${value},~path =/`).toBeTokenizedProperly(
+                expect(`$${name}=${value}, ~ path =/`).toBeTokenizedProperly(
                     tokenizer,
                     [
                         { fragment: '$', scopes: ['text.adblock', 'keyword.control.adblock'] },
@@ -840,13 +874,38 @@ describe('network rules', () => {
                         { fragment: '=', scopes: ['text.adblock', 'keyword.operator.adblock'] },
                         { fragment: value, scopes: ['text.adblock', 'string.unquoted.adblock'] },
                         { fragment: ',', scopes: ['text.adblock', 'keyword.operator.adblock'] },
-                        { fragment: '~path', scopes: ['text.adblock', 'keyword.other.adblock'] },
+                        { fragment: ' ', scopes: ['text.adblock'] },
+                        { fragment: '~ path', scopes: ['text.adblock', 'keyword.other.adblock'] },
                         { fragment: ' ', scopes: ['text.adblock'] },
                         { fragment: '=', scopes: ['text.adblock', 'keyword.operator.adblock'] },
                         { fragment: '/', scopes: ['text.adblock', 'string.unquoted.adblock'] },
                     ],
                 );
             });
+        });
+
+        test('slash in a character class does not close the regex of the header modifier', () => {
+            const rule = String.raw`$header=location:/[^\]/]+\/ads/`;
+            const fragments = tokenizer(rule).map(({ startIndex, endIndex }) => rule.slice(startIndex, endIndex));
+
+            expect(fragments).toEqual(
+                ['$', 'header', '=', 'location', ':', '/', '[', '^', '\\]', '/', ']', '+', '\\/', 'ads', '/'],
+            );
+        });
+
+        // If the bracket of a character class can be matched in two ways, the matching time doubles with each class
+        test('incomplete regex with many character classes in the header modifier', () => {
+            const value = `location:/${'[a]'.repeat(50)}`;
+
+            expect(`$header=${value}`).toBeTokenizedProperly(
+                tokenizer,
+                [
+                    { fragment: '$', scopes: ['text.adblock', 'keyword.control.adblock'] },
+                    { fragment: 'header', scopes: ['text.adblock', 'keyword.other.adblock'] },
+                    { fragment: '=', scopes: ['text.adblock', 'keyword.operator.adblock'] },
+                    { fragment: value, scopes: ['text.adblock', 'string.unquoted.adblock'] },
+                ],
+            );
         });
 
         test('comma in the replacement of a regex does not end the modifier', () => {

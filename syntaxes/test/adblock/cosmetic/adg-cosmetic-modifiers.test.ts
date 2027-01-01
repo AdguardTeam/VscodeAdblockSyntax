@@ -213,6 +213,19 @@ describe('cosmetic rules modifiers', () => {
             ]);
         });
 
+        test.each(BODIES)('flags after a pattern with a closing bracket are in the options before %s', (body) => {
+            expect(tokenizer(`[$path=/[a]b/i]example.com${body}`).slice(9, 13)).toEqual([
+                {
+                    startIndex: 12,
+                    endIndex: 13,
+                    scopes: ['text.adblock', 'punctuation.definition.string.end.regexp.adblock'],
+                },
+                { startIndex: 13, endIndex: 14, scopes: ['text.adblock', 'keyword.other.regexp.adblock'] },
+                { startIndex: 14, endIndex: 15, scopes: ['text.adblock', 'keyword.control.adblock'] },
+                { startIndex: 15, endIndex: 26, scopes: ['text.adblock', 'string.unquoted.adblock'] },
+            ]);
+        });
+
         test.each(BODIES)('slashes of a path and of a domain are not a pattern before %s', (body) => {
             const domain = String.raw`/example[0-9]+\.com/`;
 

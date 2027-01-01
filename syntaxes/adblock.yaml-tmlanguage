@@ -950,30 +950,39 @@ repository:
       # Example: header=set-cookie:~/foo/
       - match: |-
           (?x)
-            (~?\s*header)          # Group 1. Modifier name
-            \s*                    # Optional whitespace
-            (=)                    # Group 2. Assignment operator
-            \s*                    # Optional whitespace
-            ([\w-]+)               # Group 3. Header name
-            (:)                    # Group 4. Colon
-            (~?)                   # Group 5. Negation (optional)
-            (/)                    # Group 6. Opening slash
-            (                      # Group 7. Regex pattern, a / must be escaped in it
-              (?:                  #   One or more of:
-                  [^\/\\,]         #     Any character except a slash and a comma
-                | \\.              #     Escaped character
-                | ,(?!             #     Comma that is not followed by
-                    \s*(?:~\s*)?   #       another modifier with a value
+            (                        # Group 1. Modifier name
+              (?:                    #   Optional:
+                  ~\s*               #     Negation
+                | (?<!\s)\s*         #     Whitespace, only from its first space (trying every space is slow)
+              )?
+              header
+            )
+            \s*                      # Optional whitespace
+            (=)                      # Group 2. Assignment operator
+            \s*                      # Optional whitespace
+            ([\w-]+)                 # Group 3. Header name
+            (:)                      # Group 4. Colon
+            (~?)                     # Group 5. Negation (optional)
+            (/)                      # Group 6. Opening slash
+            (                        # Group 7. Regex pattern, a / must be escaped in it
+              (?:                    #   One or more of:
+                  \[                 #     Character class, a / does not have to be escaped in it
+                  (?:[^\]\\]|\\.)*+
+                  \]
+                | [^\[\/\\,]         #     Any character except a bracket, a slash and a comma
+                | \\.                #     Escaped character
+                | ,(?!               #     Comma that is not followed by
+                    \s*(?:~\s*)?     #       another modifier with a value
                     [\w-]+\s*=
                   )
               )+
             )
-            (/)                    # Group 8. Closing slash
-            ([dgimsuy]*)           # Group 9. Flags (not [a-z], because /page/item is a path)
-            (?:                    # End of the modifier:
-                \s*(?<!\\)(,)      #   Group 10. Comma that is not escaped
-                \s*(?=~?\s*[\w-])  #   and is followed by another modifier
-              | \s*$               #   End of the modifier list
+            (/)                      # Group 8. Closing slash
+            ([dgimsuy]*)             # Group 9. Flags (not [a-z], because /page/item is a path)
+            (?:                      # End of the modifier:
+                \s*(?<!\\)(,)        #   Group 10. Comma that is not escaped
+                \s*(?=~?\s*[\w-])    #   and is followed by another modifier
+              | \s*$                 #   End of the modifier list
             )
         captures:
           "1":
@@ -1006,7 +1015,13 @@ repository:
       # Example: header=server:~nginx
       - match: |-
           (?x)
-            (~?\s*header)          # Group 1. Modifier name
+            (                      # Group 1. Modifier name
+              (?:                  #   Optional:
+                  ~\s*             #     Negation
+                | (?<!\s)\s*       #     Whitespace, only from its first space (trying every space is slow)
+              )?
+              header
+            )
             \s*                    # Optional whitespace
             (=)                    # Group 2. Assignment operator
             \s*                    # Optional whitespace
@@ -1153,7 +1168,13 @@ repository:
       # Example: urlskip=&1 #
       - match: |-
           (?x)
-            (~?\s*urlskip)              # Group 1. Modifier name
+            (                           # Group 1. Modifier name
+              (?:                       #   Optional:
+                  ~\s*                  #     Negation
+                | (?<!\s)\s*            #     Whitespace, only from its first space (trying every space is slow)
+              )?
+              urlskip
+            )
             \s*                         # Optional whitespace
             (=)                         # Group 2. Assignment operator
             \s*+                        # Optional whitespace
@@ -1347,14 +1368,14 @@ repository:
       # Example: @media (min-width: 100px) { .ad { height: 0 !important; } }
       - match: |-
           (?x)
-            (@media[\s]+[^\{]*)  # Group 1. Condition of the media query
-            (\{)                 # Group 2. Opening brace of the media query
-            ([\s]*[^\{]*)        # Group 3. CSS selector
-            (\{)                 # Group 4. Opening brace of the declarations
-            ([\s]*[^\}]*)        # Group 5. CSS declarations
-            (\})                 # Group 6. Closing brace of the declarations
-            [\s]*                # Optional whitespace
-            (\})                 # Group 7. Closing brace of the media query
+            (@media\s[^{]*)  # Group 1. Condition of the media query
+            (\{)             # Group 2. Opening brace of the media query
+            ([^{]*)          # Group 3. CSS selector
+            (\{)             # Group 4. Opening brace of the declarations
+            ([^}]*)          # Group 5. CSS declarations
+            (\})             # Group 6. Closing brace of the declarations
+            \s*              # Optional whitespace
+            (\})             # Group 7. Closing brace of the media query
         captures:
           "1":
             name: entity.name.function.adblock

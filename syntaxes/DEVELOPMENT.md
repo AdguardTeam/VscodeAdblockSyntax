@@ -95,7 +95,7 @@ it too if the grammar is changed. See
 
 ```bash
 pnpm --filter @vscode-adblock-syntax/syntaxes lint        # ESLint + markdownlint
-pnpm --filter @vscode-adblock-syntax/syntaxes lint:code   # ESLint (add -- --fix)
+pnpm --filter @vscode-adblock-syntax/syntaxes lint:code   # ESLint (add --fix)
 pnpm --filter @vscode-adblock-syntax/syntaxes lint:md     # markdownlint
 ```
 

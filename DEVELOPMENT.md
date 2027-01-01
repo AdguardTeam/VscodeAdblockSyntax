@@ -130,7 +130,7 @@ imports, required JSDoc. Full rules live in [AGENTS.md](AGENTS.md#code-quality).
 
 ```bash
 pnpm lint        # all linters recursively (ESLint + markdownlint)
-pnpm lint:code   # ESLint only (add -- --fix to auto-fix)
+pnpm lint:code   # ESLint only (add --fix to auto-fix)
 pnpm lint:md     # markdownlint only
 ```
 
