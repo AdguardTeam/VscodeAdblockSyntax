@@ -127,6 +127,8 @@ describe('syntax that is incorrect or not supported', () => {
         ['*a', 'Quantifier without an item before it at position 1'],
         ['a|{2}b', 'Quantifier without an item before it at position 5'],
         ['a+*', 'Quantifier after another quantifier at position 3'],
+        [String.raw`(a)\1?`, 'Quantifier after a back reference at position 6'],
+        [String.raw`a\0?`, 'Quantifier after a back reference at position 4'],
         ['a{2}?', 'Unusual quantifier at position 5'],
         ['a{2,3}+', 'Unusual quantifier at position 7'],
         ['a{3,2}', 'Unusual quantifier at position 6'],
