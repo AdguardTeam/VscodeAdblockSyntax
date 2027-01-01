@@ -83,7 +83,7 @@ lowest supported version of VSCode. The VSCode API is mocked in
 
 ```bash
 pnpm --filter @vscode-adblock-syntax/client lint        # ESLint + markdownlint
-pnpm --filter @vscode-adblock-syntax/client lint:code   # ESLint (add -- --fix)
+pnpm --filter @vscode-adblock-syntax/client lint:code   # ESLint (add --fix)
 pnpm --filter @vscode-adblock-syntax/client lint:md     # markdownlint
 ```
 

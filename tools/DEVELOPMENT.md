@@ -56,7 +56,7 @@ pnpm clean                          # runs tsx tools/clean.ts (removes node_modu
 This package has no per-package lint script; lint it from the repo root:
 
 ```bash
-pnpm lint:code   # ESLint (add -- --fix)
+pnpm lint:code   # ESLint (add --fix)
 pnpm lint:md     # markdownlint
 ```
 
