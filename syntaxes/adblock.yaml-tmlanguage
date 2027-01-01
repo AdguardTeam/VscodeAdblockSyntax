@@ -302,7 +302,7 @@ repository:
               (?:                               #   One or more of:
                   (?<=[=|~\s])                  #     Regex pattern: it is at the beginning of a value,
                   \/(?:\\.|[^\/\\])*\/          #     it can contain a ], e.g. /[class]/,
-                  (?=[dgimsuy]*\s*[|,\]])       #     and only its flags are before the end of the value
+                  (?=[dgimsuy]*\s*[|,\]])       #     and only its flags and whitespace are before the end of the value
                 | (?!                           #     Any character except ], if it is not the beginning
                     (?<=[=|~\s])                #       of a regex pattern without ]. If this pattern could be
                     \/(?:\\[^\]]|[^\/\\\]])*\/  #       matched in two ways, the matching time would double with
@@ -363,7 +363,7 @@ repository:
               (?:                               #   One or more of:
                   (?<=[=|~\s])                  #     Regex pattern: it is at the beginning of a value,
                   \/(?:\\.|[^\/\\])*\/          #     it can contain a ], e.g. /[class]/,
-                  (?=[dgimsuy]*\s*[|,\]])       #     and only its flags are before the end of the value
+                  (?=[dgimsuy]*\s*[|,\]])       #     and only its flags and whitespace are before the end of the value
                 | (?!                           #     Any character except ], if it is not the beginning
                     (?<=[=|~\s])                #       of a regex pattern without ]. If this pattern could be
                     \/(?:\\[^\]]|[^\/\\\]])*\/  #       matched in two ways, the matching time would double with
@@ -403,7 +403,7 @@ repository:
               (?:                               #   One or more of:
                   (?<=[=|~\s])                  #     Regex pattern: it is at the beginning of a value,
                   \/(?:\\.|[^\/\\])*\/          #     it can contain a ], e.g. /[class]/,
-                  (?=[dgimsuy]*\s*[|,\]])       #     and only its flags are before the end of the value
+                  (?=[dgimsuy]*\s*[|,\]])       #     and only its flags and whitespace are before the end of the value
                 | (?!                           #     Any character except ], if it is not the beginning
                     (?<=[=|~\s])                #       of a regex pattern without ]. If this pattern could be
                     \/(?:\\[^\]]|[^\/\\\]])*\/  #       matched in two ways, the matching time would double with
@@ -449,7 +449,7 @@ repository:
               (?:                               #   One or more of:
                   (?<=[=|~\s])                  #     Regex pattern: it is at the beginning of a value,
                   \/(?:\\.|[^\/\\])*\/          #     it can contain a ], e.g. /[class]/,
-                  (?=[dgimsuy]*\s*[|,\]])       #     and only its flags are before the end of the value
+                  (?=[dgimsuy]*\s*[|,\]])       #     and only its flags and whitespace are before the end of the value
                 | (?!                           #     Any character except ], if it is not the beginning
                     (?<=[=|~\s])                #       of a regex pattern without ]. If this pattern could be
                     \/(?:\\[^\]]|[^\/\\\]])*\/  #       matched in two ways, the matching time would double with
@@ -500,7 +500,7 @@ repository:
               (?:                               #   One or more of:
                   (?<=[=|~\s])                  #     Regex pattern: it is at the beginning of a value,
                   \/(?:\\.|[^\/\\])*\/          #     it can contain a ], e.g. /[class]/,
-                  (?=[dgimsuy]*\s*[|,\]])       #     and only its flags are before the end of the value
+                  (?=[dgimsuy]*\s*[|,\]])       #     and only its flags and whitespace are before the end of the value
                 | (?!                           #     Any character except ], if it is not the beginning
                     (?<=[=|~\s])                #       of a regex pattern without ]. If this pattern could be
                     \/(?:\\[^\]]|[^\/\\\]])*\/  #       matched in two ways, the matching time would double with
@@ -587,7 +587,7 @@ repository:
               (?:                               #   One or more of:
                   (?<=[=|~\s])                  #     Regex pattern: it is at the beginning of a value,
                   \/(?:\\.|[^\/\\])*\/          #     it can contain a ], e.g. /[class]/,
-                  (?=[dgimsuy]*\s*[|,\]])       #     and only its flags are before the end of the value
+                  (?=[dgimsuy]*\s*[|,\]])       #     and only its flags and whitespace are before the end of the value
                 | (?!                           #     Any character except ], if it is not the beginning
                     (?<=[=|~\s])                #       of a regex pattern without ]. If this pattern could be
                     \/(?:\\[^\]]|[^\/\\\]])*\/  #       matched in two ways, the matching time would double with
@@ -1112,7 +1112,7 @@ repository:
               - include: "#regexp"
               - match: '[^/\\]+'
                 name: string.regexp.adblock
-          # Simple domain/value (not starting with / or special chars)
+          # Simple domain or value: any characters except ~, |, /, commas and whitespace
           - match: '[^~|/,\s]+'
             name: string.unquoted.adblock
 
@@ -1333,7 +1333,7 @@ repository:
               (.*?)        #   Group 3. Argument
               (?<!\\)(\2)  #   Group 4. Closing quote, it is the same as the opening one (not escaped)
             )
-            (,\s*)?        # Group 5. Comma before the next argument (optional)
+            (,\s*)?        # Group 5. Comma and whitespace before the next argument (optional)
         captures:
           "1":
             name: string.quoted.adblock

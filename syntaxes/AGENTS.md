@@ -222,9 +222,9 @@ This is what a rule looks like:
 - **Keys of the captures**: if you add or remove a capture group, the numbers of
   the groups after it change. The formatter updates them only in the comments, so
   change the keys of `captures` and the back references (e.g. `\2`) by hand.
-- **Special characters**: write `\#` instead of `#`, and `\x20` instead of a
-  space, because their unescaped forms are ignored. Only a character class does
-  not need this, e.g. `[ #]`.
+- **Special characters**: in free-spacing mode, write `\#` instead of `#`, and
+  `\x20` instead of a space, because their unescaped forms are ignored. Only a
+  character class does not need this, e.g. `[ #]`.
 - **Examples**: a regex in free-spacing mode needs at least one `# Example: …`
   line above its rule, right before the first key. For a regex in one line, it
   is optional. An example is the whole text that the regex matches (with a

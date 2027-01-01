@@ -1,5 +1,5 @@
 /**
- * @file Common constants of the build script and the tests.
+ * @file Common constants of the scripts and the tests.
  */
 
 import { join } from 'node:path';

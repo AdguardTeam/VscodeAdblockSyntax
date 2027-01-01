@@ -36,9 +36,10 @@ const MAX_ONE_LINE_REGEX_LENGTH = 30;
 const MAX_LINE_LENGTH = 120;
 
 /**
- * Matches a link in a comment. A link cannot be split, so its length does not count.
+ * Matches a link in a comment. A link cannot be split, so its length does not count. The `#` of a comment is at the
+ * beginning of the line or after whitespace, unlike the `\#` of a regex.
  */
-const LINK = /(?<=#.*)https?:\/\/\S+/g;
+const LINK = /(?<=(?:^|\s)#.*)https?:\/\/\S+/g;
 
 /**
  * Indentation of one level.
@@ -46,19 +47,20 @@ const LINK = /(?<=#.*)https?:\/\/\S+/g;
 const INDENT = '  ';
 
 /**
- * Matches an escaped character or a character class. The special characters have no meaning in them.
+ * Matches an escaped character or a character class. The special characters have no meaning in them. A `[` must be
+ * escaped in a class, because it starts a nested class, except in a POSIX class, e.g. `[[:alpha:]]`.
  */
-const LITERAL = String.raw`\\.|\[\^?\]?(?:\\.|\[:\w+:\]|[^\]\\])*\]`;
+const LITERAL = String.raw`\\.|\[\^?\]?(?:\\.|\[:\^?\w+:\]|[^[\]\\])*\]`;
 
 /**
- * Matches the beginning of a capture group.
+ * Matches the beginning of a capture group. In `(?(1)a|b)`, the `(1)` is a condition, not a group.
  */
-const CAPTURE = String.raw`\((?!\?)`;
+const CAPTURE = String.raw`(?<!(?<!\\)\(\?)\((?!\?)`;
 
 /**
- * Matches the beginning of a capture group that has a name.
+ * Matches the beginning of a capture group that has a name, e.g. `(?<name>` or `(?'name'`.
  */
-const NAMED_CAPTURE = String.raw`\(\?P?<\w+>`;
+const NAMED_CAPTURE = String.raw`\(\?(?:P?<(?![=!])|')`;
 
 /**
  * Matches one part of a line in a regex that is in free-spacing mode.
@@ -186,6 +188,7 @@ const formatRegex = (regex: string, report: Report): string => {
     const lines: RegexLine[] = [];
     let groups: RegexGroup[] = [{ line: 1, hasAlternatives: false }];
     let captureCount = 0;
+    let isBalanced = true;
 
     if (flag.trim() !== FREE_SPACING_FLAG) {
         report(1, `Only ${FREE_SPACING_FLAG} can be in the first line of the regex`);
@@ -220,11 +223,12 @@ const formatRegex = (regex: string, report: Report): string => {
                 hasIgnoredSpace = false;
             }
 
-            if (type.capture || type.named || part === '(') {
+            if (type.named || part === '(') {
                 groups = [...groups, { line: index + 2, hasAlternatives: false }];
                 newCaptureCount += type.capture ? 1 : 0;
             } else if (part === ')' && groups.length === 1) {
                 reportLine('This ) has no opening parenthesis');
+                isBalanced = false;
             } else if (part === ')') {
                 groups = groups.slice(0, -1);
                 // A closing parenthesis at the beginning of the line is on the level of the opening one
@@ -236,7 +240,7 @@ const formatRegex = (regex: string, report: Report): string => {
             if (type.named) {
                 reportLine(NAMED_CAPTURE_PROBLEM);
             } else if (part === '[') {
-                reportLine('The character class is not closed in this line');
+                reportLine('The character class is not closed in this line, or it has an unescaped [');
             }
 
             line.code += part;
@@ -244,7 +248,7 @@ const formatRegex = (regex: string, report: Report): string => {
 
         captureCount += newCaptureCount;
 
-        if (/[^\\]\|$/.test(line.code)) {
+        if (/.\|$/u.test(replaceLiterals(line.code))) {
             reportLine('The | must be at the beginning of the line of its alternative');
         }
 
@@ -269,6 +273,11 @@ const formatRegex = (regex: string, report: Report): string => {
     });
 
     groups.slice(1).forEach(({ line }) => report(line, 'The group that starts in this line is not closed'));
+
+    // Without the pairs of the parentheses, the indentation would be wrong, and some lines could seem too long
+    if (!isBalanced || groups.length > 1) {
+        return regex;
+    }
 
     const codes = lines.map(indentCode);
     const commentColumn = Math.max(...codes.map(({ length }) => length)) + INDENT.length;

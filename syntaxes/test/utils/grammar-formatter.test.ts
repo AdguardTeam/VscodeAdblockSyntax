@@ -60,6 +60,12 @@ captures:
 `);
     });
 
+    test('long strings stay in one line, and the values that are not strings do not change', () => {
+        const source = `name: ${'word '.repeat(20)}word\napplyEndPatternLast: 1\n`;
+
+        expect(formatGrammar(source)).toBe(source);
+    });
+
     test('comments stay, and there is an empty line between the entries and between their rules', () => {
         const source = `# Title
 ---
@@ -198,6 +204,10 @@ match: |-
         expect(formatGrammar(source)).toBe('match: |-\n  (?x)\n      a\n    | b\\ \n    | \\ \n');
     });
 
+    test('spaces after the (?x) are removed', () => {
+        expect(formatGrammar('match: |-\n  (?x) \n  a\n')).toBe('match: |-\n  (?x)\n    a\n');
+    });
+
     test('numbers of the capture groups are updated', () => {
         const source = String.raw`
 begin: |-
@@ -207,16 +217,22 @@ begin: |-
   (?<!c) # Lookbehind
   (d) # Second
   (e) # Group 2: Third
+  (?(1)f) # Condition
+  \(?(g) # Fourth
+  \1 # Text of Group 1. again
 `;
 
         expect(`\n${formatGrammar(source)}`).toBe(String.raw`
 begin: |-
   (?x)
-    (a)     # Group 1. First
-    (?=b)   # Lookahead
-    (?<!c)  # Lookbehind
-    (d)     # Group 2. Second
-    (e)     # Group 3. Third
+    (a)      # Group 1. First
+    (?=b)    # Lookahead
+    (?<!c)   # Lookbehind
+    (d)      # Group 2. Second
+    (e)      # Group 3. Third
+    (?(1)f)  # Condition
+    \(?(g)   # Group 4. Fourth
+    \1       # Text of Group 1. again
 `);
     });
 
@@ -228,17 +244,19 @@ end: |-
   ([^])]) # Closing bracket at the beginning
   ([\])]) # Escaped closing bracket
   ([[:alpha:])]) # POSIX class
-  \(\)\|\#\ \\ # Escapes
+  ([[:^alpha:]#(]) # Negated POSIX class
+  \(\)\|\#\ \\ # Escapes, e.g. of ##
 `;
 
         expect(`\n${formatGrammar(source)}`).toBe(String.raw`
 end: |-
   (?x)
-    ([()|# ]+)      # Group 1. Class
-    ([^])])         # Group 2. Closing bracket at the beginning
-    ([\])])         # Group 3. Escaped closing bracket
-    ([[:alpha:])])  # Group 4. POSIX class
-    \(\)\|\#\ \\    # Escapes
+    ([()|# ]+)        # Group 1. Class
+    ([^])])           # Group 2. Closing bracket at the beginning
+    ([\])])           # Group 3. Escaped closing bracket
+    ([[:alpha:])])    # Group 4. POSIX class
+    ([[:^alpha:]#(])  # Group 5. Negated POSIX class
+    \(\)\|\#\ \\      # Escapes, e.g. of ##
 `);
     });
 
@@ -284,10 +302,14 @@ describe('problems', () => {
     test.each([
         ['(?x)a\nb', 'Line 2: Only (?x) can be in the first line of the regex'],
         ['(?x)\n(?:\n(?:\na\n)', 'Line 3: The group that starts in this line is not closed'],
+        // With these wrong parentheses, the long line would be indented more
+        [`(?x)\n(?:\n${'a'.repeat(115)}`, 'Line 3: The group that starts in this line is not closed'],
+        [`(?x)\n${'a'.repeat(115)}\n)\n|b`, 'Line 4: This ) has no opening parenthesis'],
         ['(?x)\na)\n|b', 'Line 3: This ) has no opening parenthesis'],
         [
-            '(?x)\na\n) # End\n(?:\nb # Letter',
-            'Line 4: This ) has no opening parenthesis\nLine 5: The group that starts in this line is not closed',
+            '(?x)\na\n) # End\n(?:\n(?:\nb # Letter',
+            'Line 4: This ) has no opening parenthesis\nLine 5: The group that starts in this line is not closed\n'
+            + 'Line 6: The group that starts in this line is not closed',
         ],
         ['(?x)\na\n(b)(c) # Letters', 'Line 4: Only one capture group can start in a line'],
         ['(?x)\na\n(b)', 'Line 4: Capture group 1 has no comment'],
@@ -297,7 +319,11 @@ describe('problems', () => {
             'Line 3: The comment has a group number, but no capture group starts in this line',
         ],
         ['(?x)\n(?<name>a)', 'Line 3: The group cannot have a name, because the captures refer to its number'],
-        ['(?x)\n[a\nb]', 'Line 3: The character class is not closed in this line'],
+        ['(?x)\n(?<my-name>a)', 'Line 3: The group cannot have a name, because the captures refer to its number'],
+        ["(?x)\n(?'name'a)", 'Line 3: The group cannot have a name, because the captures refer to its number'],
+        ['(?x)\n[a\nb]', 'Line 3: The character class is not closed in this line, or it has an unescaped ['],
+        ['(?x)\n[^[:alpha:]', 'Line 3: The character class is not closed in this line, or it has an unescaped ['],
+        ['(?x)\n[[a-z]#]', 'Line 3: The character class is not closed in this line, or it has an unescaped ['],
         [
             '(?x)\n!\\#include (.*) # Path',
             'Line 3: The regex engine ignores this whitespace, remove it, or use \\x20 or \\s to match it',
@@ -306,6 +332,7 @@ describe('problems', () => {
         ['(?x)\n## # Separator', 'Line 3: The first # starts a comment, write \\# to match it'],
         ['(?x)\na|\nb', 'Line 3: The | must be at the beginning of the line of its alternative'],
         ['(?x)\na |\nb', 'Line 3: The | must be at the beginning of the line of its alternative'],
+        ['(?x)\n\\\\|\nb', 'Line 3: The | must be at the beginning of the line of its alternative'],
     ])('regex %j', (regex, message) => {
         const source = `match: |-\n${regex.replace(/^/gm, '  ')}\n`;
 
@@ -354,8 +381,9 @@ describe('problems', () => {
 
     test.each([
         ['comment', `# ${'a'.repeat(119)}`],
-        ['comment with a link', `# ${'a'.repeat(118)} https://example.org/`],
+        ['comment with a link', `# https://example.org/ ${'a'.repeat(118)}`],
         ['regex with the characters of a link', `https://${'a'.repeat(109)}`],
+        ['regex with a # and the characters of a link', `\\#https://${'a'.repeat(107)}`],
     ])('long line: %s', (_, text) => {
         // The empty line disappears, so the line has another number after formatting
         expect(() => formatGrammar(`match: |-\n  (?x)\n\n    ${text}`)).toThrow(new Error(
@@ -365,7 +393,8 @@ describe('problems', () => {
     });
 
     test('a line can be long because of a link in its comment', () => {
-        const source = `# See https://example.org/${'a'.repeat(120)} for more\nmatch: a\n`;
+        const link = `https://example.org/${'a'.repeat(120)}`;
+        const source = `# See ${link} for more\nmatch: |-\n  (?x)\n    a  # ${link}\n`;
 
         expect(formatGrammar(source)).toBe(source);
     });
