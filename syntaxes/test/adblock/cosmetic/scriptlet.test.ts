@@ -96,6 +96,22 @@ describe('scriptlet rules', () => {
                 ],
             );
         });
+
+        test.each(['##', '#@#'])('uBlock Origin scriptlet with the separator %s', (separator) => {
+            expect(String.raw`example.org${separator}+js(name, a\, b)`).toBeTokenizedProperly(
+                tokenizer,
+                [
+                    { fragment: 'example.org', scopes: ['text.adblock', 'string.unquoted.adblock'] },
+                    { fragment: separator, scopes: ['text.adblock', 'keyword.control.adblock'] },
+                    { fragment: '+js', scopes: ['text.adblock', 'entity.name.function.adblock'] },
+                    { fragment: '(', scopes: ['text.adblock', 'punctuation.section.adblock'] },
+                    { fragment: 'name', scopes: ['text.adblock', 'string.quoted.adblock'] },
+                    { fragment: ',', scopes: ['text.adblock', 'keyword.operator.adblock'] },
+                    { fragment: String.raw` a\, b`, scopes: ['text.adblock', 'string.quoted.adblock'] },
+                    { fragment: ')', scopes: ['text.adblock', 'punctuation.section.adblock'] },
+                ],
+            );
+        });
     });
 
     describe('invalid', () => {

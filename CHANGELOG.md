@@ -60,6 +60,16 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 - Quick fixes that disable AGLint or one of its rules added a second comment if the name of the existing one
   was not in lower case, e.g. `! AGLINT-disable-next-line`.
 - Quick fix "Remove this rule" left the hints of the rule, so they applied to the next rule.
+- Colors missing from a line if the options of a cosmetic rule have many regular expressions,
+  a parenthesis is not closed in the selector of an HTML filtering rule, or the value of `$urlskip` is incorrect.
+- Highlighting of HTML filtering rules if a parenthesis is not closed in the text of `:contains()`.
+- Highlighting of the options of CSS rules if a regular expression in them has a closing square bracket.
+- Highlighting of cosmetic rules that have a path in the options, and a regular expression
+  with a closing square bracket in the domain list, e.g. `[$path=/page]/example[0-9]+\.com/##banner`.
+- Paths highlighted as a regular expression, e.g. `[$path=/page/item]example.com##banner`
+  and `[$path=/page,domain=/example\.com/]##banner`.
+- Highlighting of the comma after the value of `$replace`, and of the space after the value of `$header`.
+- Highlighting of lookbehinds, named groups, word boundaries, and back references in regular expressions.
 
 ### Security
 
