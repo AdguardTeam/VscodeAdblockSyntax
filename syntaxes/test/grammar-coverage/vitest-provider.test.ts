@@ -139,9 +139,11 @@ test('the uncovered parts in the changed lines are listed after the reports', as
     expect(log).not.toHaveBeenCalled();
 
     coverage.s[1] = 0;
-    await provider.reportCoverage(coverageMap, { allTestsRun: true });
+    await provider.reportCoverage(coverageMap, { allTestsRun: false });
 
+    expect(v8Provider.reportCoverage).toHaveBeenLastCalledWith(coverageMap, { allTestsRun: false });
     expect(log.mock.calls).toEqual([['Uncovered parts in the changed lines of adblock.yaml-tmlanguage:\n  1:1 #']]);
+    expect(log.mock.invocationCallOrder[0]).toBeGreaterThan(v8Provider.reportCoverage.mock.invocationCallOrder[1]);
 
     log.mockRestore();
 });

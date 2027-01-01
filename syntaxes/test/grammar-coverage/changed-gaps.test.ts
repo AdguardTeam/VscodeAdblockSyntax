@@ -20,7 +20,7 @@ import { createCutter } from './helpers';
 
 const SOURCE = String.raw`scopeName: text.test
 patterns:
-  - match: (a|b)c?
+  - match: (a|b)c?d{0,1}
     captures:
       "1": { name: letter }
   - match: |-
@@ -28,6 +28,7 @@ patterns:
         (?:
             x  # First letter
           | y  # Second letter
+            w  # Third letter
         )
         z*     # Last letters
   - include: "#other"
@@ -36,7 +37,7 @@ repository:
     match: d
 `;
 
-const NEW_FILE = '@@ -0,0 +1,16 @@';
+const NEW_FILE = '@@ -0,0 +1,17 @@';
 
 /**
  * Creates the coverage of the grammar.
@@ -60,24 +61,30 @@ const createCoverage = (isCovered: (text: string) => boolean): FileCoverageData 
 };
 
 test('the parts inside an uncovered part are not listed', () => {
-    expect(findChangedGaps(createCoverage(() => false), SOURCE, NEW_FILE)).toEqual([
-        '3:5 match: (a|b)c?',
+    const gaps = [
+        '3:5 match: (a|b)c?d{0,1}',
         '5:7 "1": { name: letter }',
         '6:5 match: |-',
-        '13:5 include: "#other"',
-        '16:5 match: d',
-    ]);
+        '14:5 include: "#other"',
+        '17:5 match: d',
+    ];
+
+    expect(findChangedGaps(createCoverage(() => false), SOURCE, NEW_FILE)).toEqual(gaps);
+    // Git can write Windows line breaks into the file
+    expect(findChangedGaps(createCoverage(() => false), SOURCE.replaceAll('\n', '\r\n'), NEW_FILE)).toEqual(gaps);
 });
 
 test('uncovered branches', () => {
-    const uncovered = ['b', '?', 'y', 'y  # Second letter', 'z'];
+    const uncovered = ['b', '?', 'd', 'y  # Second letter w', 'y  # Second letter', 'w  # Third letter', 'z'];
     const coverage = createCoverage((text) => !uncovered.includes(text));
 
     expect(findChangedGaps(coverage, SOURCE, NEW_FILE)).toEqual([
         '3:15 b',
         '3:18 ? (never skipped)',
+        '3:19 d',
+        // The alternative has two lines
         '10:13 y  # Second letter',
-        '12:9 z',
+        '13:9 z',
     ]);
 });
 
@@ -88,19 +95,19 @@ test('only the changed lines are listed', () => {
 +++ b/grammar.yaml
 @@ -4,2 +4,2 @@ patterns:
 -    captures:
--      "2": { name: letter }
+-      "2": { name: letter } # @@ -1 +3 @@
 +    captures:
 +      "1": { name: letter }
 @@ -7,3 +6,0 @@ patterns:
 -  - match: e
-@@ -20 +16 @@ repository:
+@@ -20 +17 @@ repository:
 -    match: e
 +    match: d
 `;
 
-    expect(findChangedGaps(coverage, SOURCE, diff)).toEqual(['5:7 "1": { name: letter }', '16:5 match: d']);
-    // The changed line is inside the uncovered regex of the lines 6-12
-    expect(findChangedGaps(coverage, SOURCE, '@@ -9 +9 @@')).toEqual(['6:5 match: |-']);
+    expect(findChangedGaps(coverage, SOURCE, diff)).toEqual(['5:7 "1": { name: letter }', '17:5 match: d']);
+    // The changed line is the last one of the uncovered regex in the lines 6-13
+    expect(findChangedGaps(coverage, SOURCE, '@@ -13 +13 @@')).toEqual(['6:5 match: |-']);
     expect(findChangedGaps(coverage, SOURCE, '')).toEqual([]);
     expect(findChangedGaps(createCoverage(() => true), SOURCE, NEW_FILE)).toEqual([]);
 });
@@ -126,7 +133,8 @@ test('the diff has only the changes of the branch', async () => {
 
     git('init -b feature');
     await write('grammar.yaml', 'a\nb\nc\nd\ne\nf\ng\n');
-    git('add grammar.yaml');
+    await write('other.yaml', 'a\n');
+    git('add grammar.yaml other.yaml');
     git('commit -m first');
     // The base branch has a change that is not in the current branch
     await write('grammar.yaml', 'A\nb\nc\nd\ne\nf\ng\n');
@@ -137,6 +145,7 @@ test('the diff has only the changes of the branch', async () => {
     await write('grammar.yaml', 'a\nb\nC\nd\ne\nf\ng\n');
     git('commit -am third');
     await write('grammar.yaml', 'a\nb\nC\nd\ne\nF\ng\n');
+    await write('other.yaml', 'A\n');
 
     expect(readDiff(path).match(/^@@.*@@/gm)).toEqual(['@@ -3 +3 @@', '@@ -6 +6 @@']);
 });

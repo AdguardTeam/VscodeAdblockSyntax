@@ -38,10 +38,10 @@ const comparePositions = (a: Position, b: Position): number => a.line - b.line |
  *
  * @param path Path of the file.
  *
- * @returns Output of `git diff-index`. It is empty if there is no Git repository, e.g. in the CI.
+ * @returns Output of `git diff-index`. It is empty if there is no Git repository, e.g. in the Docker image of the CI.
  */
 export const readDiff = (path: string): string => {
-    // Unlike `git diff`, this command does not depend on the settings of the user
+    // Unlike `git diff`, this command ignores settings such as `diff.interHunkContext` or `diff.external`
     const command = ['diff-index', '--unified=0', '--merge-base', BASE_BRANCH, '--', basename(path)];
 
     try {
@@ -65,8 +65,8 @@ export const readDiff = (path: string): string => {
  * @param source Content of the grammar file.
  * @param diff Changes of the grammar file, without context lines.
  *
- * @returns Description of each part, in the order of the file. If a part is not covered, then the parts inside it are
- * not listed.
+ * @returns Description of each part, in the order of the file. If a part is not covered, then the parts that begin
+ * inside it are not listed.
  */
 export const findChangedGaps = (coverage: FileCoverageData, source: string, diff: string): string[] => {
     const changedLines: number[] = [];
@@ -97,7 +97,8 @@ export const findChangedGaps = (coverage: FileCoverageData, source: string, diff
         .filter(({ start, end }) => changedLines.some((line) => line >= start.line && line <= end.line))
         .sort((a, b) => comparePositions(a.start, b.start) || comparePositions(b.end, a.end))
         .flatMap(({ start, end, note }) => {
-            if (comparePositions(end, lastEnd) <= 0) {
+            // The ends are not compared, because a line of a regex ends after its comment, but a branch ends before it
+            if (comparePositions(start, lastEnd) <= 0) {
                 return [];
             }
 
