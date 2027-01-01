@@ -93,12 +93,13 @@ files they use. To see the uncovered parts in the code, open
 
 In the grammar, these are the measured parts:
 
-- **Statement**: a regex, a further line of a regex, an entry of `captures`, or
-  an `include`. It is covered in these cases:
+- **Statement**: a regex, a further line of a regex, an `include`, or an entry of
+  `captures`, `beginCaptures`, `endCaptures` or `whileCaptures`. It is covered in
+  these cases:
     - regex: it matched (an empty match of a `match` regex does not count),
     - further line: the branch where the line begins was a part of a match,
-    - entry of `captures`: its `name` or `patterns` were applied to some text,
-    - `include`: a regex behind it matched.
+    - `include`: a regex behind it matched,
+    - entry of the captures: its `name` or `patterns` were applied to some text.
 - **Branch**: an alternative of a regex (`a|b`), or one of the two possibilities
   of an optional part (`a?` is present or it is skipped). A repeated part (`a*`)
   has only one branch, which is covered if the part is present. If only the `?`

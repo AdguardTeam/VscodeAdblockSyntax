@@ -1,25 +1,23 @@
 /* eslint-disable no-console */
 import { readFile, writeFile } from 'node:fs/promises';
-import { dirname, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import chokidar from 'chokidar';
 import { ensureDir } from 'fs-extra';
 import { YAMLParseError } from 'yaml';
 
+import { ADBLOCK_GRAMMAR_PATH } from '../utils/constants';
 import { getErrorMessage } from '../utils/error';
 import { convertYamlToPlist } from '../utils/grammar-converter';
 
 // eslint-disable-next-line @typescript-eslint/naming-convention, no-underscore-dangle
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
-const SOURCE_GRAMMAR_FILENAME = 'adblock.yaml-tmlanguage';
+const SOURCE_GRAMMAR_FILENAME = basename(ADBLOCK_GRAMMAR_PATH);
 const DEST_GRAMMAR_FILENAME = 'adblock.plist';
 
-const SYNTAXES_FOLDER = join(__dirname, '..');
-const OUT_FOLDER = join(SYNTAXES_FOLDER, 'out');
-
-const SOURCE_GRAMMAR_PATH = join(SYNTAXES_FOLDER, SOURCE_GRAMMAR_FILENAME);
+const OUT_FOLDER = join(__dirname, '../out');
 const DEST_GRAMMAR_PATH = join(OUT_FOLDER, DEST_GRAMMAR_FILENAME);
 
 const args = process.argv.slice(2);
@@ -39,7 +37,7 @@ const isProduction = process.env.NODE_ENV === 'production';
  */
 async function buildGrammar(minify = false) {
     // Read the raw YAML content from the grammar file
-    const rawYaml = await readFile(SOURCE_GRAMMAR_PATH, 'utf8');
+    const rawYaml = await readFile(ADBLOCK_GRAMMAR_PATH, 'utf8');
 
     // Convert the YAML content into a PList representation
     const plistGrammar = convertYamlToPlist(rawYaml, minify);
@@ -85,7 +83,7 @@ async function build() {
     if (isWatchMode) {
         await build();
 
-        chokidar.watch(SOURCE_GRAMMAR_PATH).on('change', async () => {
+        chokidar.watch(ADBLOCK_GRAMMAR_PATH).on('change', async () => {
             console.log(`[grammar] ${SOURCE_GRAMMAR_FILENAME} changed, rebuilding...`);
             await build();
         });

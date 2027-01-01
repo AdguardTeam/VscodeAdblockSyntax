@@ -105,6 +105,21 @@ export interface FileCoverageData {
 }
 
 /**
+ * Creates a tag, see the file comment.
+ *
+ * @param type `r` for a regex, `<` for the beginning of an include, `>` for its end.
+ * @param id Index of the regex or the include in the model.
+ *
+ * @returns Tag.
+ */
+const createTag = (type: 'r' | '<' | '>', id: number): string => `(?#${type}${id})`;
+
+/**
+ * Matches the tag at the beginning of a regex. Its groups are the type and the index.
+ */
+export const TAG_PATTERN = /^\(\?#([r<>])(\d+)\)/;
+
+/**
  * Keys of the regexes in a rule, and the keys of their own captures. Every regex can use `captures` instead of them.
  */
 const CAPTURES_KEYS = {
@@ -576,9 +591,11 @@ class GrammarModelBuilder {
 
         // `vscode-textmate` drops a rule if all of its rules are missing, e.g. if another grammar cannot be loaded. The
         // tags contain the include too, so they are dropped together with it.
-        const [start, end] = ['<', '>'].map((type) => ({ begin: `(?#${type}${id})(?!)`, patterns: [item] }));
+        const createTagRule = (type: '<' | '>'): object => (
+            { begin: `${createTag(type, id)}(?!)`, patterns: [item] }
+        );
 
-        return this.document.createNode({ patterns: [start, item, end] });
+        return this.document.createNode({ patterns: [createTagRule('<'), item, createTagRule('>')] });
     }
 
     /**
@@ -614,7 +631,7 @@ class GrammarModelBuilder {
             this.model.warnings.push(`${regex.place}: No branch data for the regex: ${getErrorMessage(error)}`);
         }
 
-        string.value = `(?#r${this.model.regexes.length})${string.value}`;
+        string.value = createTag('r', this.model.regexes.length) + string.value;
         this.model.regexes.push(regex);
     }
 

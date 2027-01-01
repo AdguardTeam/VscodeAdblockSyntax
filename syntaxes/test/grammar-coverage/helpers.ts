@@ -3,6 +3,7 @@
  */
 import { afterEach, beforeEach } from 'vitest';
 
+import { type GrammarCoverage, store } from '../../grammar-coverage';
 import { type Location } from '../../grammar-coverage/grammar-model';
 
 /**
@@ -26,8 +27,7 @@ export const createCutter = (source: string) => ({ start, end }: Location): stri
  * then they would change their own results.
  */
 export const hideResults = (): void => {
-    const store = globalThis as { grammarCoverage?: unknown };
-    let results: unknown;
+    let results: GrammarCoverage | undefined;
 
     beforeEach(() => {
         results = store.grammarCoverage;
