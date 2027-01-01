@@ -95,7 +95,8 @@ export interface Alternative extends Range {
 }
 
 /**
- * Types of the groups by their opening part.
+ * Types of the groups by their opening part. Every other opening part that `GROUP_OPENING` accepts belongs to a
+ * non-capture group.
  */
 const GROUP_KINDS: Record<string, Group['kind']> = {
     '(': 'capture',
@@ -117,14 +118,16 @@ const QUANTIFIER = /^(?:([?*+])|\{(?=[\d,]*\d)(\d*)(,?)(\d*)\})([?+]?)/;
 
 const OPTIONS = /^(?:\(\?[imx]+\))+/;
 const COMMENT_GROUP = /^\(\?#(?:\\[^]|[^\\)])*\)/;
-const IGNORED_IN_FREE_SPACING_MODE = /^(?:[ \t\n\v\f\r]+|#[^\n]*)/;
+const IGNORED_IN_FREE_SPACING_MODE = /^(?:[ \t\n\f\r]+|#[^\n]*)/;
 const CHARACTER = /^[^]/u;
 
 /**
- * Matches an escaped character. Some of the rare escapes that have several characters are not supported, e.g. `\k<1>`,
- * `\cX` and `\10`.
+ * Matches an escaped character. These escapes are not supported:
+ * - some of the rare ones that have several characters, e.g. `\k<1>`, `\cX` and `\10`,
+ * - `\x80` and the ones after it, because the engine can read several of them as one character,
+ * - `\R`, because the engine can find another match with the instrumented copy, e.g. with the copy of `\w*\R`.
  */
-const ESCAPE = /^\\(?:x[\da-fA-F]{1,2}|x\{[\da-fA-F]+\}|u[\da-fA-F]{4}|[pP]\{\^?\w+\}|\d(?!\d)|[^\dxupPkgcCMo])/u;
+const ESCAPE = /^\\(?:x[0-7][\da-fA-F]|x\{[\da-fA-F]+\}|u[\da-fA-F]{4}|[pP]\{\^?\w+\}|\d(?!\d)|[^\dxupPkgcCMoR])/u;
 
 /**
  * Parser of a regex.
@@ -348,7 +351,8 @@ class RegexParser {
             if (this.pattern[this.position] === '[') {
                 this.skipCharacterClass();
             } else {
-                this.expect(/^\\?[^]/u, 'character class');
+                // `\cX`, `\C-X` and `\M-X` are not supported here either, because their `X` can be a `]`
+                this.expect(/^(?:\\[^cCM]|[^\\])/u, 'character class');
             }
         }
     }
@@ -362,6 +366,6 @@ class RegexParser {
  * @returns Alternatives of the regex. There is only one if there is no `|` outside of the groups.
  *
  * @throws If the regex has a syntax that the measuring does not support, or if its structure is incorrect, e.g. a group
- * is not closed. Other mistakes do not give an error here, e.g. `[b-a]`, because the regex engine finds them.
+ * is not closed. Other mistakes do not give an error here, e.g. `[b-a]` or `^*`, because the regex engine finds them.
  */
 export const parseRegex = (pattern: string): Alternative[] => new RegexParser(pattern).parse();
