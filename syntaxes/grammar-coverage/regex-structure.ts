@@ -126,6 +126,8 @@ const CHARACTER = /^[^]/u;
  * - some of the rare ones that have several characters, e.g. `\k<1>`, `\cX` and `\10`,
  * - `\x80` and the ones after it, because the engine can read several of them as one character,
  * - `\R`, because the engine can find another match with the instrumented copy, e.g. with the copy of `\w*\R`.
+ *
+ * A new form of the back references, e.g. `\k<1>`, needs a change in `parseItem` too.
  */
 const ESCAPE = /^\\(?:x[0-7][\da-fA-F]|x\{[\da-fA-F]+\}|u[\da-fA-F]{4}|[pP]\{\^?\w+\}|\d(?!\d)|[^\dxupPkgcCMoR])/u;
 
