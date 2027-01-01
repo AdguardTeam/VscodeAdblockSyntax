@@ -10,12 +10,13 @@ import {
     expect,
     test,
 } from 'vitest';
-import { loadWASM, OnigScanner } from 'vscode-oniguruma';
+import { OnigScanner } from 'vscode-oniguruma';
 import { parse } from 'yaml';
 
 import { type Branch, instrumentRegex } from '../../grammar-coverage/regex-instrument';
 import { type Range } from '../../grammar-coverage/regex-structure';
 import { ADBLOCK_GRAMMAR_PATH } from '../../utils/constants';
+import { loadOnigLib } from '../../utils/onig-lib';
 
 const SYNTAXES_FOLDER = join(__dirname, '../..');
 
@@ -66,9 +67,7 @@ const createOutcomeFinder = (regex: string): ((text: string) => string[] | null)
     };
 };
 
-beforeAll(async () => {
-    await loadWASM(await readFile(join(SYNTAXES_FOLDER, 'node_modules/vscode-oniguruma/release/onig.wasm')));
-});
+beforeAll(loadOnigLib);
 
 describe('instrumented copy', () => {
     test.each([

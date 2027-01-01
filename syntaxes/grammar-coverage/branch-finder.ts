@@ -82,12 +82,14 @@ interface EngineText extends OnigString {
 const NOT_MATCHED = 0xFFFFFFFF;
 
 /**
- * Finds `\n` in a regex. If its backslash is escaped, then it is not a line break.
+ * Parts of a regex that do not match a line break, although they can contain `\n`: the other escapes, e.g. the `\\` of
+ * `\\n`, and the negated character classes, e.g. `[^\n]`.
  */
-const LINE_BREAK_PATTERN = /(?<!\\)(?:\\\\)*\\n/;
+const NO_LINE_BREAK_PATTERN = /\\[^n]|\[\^(?:\\[^]|[^\\\]])*\]/g;
 
 /**
- * Finds the end of the tested text. `vscode-textmate` adds a line break to each line, but this is not in the test.
+ * Finds the end of the tested text. `vscode-textmate` adds a line break to each line, but it is not a part of the text
+ * that the test tokenizes.
  *
  * @param text Text that `vscode-textmate` gives to the engine.
  *
@@ -160,7 +162,9 @@ export const createBranchFinder = (lib: IOnigLib): BranchFinder => {
 
         // A part such as `\s*` at the end of the regex takes the line break too. It is not in the tested text, so if it
         // is possible, then the branches come from a search without it. Only a regex with `\n` needs the line break.
-        if (startPosition <= textEnd && !LINE_BREAK_PATTERN.test(pattern)) {
+        const needsLineBreak = pattern.replace(NO_LINE_BREAK_PATTERN, '').includes('\\n');
+
+        if (startPosition <= textEnd && !needsLineBreak) {
             const testedText = lib.createOnigString(text.content.slice(0, textEnd)) as EngineText;
 
             branches = searchCopy(copy, search, testedText);

@@ -2,12 +2,11 @@
  * @file Tests for the structure of the grammar file.
  */
 import { readFile } from 'node:fs/promises';
-import { join } from 'node:path';
 
 import { expect, test } from 'vitest';
 import { parse } from 'yaml';
 
-const GRAMMAR_PATH = join(__dirname, '../adblock.yaml-tmlanguage');
+import { ADBLOCK_GRAMMAR_PATH } from '../utils/constants';
 
 /**
  * Collects the names of the repository entries that a part of the grammar includes, also indirectly.
@@ -42,7 +41,7 @@ const collectIncludes = (node: unknown, repository: Record<string, unknown>, use
 const removeLayout = (regex: string): string => regex.replace(/(\\.|\[(?:\\.|[^\]\\])+\])|#.*|\s+/g, '$1');
 
 test('every repository entry exists and is used', async () => {
-    const { patterns, repository } = parse(await readFile(GRAMMAR_PATH, 'utf8'));
+    const { patterns, repository } = parse(await readFile(ADBLOCK_GRAMMAR_PATH, 'utf8'));
     const used = new Set<string>();
 
     collectIncludes(patterns, repository, used);
@@ -51,7 +50,7 @@ test('every repository entry exists and is used', async () => {
 });
 
 test('the regex of the options is the same in every cosmetic rule', async () => {
-    const source = await readFile(GRAMMAR_PATH, 'utf8');
+    const source = await readFile(ADBLOCK_GRAMMAR_PATH, 'utf8');
     const { repository } = parse(source);
     const copies: { name: string; regex: string }[] = [];
 

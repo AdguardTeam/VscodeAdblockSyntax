@@ -15,6 +15,7 @@ import {
     type GrammarModel,
     type MeasuredInclude,
     type MeasuredRegex,
+    TAG_PATTERN,
 } from './grammar-model';
 import { countMatch } from './hit-counter';
 import { type Branch } from './regex-instrument';
@@ -59,11 +60,6 @@ interface Pattern {
      */
     includes: MeasuredInclude[];
 }
-
-/**
- * Tag at the beginning of a regex, see the file comment of `grammar-model.ts`.
- */
-const TAG_PATTERN = /^\(\?#([r<>])(\d+)\)/;
 
 /**
  * Finds the regexes in the list of `vscode-textmate`, and removes their tags.

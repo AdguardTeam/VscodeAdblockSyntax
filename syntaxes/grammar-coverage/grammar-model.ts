@@ -73,8 +73,8 @@ export interface FileCoverageData {
     path: string;
 
     /**
-     * Places of the statements by their ids. A statement is a regex, a further line of a regex, an entry of `captures`
-     * or an `include`.
+     * Places of the statements by their ids. A statement is a regex, a further line of a regex, an `include`, or an
+     * entry of `captures`, `beginCaptures` etc.
      */
     statementMap: Record<number, Location>;
 
@@ -86,7 +86,7 @@ export interface FileCoverageData {
     /**
      * Measurable branch points of the regexes by their ids.
      */
-    branchMap: Record<number, { type: string; line: number; loc: Location; locations: Location[] }>;
+    branchMap: Record<number, { type: BranchPoint['kind']; line: number; loc: Location; locations: Location[] }>;
 
     /**
      * Number of the hits of each outcome of the branch points.
@@ -103,6 +103,21 @@ export interface FileCoverageData {
      */
     f: Record<number, number>;
 }
+
+/**
+ * Creates a tag, see the file comment.
+ *
+ * @param type `r` for a regex, `<` for the beginning of an include, `>` for its end.
+ * @param id Index of the regex or the include in the model.
+ *
+ * @returns Tag.
+ */
+const createTag = (type: 'r' | '<' | '>', id: number): string => `(?#${type}${id})`;
+
+/**
+ * Matches the tag at the beginning of a regex. Its groups are the type and the index.
+ */
+export const TAG_PATTERN = /^\(\?#([r<>])(\d+)\)/;
 
 /**
  * Keys of the regexes in a rule, and the keys of their own captures. Every regex can use `captures` instead of them.
@@ -576,9 +591,11 @@ class GrammarModelBuilder {
 
         // `vscode-textmate` drops a rule if all of its rules are missing, e.g. if another grammar cannot be loaded. The
         // tags contain the include too, so they are dropped together with it.
-        const [start, end] = ['<', '>'].map((type) => ({ begin: `(?#${type}${id})(?!)`, patterns: [item] }));
+        const createTagRule = (type: '<' | '>'): object => (
+            { begin: `${createTag(type, id)}(?!)`, patterns: [item] }
+        );
 
-        return this.document.createNode({ patterns: [start, item, end] });
+        return this.document.createNode({ patterns: [createTagRule('<'), item, createTagRule('>')] });
     }
 
     /**
@@ -614,7 +631,7 @@ class GrammarModelBuilder {
             this.model.warnings.push(`${regex.place}: No branch data for the regex: ${getErrorMessage(error)}`);
         }
 
-        string.value = `(?#r${this.model.regexes.length})${string.value}`;
+        string.value = createTag('r', this.model.regexes.length) + string.value;
         this.model.regexes.push(regex);
     }
 

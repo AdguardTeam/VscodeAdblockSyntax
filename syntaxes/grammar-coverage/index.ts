@@ -33,10 +33,9 @@ interface TestGrammar {
 }
 
 /**
- * Global object with the results. They are undefined if the coverage is not measured. The `hideResults` function of the
- * tests uses the same property.
+ * Global object with the results. They are undefined if the coverage is not measured.
  */
-const store = globalThis as { grammarCoverage?: GrammarCoverage };
+export const store = globalThis as { grammarCoverage?: GrammarCoverage };
 
 /**
  * Starts the measuring. It has an effect on the grammars that are loaded after this.
