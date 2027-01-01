@@ -263,6 +263,12 @@ class RegexParser {
                 throw this.createError('Quantifier after another quantifier');
             }
 
+            // `vscode-textmate` replaces `\0`, `\1` etc. in the `end` regexes with the text of the group (`\0` is the
+            // whole match). If this text is empty, then the quantifier belongs to the item before it, e.g. in `a\1?`.
+            if (/^\\\d$/.test(this.pattern.slice(lastItem.start, lastItem.end))) {
+                throw this.createError('Quantifier after a back reference');
+            }
+
             lastItem.quantifier = quantifier;
             lastItem.end = quantifier.end;
             return;
