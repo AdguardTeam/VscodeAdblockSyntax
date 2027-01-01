@@ -19,7 +19,7 @@ const receivedSchema = v.string();
 type ReceivedSchema = v.InferInput<typeof receivedSchema>;
 
 /**
- * Helper function to check rule conversion.
+ * Checks that the tokenizer splits a rule into the expected tokens.
  *
  * @param received Received parameter from expect().
  * @param tokenizer Tokenizer function.
