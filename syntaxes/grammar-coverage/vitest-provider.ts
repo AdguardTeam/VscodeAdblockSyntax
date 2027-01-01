@@ -59,7 +59,8 @@ const addGrammar = (provider: CoverageProvider): CoverageProvider => {
         onAfterSuiteRun: provider.onAfterSuiteRun.bind(provider),
         generateCoverage: provider.generateCoverage.bind(provider),
     };
-    let results: GrammarCoverage[] = [];
+    // Results by the test files. If a file runs again, its new results replace the old ones, as in the V8 provider.
+    const results = new Map<string, GrammarCoverage>();
 
     return Object.assign(provider, {
         resolveOptions() {
@@ -68,7 +69,7 @@ const addGrammar = (provider: CoverageProvider): CoverageProvider => {
         },
 
         clean(shouldClean?: boolean) {
-            results = [];
+            results.clear();
 
             return original.clean(shouldClean);
         },
@@ -76,7 +77,7 @@ const addGrammar = (provider: CoverageProvider): CoverageProvider => {
         onAfterSuiteRun(meta: AfterSuiteRunMeta) {
             const { v8: coverage, grammar } = meta.coverage as TestFileCoverage;
 
-            results.push(grammar);
+            results.set(meta.testFiles.join(), grammar);
 
             return original.onAfterSuiteRun({ ...meta, coverage });
         },
@@ -98,13 +99,15 @@ const addGrammar = (provider: CoverageProvider): CoverageProvider => {
                 return coverageMap;
             }
 
-            [model.coverage, ...results.map(({ data }) => data)].forEach((data) => {
+            const allResults = [{ data: model.coverage, warnings: model.warnings }, ...results.values()];
+
+            allResults.forEach(({ data }) => {
                 if (data) {
                     coverageMap.merge({ [data.path]: data });
                 }
             });
 
-            new Set([model, ...results].flatMap(({ warnings }) => warnings)).forEach((warning) => {
+            new Set(allResults.flatMap(({ warnings }) => warnings)).forEach((warning) => {
                 // eslint-disable-next-line no-console
                 console.warn(`Coverage of the grammar: ${warning}`);
             });

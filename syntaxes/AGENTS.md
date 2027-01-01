@@ -45,7 +45,8 @@ tokenization test harness that loads the real grammar with `vscode-textmate` +
 - **Primary Dependencies**: `vscode-textmate`, `vscode-oniguruma` (tokenization),
   `plist`, `yaml` (grammar conversion), `chokidar` (watch), `fast-glob`,
   `fs-extra`, `chalk`, `tar`, `valibot`.
-- **Storage**: None — reads the YAML grammar, writes a PList artifact to `out/`.
+- **Storage**: None — reads the YAML grammar, writes a PList artifact to `out/`
+  and the coverage report to `coverage/`.
 - **Testing**: Vitest with a custom tokenization matcher, and a custom coverage
   provider that also measures the grammar.
 - **Build**: `tsx scripts/build.ts` (YAML → PList; supports `--watch`).
@@ -156,6 +157,7 @@ flowchart LR
     build["scripts/build.ts"] --> converter["utils/grammar-converter.ts"]
     tests["test/adblock/*"] --> tokenizer["utils/get-adblock-tokenizer.ts"]
     tokenizer --> loader["utils/adblock-grammar-loader.ts"] --> converter
+    loader --> coverage["grammar-coverage/index.ts"]
 ```
 
 ### Code Quality

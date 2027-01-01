@@ -15,6 +15,7 @@ import { parse } from 'yaml';
 
 import { type Branch, instrumentRegex } from '../../grammar-coverage/regex-instrument';
 import { type Range } from '../../grammar-coverage/regex-structure';
+import { ADBLOCK_GRAMMAR_PATH } from '../../utils/constants';
 
 const SYNTAXES_FOLDER = join(__dirname, '../..');
 
@@ -191,7 +192,7 @@ test('branches of the items', () => {
 });
 
 describe('real grammar', async () => {
-    const grammar = parse(await readFile(join(SYNTAXES_FOLDER, 'adblock.yaml-tmlanguage'), 'utf8'));
+    const grammar = parse(await readFile(ADBLOCK_GRAMMAR_PATH, 'utf8'));
     const rules = await readFile(join(SYNTAXES_FOLDER, '../test/static/rules/test_rules.txt'), 'utf8');
     const regexes = new Set<string>();
 

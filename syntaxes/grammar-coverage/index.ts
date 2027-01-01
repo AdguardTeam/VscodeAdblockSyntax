@@ -33,7 +33,8 @@ interface TestGrammar {
 }
 
 /**
- * Global object with the results. They are undefined if the coverage is not measured.
+ * Global object with the results. They are undefined if the coverage is not measured. The `hideResults` function of the
+ * tests uses the same property.
  */
 const store = globalThis as { grammarCoverage?: GrammarCoverage };
 
@@ -58,7 +59,8 @@ export const takeResults = (): GrammarCoverage => {
 };
 
 /**
- * Prepares a grammar for the measuring. It does nothing if the coverage is not measured.
+ * Prepares a grammar for the measuring. It does nothing if the coverage is not measured. Only one grammar can be
+ * measured, because the results contain the data of one file.
  *
  * @param path Path of the grammar file.
  * @param source Content of the grammar file.

@@ -1,8 +1,8 @@
 /**
  * @file Regex engine for `vscode-textmate` that also measures the coverage of the grammar.
  *
- * The tokens cannot change, because their matches always come from the original regexes. When a regex matches, its
- * instrumented copy runs too, and that shows which branches are a part of the match.
+ * The tokens cannot change, because their matches always come from the original regexes. When a regex with branches
+ * matches, its instrumented copy runs too, and that shows which branches are a part of the match.
  */
 
 import { type IOnigLib, type OnigString } from 'vscode-textmate';
@@ -24,7 +24,7 @@ import { type Branch } from './regex-instrument';
  */
 export interface GrammarCoverage {
     /**
-     * Coverage data of the grammar. It is undefined if no regex matched yet.
+     * Coverage data of the grammar. It is undefined until the first match that counts.
      */
     data?: FileCoverageData;
 
@@ -140,7 +140,7 @@ export const createMeasuringOnigLib = (
         const textEnd = getTextEnd(text);
         const [{ start, end }] = groups;
 
-        // An empty match of a `match` regex does not give a scope to any text
+        // An empty match of a `match` regex does not count, because the scope of the rule is not applied to any text
         if (!regex || (regex.key === 'match' && Math.min(end, textEnd) <= start)) {
             return;
         }

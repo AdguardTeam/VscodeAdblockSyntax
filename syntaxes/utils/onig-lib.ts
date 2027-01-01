@@ -13,7 +13,7 @@ import { getErrorMessage } from './error';
 /**
  * Loads the regex engine.
  *
- * @returns Regex engine that logs the incorrect regexes.
+ * @returns Regex engine that logs the first incorrect regex of a list.
  */
 export async function loadOnigLib(): Promise<IOnigLib> {
     // Load the wasm library for the oniguruma regex engine

@@ -98,9 +98,9 @@ const measure = async (source: string, lines: string[], lib = onigLib) => {
     } = results.data ?? model.coverage;
 
     return {
-        statements: Object.fromEntries(Object.entries(statementMap).map(([id, loc]) => [cut(loc), s[Number(id)]])),
-        branches: Object.fromEntries(Object.entries(branchMap).map(([id, { loc }]) => [cut(loc), b[Number(id)]])),
-        functions: Object.fromEntries(Object.entries(fnMap).map(([id, { name }]) => [name, f[Number(id)]])),
+        statements: Object.fromEntries(Object.entries(s).map(([id, hits]) => [cut(statementMap[Number(id)]), hits])),
+        branches: Object.fromEntries(Object.entries(b).map(([id, hits]) => [cut(branchMap[Number(id)].loc), hits])),
+        functions: Object.fromEntries(Object.entries(f).map(([id, hits]) => [fnMap[Number(id)].name, hits])),
         warnings: [...model.warnings, ...results.warnings],
     };
 };
@@ -295,10 +295,21 @@ describe('branches', () => {
         ['repeated part at the end', String.raw`a\s*`, { [String.raw`\s*`]: [0] }],
         ['alternative at the end', String.raw`a(?:\s|$)`, { [String.raw`\s|$`]: [0, 1] }],
         ['non-ASCII text', String.raw`.\s?`, { [String.raw`\s?`]: [0, 1] }],
-        // This regex works only with the line break
         ['regex with a line break', String.raw`a(?:\n|$)`, { [String.raw`\n|$`]: [1, 0] }],
+        ['escaped backslash before an n', String.raw`a(?!\\n)\s*`, { [String.raw`\s*`]: [0] }],
     ])('the line break that vscode-textmate adds: %s', async (name, regex, branches) => {
         expect(await measureBranches(regex, [name === 'non-ASCII text' ? 'é' : 'a'])).toEqual(branches);
+    });
+
+    test('the line break that vscode-textmate adds: search after the last character', async () => {
+        const { branches } = await measure(String.raw`
+scopeName: text.test
+patterns:
+  - begin: a
+    end: \s|$
+`, ['a', 'a b']);
+
+        expect(branches).toEqual({ [String.raw`\s|$`]: [1, 1] });
     });
 });
 
@@ -331,27 +342,27 @@ patterns:
     });
 });
 
-test('entries of captures with unusual places or without a scope', async () => {
-    const { statements } = await measure(String.raw`
-scopeName: text.test
-patterns:
-  - match: (a)(b(c))(?=.(e))
-    captures:
-      1: {}
-      2: { name: text before an inner entry with rules }
-      3: { patterns: [] }
-      4: { name: after the end of the match }
-`, ['abcde']);
+test.each([
+    ['(a)', { '1: {}': 0 }],
+    ['(?<=(a))b', { '1: { name: before the match }': 0 }],
+    // The first one gives a scope to the text, although the text is not a part of the match
+    ['a(?=(b)(c))', { '1: { name: next to the end of the match }': 1, '2: { name: after the match }': 0 }],
+    // `vscode-textmate` stops at the first entry that begins after the match
+    ['(?=ab(c))(a)', { '1: { name: after the match }': 0, '2: { name: in the match }': 0 }],
+    ['(a(b))', { '1: { name: text before the inner entry }': 1, '2: { patterns: [] }': 1 }],
+    ['(((a))b)', { '1: { name: outer }': 1, '2: { name: no own text }': 0, '3: { patterns: [] }': 1 }],
+    ['(a(b))', { '1: { name: outer, patterns: [] }': 1, '2: { name: inner }': 0 }],
+])('unusual entries of captures: %s %j', async (regex, entries) => {
+    const captures = Object.keys(entries).map((entry) => `\n      ${entry}`).join('');
+    const { statements } = await measure(
+        `scopeName: text.test\npatterns:\n  - match: ${regex}\n    captures:${captures}\n`,
+        ['abcd'],
+    );
 
-    expect(statements).toMatchObject({
-        '1: {}': 0,
-        '2: { name: text before an inner entry with rules }': 1,
-        '3: { patterns: [] }': 1,
-        '4: { name: after the end of the match }': 0,
-    });
+    expect(statements).toMatchObject(entries);
 });
 
-test('an empty match counts only if it opens or closes a rule', async () => {
+test('an empty match counts only if it opens, continues or closes a rule', async () => {
     const { statements } = await measure(String.raw`
 scopeName: text.test
 patterns:
@@ -360,7 +371,9 @@ patterns:
     patterns:
       - match: <|>
       - match: a*
-`, ['<a>', '<b']);
+  - begin: ^-
+    while: ^(?=-)
+`, ['-', '-', '<a>', '<b']);
 
     expect(statements).toEqual({
         'begin: (?=<)': 2,
@@ -368,6 +381,8 @@ patterns:
         'match: <|>': 3,
         // It also has an empty match before the b
         'match: a*': 1,
+        'begin: ^-': 1,
+        'while: ^(?=-)': 1,
     });
 });
 
@@ -454,13 +469,29 @@ test('the results can be replaced', async () => {
     expect(model.coverage.s[statementId]).toBe(0);
 });
 
+test('a regex without branch data has one warning, and its matches count', async () => {
+    const { statements, branches, warnings } = await measure(
+        'scopeName: text.test\npatterns:\n  - match: (?<name>a)|b\n',
+        ['ab'],
+    );
+
+    expect(warnings).toEqual([
+        'grammar.yaml:3:5: No branch data for the regex: Unsupported or unclosed group at position 0',
+    ]);
+    expect(statements).toEqual({ 'match: (?<name>a)|b': 2 });
+    expect(branches).toEqual({});
+});
+
 test.each([
-    ['another match', (copy: string) => copy.replace('c', 'd'), [1, 0]],
+    ['another text', (copy: string) => copy.replace('c', 'd'), [1, 0]],
+    ['another beginning', (copy: string) => copy.replace('b', '.b'), [1, 0]],
+    ['another end', (copy: string) => copy.replace('(c)', '((?=c))'), [1, 0]],
+    ['another group', (copy: string) => copy.replace('(c)', '()c'), [1, 0]],
     ['no match', () => 'd', [0, 0]],
 ])('warning if the instrumented copy finds %s', async (_, spoil, hits) => {
     const { statements, branches, warnings } = await measure(
-        'scopeName: text.test\npatterns:\n  - match: a|b(c)?\n    name: test\n',
-        ['a bc', 'bc'],
+        'scopeName: text.test\npatterns:\n  - match: a|b(c)?\n    name: test\n  - match: xb(c)?\n',
+        ['a bc', ' bc', 'xbc'],
         {
             ...onigLib,
             createOnigScanner: (regexes) => (
@@ -470,11 +501,11 @@ test.each([
     );
 
     // One warning is enough for a regex
-    expect(warnings).toEqual([
-        'grammar.yaml:3:5: No branch data for some matches of the regex, e.g. in "a bc\\n": '
-        + 'The instrumented copy of the regex finds another match',
-    ]);
-    expect(statements).toEqual({ 'match: a|b(c)?': 3 });
+    expect(warnings).toEqual([['3:5', 'a bc'], ['5:5', 'xbc']].map(([place, line]) => (
+        `grammar.yaml:${place}: No branch data for some matches of the regex, e.g. in "${line}\\n": `
+        + 'The instrumented copy of the regex finds another match'
+    )));
+    expect(statements).toEqual({ 'match: a|b(c)?': 3, 'match: xb(c)?': 1 });
     expect(branches).toEqual({ 'a|b(c)?': hits, '(c)?': [0, 0] });
 });
 
