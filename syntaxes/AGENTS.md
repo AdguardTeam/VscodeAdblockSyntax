@@ -65,10 +65,14 @@ syntaxes/
 │   ├── constants.ts                # Scope names, paths
 │   ├── error.ts                    # getErrorMessage
 │   └── utils.ts                    # Misc helpers
-├── test/                           # Tokenization tests
+├── grammar-coverage/               # Measures which parts of the grammar the tests use (not finished yet)
+│   ├── regex-structure.ts          # Groups, alternatives and quantifiers of a regex, with their places
+│   └── regex-instrument.ts         # Branches of a regex, and a copy of the regex that shows which ones matched
+├── test/                           # Vitest tests
 │   ├── grammar.test.ts             # Structure of the grammar file (unused entries, different copies)
 │   ├── integration.ts              # Integration entry (downloads real-world filter lists)
 │   ├── adblock/                    # Scope assertions by rule category (comments, cosmetic, network, regexp)
+│   ├── grammar-coverage/           # Tests for the coverage measuring
 │   └── setup/custom-matchers/      # expect-tokenization matcher
 └── typings/                        # Vitest custom matcher type declarations
 ```
@@ -147,8 +151,9 @@ flowchart LR
   inline type imports.
 - Use the local `getErrorMessage` helper to read `unknown` errors; report
   grammar errors with file/line/column context.
-- Keep regular expressions in the grammar readable and documented; prefer named
-  captures and clear scope names.
+- Keep regular expressions in the grammar readable and documented. Use clear
+  scope names, and numbered groups, because the coverage measuring does not
+  support named groups.
 - Do not let a repeated group match the same text in several ways, e.g.
   `(?:[^()]+|\(…\))*`. The matching time doubles with each character, so the
   regex engine gives up, and the line loses its colors. Use a possessive
@@ -178,6 +183,8 @@ flowchart LR
 - [test/grammar.test.ts](test/grammar.test.ts) checks the structure of the
   grammar file: every repository entry is used, and the copies of the regex for
   the options of cosmetic rules are the same.
+- The tests of the coverage measuring live in
+  [test/grammar-coverage/](test/grammar-coverage).
 - The tests convert the YAML source in memory, so they do not need a built
   grammar.
 - Add or update tests whenever you change a grammar rule. All tests must pass
