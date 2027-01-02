@@ -231,7 +231,7 @@ The `Dockerfile` uses multi-stage builds based on `adguard/node-ssh:22.23--1`:
 | `base` | Shared foundation | Node.js 22.23.5, pnpm from base image |
 | `deps` | Dependency cache | Workspace manifests + frozen install |
 | `source` | Full source | Copies project files over `deps` |
-| `test-output` | CI validation | Typecheck, lint, test, production build |
+| `test-output` | CI validation | Typecheck, lint, test, grammar coverage, production build |
 | `build-output` | Artifact creation | Validation + `pnpm package` / `package:pre` |
 
 The pnpm store cache is mounted at `/pnpm-store` with id `vscode-adblock-pnpm`.
@@ -239,7 +239,7 @@ The pnpm store cache is mounted at `/pnpm-store` with id `vscode-adblock-pnpm`.
 ### Local Build Commands
 
 ```bash
-# Run CI validation (typecheck + lint + test + build)
+# Run CI validation (typecheck + lint + test + grammar coverage + build)
 docker build --target test-output .
 
 # Produce the release artifact

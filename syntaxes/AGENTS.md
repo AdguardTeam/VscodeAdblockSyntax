@@ -80,6 +80,7 @@ syntaxes/
 │   ├── measuring-onig-lib.ts       # Regex engine that measures the matches
 │   ├── branch-finder.ts            # Finds the branches of a match with the copy of the regex
 │   ├── hit-counter.ts              # Counts the matches in the coverage data
+│   ├── changed-gaps.ts             # Lists the uncovered parts in the changed lines
 │   └── vitest-provider.ts          # Coverage provider: V8 for the TypeScript files, own counters for the grammar
 ├── test/                           # Vitest tests
 │   ├── grammar.test.ts             # Structure, format and examples of the grammar file
@@ -276,10 +277,12 @@ This is what a rule looks like:
 - Add or update tests whenever you change a grammar rule. All tests must pass
   before completing a task.
 - After you change a grammar rule, run
-  `pnpm --filter @vscode-adblock-syntax/syntaxes test:coverage`, and check that
-  the tests cover its new regexes, captures, includes and regex branches. The
-  meaning of the numbers is in
-  [DEVELOPMENT.md](DEVELOPMENT.md#test-coverage).
+  `pnpm --filter @vscode-adblock-syntax/syntaxes test:coverage`. At its end, it
+  lists the regexes, captures, includes and regex branches in the changed lines
+  that no test covers. Add tests for them. The CI fails if there are more
+  uncovered parts than the `thresholds` in [vitest.config.ts](vitest.config.ts).
+  If there are fewer, the command updates these numbers, commit this change too.
+  See [Test coverage](DEVELOPMENT.md#test-coverage) for the details.
 
 ### Dependency Management
 

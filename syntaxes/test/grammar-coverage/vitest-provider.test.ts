@@ -19,6 +19,11 @@ import { getAdblockTokenizer } from '../../utils/get-adblock-tokenizer';
 import { hideResults } from './helpers';
 
 vi.mock('node:fs/promises', { spy: true });
+vi.mock(import('../../grammar-coverage/changed-gaps'), async (importOriginal) => ({
+    ...await importOriginal(),
+    // The first line of the grammar is changed
+    readDiff: (path) => (path === ADBLOCK_GRAMMAR_PATH ? '@@ -1 +1 @@' : ''),
+}));
 
 const merge = vi.fn();
 const v8Provider = {
@@ -26,6 +31,7 @@ const v8Provider = {
     clean: vi.fn(),
     onAfterSuiteRun: vi.fn(),
     generateCoverage: vi.fn(async () => ({ merge })),
+    reportCoverage: vi.fn(),
 };
 const v8 = {
     startCoverage: vi.fn(),
@@ -121,6 +127,31 @@ test('`clean` deletes the results', async () => {
     expect(await generateCoverage()).toEqual([0]);
 });
 
+test('the uncovered parts in the changed lines are listed after the reports', async () => {
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+    const location = { start: { line: 1, column: 2 }, end: { line: 1, column: 9 } };
+    const coverage = { statementMap: { 1: location }, s: { 1: 1 }, branchMap: {} };
+    const coverageMap = { data: { [ADBLOCK_GRAMMAR_PATH]: coverage } };
+    const source = '- match: a # First rule';
+
+    vi.mocked(readFile).mockResolvedValueOnce(source).mockResolvedValueOnce(source);
+    await provider.reportCoverage(coverageMap, { allTestsRun: true });
+
+    expect(v8Provider.reportCoverage.mock.calls).toEqual([[coverageMap, { allTestsRun: true }]]);
+    expect(log).not.toHaveBeenCalled();
+
+    coverage.s[1] = 0;
+    await provider.reportCoverage(coverageMap, { allTestsRun: false });
+
+    expect(v8Provider.reportCoverage).toHaveBeenLastCalledWith(coverageMap, { allTestsRun: false });
+    expect(log.mock.calls).toEqual([
+        ['Uncovered parts in the changed lines of adblock.yaml-tmlanguage:\n  1:3 match: a'],
+    ]);
+    expect(log.mock.invocationCallOrder[0]).toBeGreaterThan(v8Provider.reportCoverage.mock.invocationCallOrder[1]);
+
+    log.mockRestore();
+});
+
 test('the workers load this provider, not the original one', () => {
     expect(provider.resolveOptions()).toEqual({ enabled: true, provider: 'custom' });
 });
@@ -159,6 +190,11 @@ test('an error in the grammar does not stop Vitest', async () => {
         ['Coverage of the grammar: adblock.yaml-tmlanguage:1:11: The coverage supports only a list here'],
     ]);
     expect(process.exitCode).toBe(1);
+
+    await provider.reportCoverage({ data: {} }, { allTestsRun: true });
+
+    // Vitest would write new thresholds into its config file if this was true
+    expect(v8Provider.reportCoverage).toHaveBeenLastCalledWith({ data: {} }, { allTestsRun: false });
 
     process.exitCode = exitCode;
     consoleError.mockRestore();
