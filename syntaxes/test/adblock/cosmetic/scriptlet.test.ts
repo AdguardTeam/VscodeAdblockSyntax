@@ -112,6 +112,22 @@ describe('scriptlet rules', () => {
                 ],
             );
         });
+
+        test('uBlock Origin scriptlet with a backslash at the end of its arguments', () => {
+            expect(String.raw`example.org##+js(name, a\)`).toBeTokenizedProperly(
+                tokenizer,
+                [
+                    { fragment: 'example.org', scopes: ['text.adblock', 'string.unquoted.adblock'] },
+                    { fragment: '##', scopes: ['text.adblock', 'keyword.control.adblock'] },
+                    { fragment: '+js', scopes: ['text.adblock', 'entity.name.function.adblock'] },
+                    { fragment: '(', scopes: ['text.adblock', 'punctuation.section.adblock'] },
+                    { fragment: 'name', scopes: ['text.adblock', 'string.quoted.adblock'] },
+                    { fragment: ',', scopes: ['text.adblock', 'keyword.operator.adblock'] },
+                    { fragment: ' a\\', scopes: ['text.adblock', 'string.quoted.adblock'] },
+                    { fragment: ')', scopes: ['text.adblock', 'punctuation.section.adblock'] },
+                ],
+            );
+        });
     });
 
     describe('invalid', () => {

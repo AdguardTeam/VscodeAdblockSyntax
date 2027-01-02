@@ -11,8 +11,8 @@ const path = require('node:path');
 const makeRelative = (file) => path.relative(process.cwd(), file);
 
 module.exports = {
-    // run tests if the grammar file are changed
-    'adblock.yaml-tmlanguage': () => 'vitest run',
+    // format the grammar file and run the tests if it is changed
+    'adblock.yaml-tmlanguage': () => ['tsx scripts/format.ts', 'vitest run'],
     '**/*.md': 'markdownlint',
     '**/*.js': 'eslint --cache',
     '**/*.ts': [

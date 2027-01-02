@@ -18,6 +18,7 @@ architecture, see [AGENTS.md](AGENTS.md).
 - [Development Workflow](#development-workflow)
     - [Build](#build)
     - [Test](#test)
+    - [Format](#format)
     - [Lint](#lint)
     - [Type check](#type-check)
 - [Common Tasks](#common-tasks)
@@ -80,6 +81,17 @@ in [test/setup/custom-matchers](test/setup/custom-matchers). They convert the
 YAML source in memory, so the grammar does not have to be built first. The tests
 of the coverage measuring live in [test/grammar-coverage/](test/grammar-coverage).
 
+### Format
+
+```bash
+pnpm --filter @vscode-adblock-syntax/syntaxes format    # formats the YAML source of the grammar
+```
+
+The command gives the same layout to every regex, and prints the problems that
+need a manual fix, e.g. a capture group without a comment. The commit hook runs
+it too if the grammar is changed. See
+[Grammar Formatting](AGENTS.md#grammar-formatting) for the rules.
+
 ### Lint
 
 ```bash
@@ -98,7 +110,8 @@ pnpm --filter @vscode-adblock-syntax/syntaxes exec tsc --noEmit
 
 ### Updating the grammar
 
-1. Edit the grammar in [adblock.yaml-tmlanguage](adblock.yaml-tmlanguage).
+1. Edit the grammar in [adblock.yaml-tmlanguage](adblock.yaml-tmlanguage), and
+    run the [format command](#format).
 2. Add or modify example rules under [test/static/rules](../test/static/rules)
     (link related GitHub issues in the rule files).
 3. Add or update tokenization tests under [test/adblock/](test/adblock) and run
