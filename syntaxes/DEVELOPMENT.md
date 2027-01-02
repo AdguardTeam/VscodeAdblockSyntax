@@ -98,7 +98,7 @@ tests for them:
 
 ```text
 Uncovered parts in the changed lines of adblock.yaml-tmlanguage:
-  118:27 !#fi
+  165:23 !\#fi
 ```
 
 The command fails if there are more uncovered parts in the grammar than the
