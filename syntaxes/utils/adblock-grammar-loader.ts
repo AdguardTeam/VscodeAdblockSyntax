@@ -6,6 +6,8 @@ import { readFile } from 'node:fs/promises';
 
 import { type IGrammar, parseRawGrammar, Registry } from 'vscode-textmate';
 
+import { measureGrammar } from '../grammar-coverage';
+
 import { ADBLOCK_GRAMMAR_PATH, BASE_SCOPE } from './constants';
 import { convertYamlToPlist } from './grammar-converter';
 import { loadOnigLib } from './onig-lib';
@@ -42,12 +44,15 @@ export async function loadAdblockGrammar(): Promise<IGrammar | null> {
     // Read the raw contents of the grammar file
     const rawYaml = await readFile(ADBLOCK_GRAMMAR_PATH, 'utf8');
 
+    // If the coverage is measured, then the grammar has tags in its regexes, but it gives the same tokens
+    const { source, wrapOnigLib } = measureGrammar(ADBLOCK_GRAMMAR_PATH, rawYaml);
+
     // Convert the raw yaml into a plist
-    const plist = convertYamlToPlist(rawYaml);
+    const plist = convertYamlToPlist(source);
 
     // Create a registry that can create a grammar from a scope name
     const registry = new Registry({
-        onigLib: loadOnigLib(),
+        onigLib: loadOnigLib().then(wrapOnigLib),
 
         // Load the grammar from the plist
         loadGrammar: async (scopeName) => {

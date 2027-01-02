@@ -18,6 +18,7 @@ architecture, see [AGENTS.md](AGENTS.md).
 - [Development Workflow](#development-workflow)
     - [Build](#build)
     - [Test](#test)
+    - [Test coverage](#test-coverage)
     - [Format](#format)
     - [Lint](#lint)
     - [Type check](#type-check)
@@ -81,6 +82,45 @@ in [test/setup/custom-matchers](test/setup/custom-matchers). They convert the
 YAML source in memory, so the grammar does not have to be built first. The tests
 of the coverage measuring live in [test/grammar-coverage/](test/grammar-coverage).
 
+### Test coverage
+
+```bash
+pnpm --filter @vscode-adblock-syntax/syntaxes test:coverage
+```
+
+It runs the tests, and shows which parts of the grammar and of the TypeScript
+files they use. To see the uncovered parts in the code, open
+`coverage/index.html`.
+
+In the grammar, these are the measured parts:
+
+- **Statement**: a regex, a further line of a regex, an `include`, or an entry of
+  `captures`, `beginCaptures`, `endCaptures` or `whileCaptures`. It is covered in
+  these cases:
+    - regex: it matched (an empty match of a `match` regex does not count),
+    - further line: the branch where the line begins was a part of a match,
+    - `include`: a regex behind it matched,
+    - entry of the captures: its `name` or `patterns` were applied to some text.
+- **Branch**: an alternative of a regex (`a|b`), or one of the two possibilities
+  of an optional part (`a?` is present or it is skipped). A repeated part (`a*`)
+  has only one branch, which is covered if the part is present. If only the `?`
+  is yellow in the report, then the tests never skipped the part before it.
+- **Function**: an entry of the `repository`. It is covered if a regex in it or
+  behind its includes matched.
+
+The branches and the further lines in these places cannot be measured, so the
+report does not have them: negative lookaheads, lookbehinds, and repeated parts
+that can match an empty text, e.g. `(a|b?)*` (a back reference always counts as a
+part that can be empty). An `include` of another grammar, e.g. `source.js`, is
+not in the report either, and the matches of its regexes do not count for the
+functions and the includes around it.
+
+If a regex has a syntax that the measuring does not support, e.g. a named group
+(`(?<name>a)`) or options that are not at its beginning (`a(?i)b`), then the
+tests fail, and the command prints the place of the regex. Use a numbered group
+(`(a)`) or options with a group (`a(?i:b)`) instead, or add the syntax to
+[regex-structure.ts](grammar-coverage/regex-structure.ts).
+
 ### Format
 
 ```bash
@@ -115,7 +155,8 @@ pnpm --filter @vscode-adblock-syntax/syntaxes exec tsc --noEmit
 2. Add or modify example rules under [test/static/rules](../test/static/rules)
     (link related GitHub issues in the rule files).
 3. Add or update tokenization tests under [test/adblock/](test/adblock) and run
-    the test command above.
+    the test command above. The [test coverage](#test-coverage) shows if the tests
+    use the new parts.
 4. Rebuild the grammar, and open the [test/static](../test/static) folder in the
     Extension Development Host to verify highlighting visually.
 

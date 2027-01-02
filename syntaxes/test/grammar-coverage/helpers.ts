@@ -1,6 +1,9 @@
 /**
  * @file Common functions for the tests of the grammar coverage.
  */
+import { afterEach, beforeEach } from 'vitest';
+
+import { type GrammarCoverage, store } from '../../grammar-coverage';
 import { type Location } from '../../grammar-coverage/grammar-model';
 
 /**
@@ -17,4 +20,21 @@ export const createCutter = (source: string) => ({ start, end }: Location): stri
     lines[0] = lines[0].slice(start.column);
 
     return lines.map((line) => line.trim()).join(' ');
+};
+
+/**
+ * Hides the results of the measuring from the tests of a file. The coverage of these tests can also be measured, and
+ * then they would change their own results.
+ */
+export const hideResults = (): void => {
+    let results: GrammarCoverage | undefined;
+
+    beforeEach(() => {
+        results = store.grammarCoverage;
+        store.grammarCoverage = undefined;
+    });
+
+    afterEach(() => {
+        store.grammarCoverage = results;
+    });
 };

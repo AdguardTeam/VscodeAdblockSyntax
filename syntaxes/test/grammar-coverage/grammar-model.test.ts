@@ -2,12 +2,12 @@
  * @file Tests for the model of the grammar.
  */
 import { readFile } from 'node:fs/promises';
-import { join } from 'node:path';
 
 import { describe, expect, test } from 'vitest';
 import { parse } from 'yaml';
 
 import { createGrammarModel } from '../../grammar-coverage/grammar-model';
+import { ADBLOCK_GRAMMAR_PATH } from '../../utils/constants';
 
 import { createCutter } from './helpers';
 
@@ -274,8 +274,8 @@ describe('forms that are not supported', () => {
 });
 
 test('every part of the real grammar has its own place', async () => {
-    const path = join(__dirname, '../../adblock.yaml-tmlanguage');
-    const { statementMap, branchMap, fnMap } = createGrammarModel(path, await readFile(path, 'utf8')).coverage;
+    const source = await readFile(ADBLOCK_GRAMMAR_PATH, 'utf8');
+    const { statementMap, branchMap, fnMap } = createGrammarModel(ADBLOCK_GRAMMAR_PATH, source).coverage;
 
     // The reports would merge two parts at the same place. For a branch point, this is the place of its first outcome.
     [
