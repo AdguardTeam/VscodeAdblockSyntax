@@ -29,15 +29,10 @@ export async function loadOnigLib(): Promise<IOnigLib> {
                     try {
                         new OnigScanner([pattern]);
                     } catch (e) {
-                        let message: string;
-                        message = 'Invalid pattern:';
-                        message += '\n';
-                        message += pattern;
-                        message += '\n';
-                        message += 'Got error from OnigScanner: ';
-                        message += getErrorMessage(e);
                         // eslint-disable-next-line no-console
-                        console.error(message);
+                        console.error(
+                            `Invalid pattern:\n${pattern}\nGot error from OnigScanner: ${getErrorMessage(e)}`,
+                        );
                         break;
                     }
                 }

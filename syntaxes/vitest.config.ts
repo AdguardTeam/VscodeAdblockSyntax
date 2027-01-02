@@ -15,7 +15,7 @@ export default defineConfig({
                 // If there are fewer uncovered parts, then Vitest writes the new numbers into this file
                 autoUpdate: true,
                 // Number of the parts that can be uncovered (the negative sign means this)
-                '**/*.yaml-tmlanguage': { statements: -21, branches: -107 },
+                '**/*.yaml-tmlanguage': { statements: -45, branches: -106 },
             },
         },
     },

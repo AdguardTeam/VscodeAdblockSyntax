@@ -8,6 +8,7 @@
     "scripts": {
         "prebuild": "rimraf out",
         "build": "tsx scripts/build.ts",
+        "format": "tsx scripts/format.ts",
         "test": "vitest",
         "test:coverage": "vitest --coverage",
         "lint:code": "eslint . --cache --ext .ts --ext .js --ext .cjs",
