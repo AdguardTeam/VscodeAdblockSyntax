@@ -123,9 +123,10 @@ for the full architecture.
 
 Formatting and style are enforced by ESLint (airbnb-base + airbnb-typescript,
 JSDoc, import, boundaries) and markdownlint. There is no separate format
-command. Key rules: 4-space indentation, max line length 120, grouped and
-alphabetized imports, inline type imports, required JSDoc. Full rules live in
-[AGENTS.md](AGENTS.md#code-quality).
+command for the code, only for the grammar file
+(`pnpm --filter @vscode-adblock-syntax/syntaxes format`). Key rules: 4-space
+indentation, max line length 120, grouped and alphabetized imports, inline type
+imports, required JSDoc. Full rules live in [AGENTS.md](AGENTS.md#code-quality).
 
 ```bash
 pnpm lint        # all linters recursively (ESLint + markdownlint)
@@ -198,7 +199,8 @@ Run from the repository root with pnpm v12.26.0:
 ### Updating syntax highlighting
 
 1. Edit the grammar source in
-    [syntaxes/adblock.yaml-tmlanguage](syntaxes/adblock.yaml-tmlanguage).
+    [syntaxes/adblock.yaml-tmlanguage](syntaxes/adblock.yaml-tmlanguage), and
+    run `pnpm --filter @vscode-adblock-syntax/syntaxes format`.
 2. Add or modify example rules under [test/static/rules](test/static/rules) (link
     related GitHub issues in the rule files).
 3. Add or update tokenization tests under

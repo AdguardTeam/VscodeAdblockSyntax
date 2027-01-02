@@ -56,15 +56,13 @@ async function build() {
         await ensureDir(OUT_FOLDER);
         await buildGrammar(isProduction);
 
-        // eslint-disable-next-line no-console
         console.log(`Grammar file written to ${join(OUT_FOLDER, DEST_GRAMMAR_FILENAME)}`);
     } catch (error: unknown) {
         // https://eemeli.org/yaml/#errors
         if (error instanceof YAMLParseError) {
-            const severity = error.name === 'YAMLParseError' ? 'error' : 'warn';
             const { line, col } = error.linePos![0];
 
-            console.error(`[${severity}] ${SOURCE_GRAMMAR_FILENAME}:${line}:${col}: ${error.message}`);
+            console.error(`[error] ${SOURCE_GRAMMAR_FILENAME}:${line}:${col}: ${error.message}`);
         } else {
             console.error(`[error] ${getErrorMessage(error)}`);
         }
@@ -75,7 +73,6 @@ async function build() {
         }
     }
 
-    // eslint-disable-next-line no-console
     console.log('[grammar] build finished');
 }
 

@@ -129,8 +129,9 @@ Per-package commands use workspace filters, e.g.:
 - `pnpm --filter @vscode-adblock-syntax/server build`
 - `pnpm --filter @vscode-adblock-syntax/syntaxes test`
 
-There is no separate format command — formatting is enforced through ESLint
-(`lint:code`) and markdownlint (`lint:md`).
+There is no separate format command for the code — formatting is enforced
+through ESLint (`lint:code`) and markdownlint (`lint:md`). Only the grammar file
+has one: `pnpm --filter @vscode-adblock-syntax/syntaxes format`.
 
 ## Contribution Instructions
 
@@ -245,7 +246,9 @@ neither imports the other.
   explicit justification.
 - **Formatting**: 4-space indentation; max line length 120 (`max-len`). Imports
   are grouped (builtin, external, parent, sibling) and alphabetized; members
-  within an import are sorted.
+  within an import are sorted. The regular expressions of the grammar have their
+  own rules, see
+  [Grammar Formatting](syntaxes/AGENTS.md#grammar-formatting).
 - **Type imports**: Use inline type imports/exports
   (`import { type Foo }`) — enforced by
   `@typescript-eslint/consistent-type-imports`.
